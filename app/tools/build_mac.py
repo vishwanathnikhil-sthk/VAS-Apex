@@ -1,5 +1,5 @@
 """Builds the Mac program: dist/Apex-<version>-Mac-Apple-Silicon.dmg or dist/Apex-<version>-Mac-Intel.dmg, for the kind of Mac it runs on.
-.github/workflows/mac.yml runs it on both kinds. On a Mac of your own: Python 3.13 or 3.14 with requirements-mac.txt installed.
+.github/workflows/build.yml runs it on both kinds. On a Mac of your own: Python 3.13 or 3.14 with requirements-mac.txt installed.
 The finished program tests itself before the disk image is made, and there is no image if a test fails."""
 import platform
 import plistlib
