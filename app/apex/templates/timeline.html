@@ -1,0 +1,3 @@
+{% extends "base.html" %}{% block title %}Timeline{% endblock %}
+{% block page %}<div class="top"><div>{{ m.crumbs() }}<h1>Timeline</h1><p><b class="strong">{% if not n %}No live projects{% elif late %}{{ late }} of {{ n }} projects likely to finish late{% else %}{{ n }} live {{ 'project' if n == 1 else 'projects' }}, all on time{% endif %}.</b> Each service line from its first task to its last, on expected dates.</p></div><div class="acts"><a class="btn" href="/projects">Project List</a></div></div>
+{% if c %}{% include "_gantt.html" %}{% else %}<section class="panel"><div class="empty"><h3>No records to display</h3><p>Active projects with a plan are listed here.</p></div></section>{% endif %}{% endblock %}

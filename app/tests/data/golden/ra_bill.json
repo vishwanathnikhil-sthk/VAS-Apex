@@ -1,0 +1,1020 @@
+[
+ {
+  "args": {
+   "__tuple__": [
+    [
+     {
+      "abstract": {
+       "advance_outstanding": "0.00",
+       "certified_diff": "",
+       "gross": "383500.00",
+       "gross_rounded": "383500.00",
+       "gst": "58500.00",
+       "net_payable": "367250.00",
+       "over_boq": [],
+       "recovery": "0.00",
+       "recovery_due": "0.00",
+       "retention": "16250.00",
+       "retention_held_to_date": "16250.00",
+       "retention_release": "0",
+       "round_off": "0.00",
+       "tax_rows": [
+        {
+         "amount": "29250.00",
+         "label": "CGST @ 9%",
+         "rate": "9",
+         "taxable": "325000.00"
+        },
+        {
+         "amount": "29250.00",
+         "label": "SGST @ 9%",
+         "rate": "9",
+         "taxable": "325000.00"
+        }
+       ],
+       "tds_gst": "0.00",
+       "tds_it": "0.00",
+       "value_previous": "0.00",
+       "value_this": "325000.00",
+       "value_to_date": "325000.00",
+       "words": "Rupees Three Lakh Sixty Seven Thousand Two Hundred Fifty Only"
+      },
+      "attachments": [],
+      "bill_seq": 1,
+      "certified_amount": "",
+      "certified_date": "",
+      "col_font_pt": {},
+      "col_titles": {
+       "amount": "Amount (₹)",
+       "desc": "Description",
+       "disc": "Disc %",
+       "gst": "GST %",
+       "hsn": "HSN/SAC",
+       "iamt": "Installation Amount (₹)",
+       "inst": "Installation Rate (₹)",
+       "make": "Make",
+       "model": "Model",
+       "qty": "Qty",
+       "rate": "Rate (₹)",
+       "samt": "Supply Amount (₹)",
+       "sno": "S.No",
+       "unit": "Unit"
+      },
+      "col_widths_mm": {},
+      "columns": {},
+      "created_at": "2026-12-21T10:30:00",
+      "created_by": "Test Admin",
+      "cust_po_date": "",
+      "cust_po_no": "ALPHA/PO/2026/11",
+      "customer": {
+       "address": "Plot 4, Sector 9\nAmaravati - 522237",
+       "contact": "Mr. A. Kumar",
+       "gstin": "37AAACA0001A1ZW",
+       "name": "Alpha Infra Projects Pvt Ltd",
+       "state_code": "37"
+      },
+      "date": "2026-11-09",
+      "doc_no": "TS/26-27/102",
+      "due_date": "",
+      "entity_id": "AP",
+      "extra_headers": [],
+      "final_bill": false,
+      "font_defaults": {},
+      "font_sizes": {},
+      "fy": "26-27",
+      "id": "ac79d09bf7ce456bae810dc0ea6e4976",
+      "issued_by": "Test Admin",
+      "issued_on": "2026-12-21T10:30:00",
+      "items": [
+       {
+        "boq_qty": "100",
+        "desc": "Smoke detector",
+        "gst_pct": "18",
+        "hsn": "853110",
+        "line_id": "5e41f211b1",
+        "make": "",
+        "model": "",
+        "prev_qty": "0",
+        "qty": "20",
+        "rate": "4000.00",
+        "so_line": "28d33df119",
+        "type": "item",
+        "unit": "Nos"
+       },
+       {
+        "boq_qty": "2",
+        "desc": "Fire panel 4 loop",
+        "gst_pct": "18",
+        "hsn": "853110",
+        "line_id": "4b753c901d",
+        "make": "",
+        "model": "",
+        "prev_qty": "0",
+        "qty": "1",
+        "rate": "145000.00",
+        "so_line": "331cd27c98",
+        "type": "item",
+        "unit": "Nos"
+       },
+       {
+        "boq_qty": "1",
+        "desc": "Installation",
+        "gst_pct": "18",
+        "hsn": "998739",
+        "line_id": "0631a269a0",
+        "make": "",
+        "model": "",
+        "prev_qty": "0",
+        "qty": "0.5",
+        "rate": "200000.00",
+        "so_line": "10660a894e",
+        "type": "item",
+        "unit": "Job"
+       }
+      ],
+      "kind": "ra_bill",
+      "mob_adv_pct": "0",
+      "notes": "",
+      "orientation": "auto",
+      "overall_discount_type": "none",
+      "overall_discount_value": "",
+      "paper": "A4",
+      "pay_days": "30",
+      "period_from": "",
+      "period_to": "",
+      "project": "",
+      "recovery_override": "",
+      "retention_pct": "5",
+      "round_off": true,
+      "rupee_in_cells": true,
+      "schema": 1,
+      "signed_qr": "",
+      "site_address": "",
+      "so_id": "ee24e1ff639448bcb1207ecebd9a2ca5",
+      "so_no": "UNT/SO/26-27/002",
+      "status": "Issued",
+      "status_at": "2026-12-21T10:30:00",
+      "status_by": "Test Admin",
+      "status_history": [
+       {
+        "at": "2026-12-21T10:30:00",
+        "by": "Test Admin",
+        "from": "",
+        "status": "Draft"
+       },
+       {
+        "at": "2026-12-21T10:30:00",
+        "by": "Test Admin",
+        "from": "Draft",
+        "status": "Issued"
+       }
+      ],
+      "subject": "",
+      "tally": {
+       "ack_date": "",
+       "ack_no": "",
+       "amount": "383500.00",
+       "company": "",
+       "date": "2026-11-09",
+       "difference": "0.00",
+       "irn": "",
+       "note": "",
+       "recorded_by": "Test Admin",
+       "recorded_on": "2026-12-21T10:30:00",
+       "signed_qr": "",
+       "voucher_no": "TS/26-27/102",
+       "voucher_type": "Sales"
+      },
+      "tax_mode": "INTRA",
+      "tax_mode_override": "auto",
+      "tds_gst_pct": "",
+      "tds_it_pct": "",
+      "terms": [],
+      "totals": {
+       "grand_total": "383500.00",
+       "overall_discount": "0",
+       "round_off": "0.00",
+       "subtotal": "325000.00",
+       "taxable": "325000.00",
+       "total_tax": "58500.00"
+      },
+      "updated_at": "2026-12-21T10:30:00",
+      "updated_by": "Test Admin",
+      "version": 2
+     },
+     {
+      "accent": "#D92B22",
+      "address": "H-No 6-139, 1st Floor, Dharmaiah Street, Velpur Village,\nTanuku Mandal, Tanuku - 534222, Andhra Pradesh",
+      "bank": {
+       "account": "5332777744",
+       "account_name": "UDAY NETWORK TECHNOLOGIES",
+       "branch": "Benz Circle Branch",
+       "ifsc": "CBIN0281567",
+       "name": "Central Bank of India"
+      },
+      "designation": "Business Operations",
+      "einvoice": false,
+      "email": "",
+      "gstin": "37AABFU7579B1ZY",
+      "id": "AP",
+      "jurisdiction": "Hyderabad",
+      "legal_name": "Uday Network Technologies",
+      "logo": "AP-logo.png",
+      "logo_seeded": true,
+      "pan": "AABFU7579B",
+      "phone": "",
+      "prefix": "UNT/QT",
+      "primary": "#1E0A67",
+      "short": "UNT - Andhra Pradesh (Tanuku)",
+      "show_bank": true,
+      "signatory": "Udaya Sree M.",
+      "signature": "",
+      "state_code": "37",
+      "website": ""
+     },
+     {
+      "__out__": "ra_0.pdf"
+     },
+     {
+      "__file__": "ra_0_3.png"
+     },
+     null,
+     {
+      "_taxable": "890000.00"
+     }
+    ],
+    {}
+   ]
+  },
+  "out": [
+   "Uday Network Technologies\r\nH-No 6-139, 1st Floor, Dharmaiah Street, Velpur Village,\r\nTanuku Mandal, Tanuku - 534222, Andhra Pradesh\r\nGSTIN: 37AABFU7579B1ZY | PAN: AABFU7579B\r\nRA BILL\r\nNo. 01\r\nRUNNING ACCOUNT BILL - MEASUREMENT & ABSTRACT\r\nClient\r\nAlpha Infra Projects Pvt Ltd\r\nWork Order / PO\r\nALPHA/PO/2026/11\r\nProject\r\n-\r\nContract Value (excl. GST)\r\n₹ 8,90,000.00\r\nTax Invoice No.\r\nTS/26-27/102\r\nBill Date\r\n09-Nov-2026\r\nClient GSTIN\r\n37AAACA0001A1ZW\r\nPlace of Supply\r\nAndhra Pradesh (37)\r\nS.No Description (as per BoQ) HSN/SAC Unit BoQ\r\nQty Rate (₹) Prev.\r\nQty\r\nThis Bill\r\nQty\r\nCum.\r\nQty Prev. Amount (₹) This Bill (₹) Cumulative (₹) % Done\r\n1 Smoke detector 853110 Nos 100 4,000.00 0 20 20 0.00 80,000.00 80,000.00 20%\r\n2 Fire panel 4 loop 853110 Nos 2 1,45,000.00 0 1 1 0.00 1,45,000.00 1,45,000.00 50%\r\n3 Installation 998739 Job 1 2,00,000.00 0 0.5 0.5 0.00 1,00,000.00 1,00,000.00 50%\r\nTOTAL 0.00 3,25,000.00 3,25,000.00 37%\r\nBILL ABSTRACT\r\nAMOUNT IN WORDS (NET PAYABLE)\r\nRupees Three Lakh Sixty Seven Thousand Two Hundred Fifty Only\r\nGST is charged on the full value of this bill (C); retention, advance recovery and TDS are deducted after tax.\r\nMEASURED BY (our site\r\nengineer)\r\nName / signature / date\r\nCHECKED BY (client engineer)\r\nName / signature / date\r\nCERTIFIED FOR PAYMENT\r\n(client)\r\nName / signature / date\r\nFor UDAY NETWORK TECHNOLOGIES\r\nAuthorised Signatory\r\nUdaya Sree M., Business Operations\r\nA. Value of work done up to this bill (cumulative) ₹ 3,25,000.00\r\nB. Less: value of previous bills ₹ 0.00\r\nC. Value of this bill (A - B) ₹ 3,25,000.00\r\nD. CGST @ 9% on C ₹ 29,250.00\r\nE. SGST @ 9% on C ₹ 29,250.00\r\nF. Gross bill value (C + GST) ₹ 3,83,500.00\r\nG. Less: retention 5% of C - ₹ 16,250.00\r\nNET PAYABLE THIS BILL ₹ 3,67,250.00\r\nRA BILL\r\nUday Network Technologies | RA Bill No. 01 | TS/26-27/102 Page 1 of 1"
+  ]
+ },
+ {
+  "args": {
+   "__tuple__": [
+    [
+     {
+      "_einvoice": false,
+      "_ra": {
+       "advance_received": "0.00",
+       "advance_recovered": "0.00",
+       "bills": 1,
+       "next_seq": 2,
+       "retention_held": "16250.00",
+       "value_billed": "325000.00"
+      },
+      "_receivable": null,
+      "abstract": {
+       "advance_outstanding": "0.00",
+       "certified_diff": "",
+       "gross": "129800.00",
+       "gross_rounded": "129800.00",
+       "gst": "19800.00",
+       "net_payable": "124300.00",
+       "over_boq": [],
+       "recovery": "0.00",
+       "recovery_due": "0.00",
+       "retention": "5500.00",
+       "retention_held_to_date": "21750.00",
+       "retention_release": "0",
+       "round_off": "0.00",
+       "tax_rows": [
+        {
+         "amount": "9900.00",
+         "label": "CGST @ 9%",
+         "rate": "9",
+         "taxable": "110000.00"
+        },
+        {
+         "amount": "9900.00",
+         "label": "SGST @ 9%",
+         "rate": "9",
+         "taxable": "110000.00"
+        }
+       ],
+       "tds_gst": "0.00",
+       "tds_it": "0.00",
+       "value_previous": "325000.00",
+       "value_this": "110000.00",
+       "value_to_date": "435000.00",
+       "words": "Rupees One Lakh Twenty Four Thousand Three Hundred Only"
+      },
+      "attachments": [],
+      "bill_seq": 2,
+      "certified_amount": "",
+      "certified_date": "",
+      "col_font_pt": {},
+      "col_titles": {
+       "amount": "Amount (₹)",
+       "desc": "Description",
+       "disc": "Disc %",
+       "gst": "GST %",
+       "hsn": "HSN/SAC",
+       "iamt": "Installation Amount (₹)",
+       "inst": "Installation Rate (₹)",
+       "make": "Make",
+       "model": "Model",
+       "qty": "Qty",
+       "rate": "Rate (₹)",
+       "samt": "Supply Amount (₹)",
+       "sno": "S.No",
+       "unit": "Unit"
+      },
+      "col_widths_mm": {},
+      "columns": {},
+      "created_at": "2026-12-21T10:30:00",
+      "created_by": "Test Admin",
+      "cust_po_date": "",
+      "cust_po_no": "ALPHA/PO/2026/11",
+      "customer": {
+       "address": "Plot 4, Sector 9\nAmaravati - 522237",
+       "contact": "Mr. A. Kumar",
+       "gstin": "37AAACA0001A1ZW",
+       "name": "Alpha Infra Projects Pvt Ltd",
+       "state_code": "37"
+      },
+      "date": "2026-11-18",
+      "doc_no": "DRAFT",
+      "due_date": "",
+      "entity_id": "AP",
+      "extra_headers": [],
+      "final_bill": false,
+      "font_defaults": {},
+      "font_sizes": {},
+      "id": "b66b3f0e68364a7fa6cc136e6d486482",
+      "items": [
+       {
+        "boq_qty": "100",
+        "desc": "Smoke detector",
+        "gst_pct": "18",
+        "hsn": "853110",
+        "line_id": "60322acfed",
+        "make": "",
+        "model": "",
+        "prev_qty": "20",
+        "qty": "15",
+        "rate": "4000.00",
+        "so_line": "28d33df119",
+        "type": "item",
+        "unit": "Nos"
+       },
+       {
+        "boq_qty": "2",
+        "desc": "Fire panel 4 loop",
+        "gst_pct": "18",
+        "hsn": "853110",
+        "line_id": "d3389f3dfe",
+        "make": "",
+        "model": "",
+        "prev_qty": "1",
+        "qty": "0",
+        "rate": "145000.00",
+        "so_line": "331cd27c98",
+        "type": "item",
+        "unit": "Nos"
+       },
+       {
+        "boq_qty": "1",
+        "desc": "Installation",
+        "gst_pct": "18",
+        "hsn": "998739",
+        "line_id": "b05954378e",
+        "make": "",
+        "model": "",
+        "prev_qty": "0.5",
+        "qty": "0.25",
+        "rate": "200000.00",
+        "so_line": "10660a894e",
+        "type": "item",
+        "unit": "Job"
+       }
+      ],
+      "kind": "ra_bill",
+      "mob_adv_pct": "0",
+      "notes": "",
+      "orientation": "auto",
+      "overall_discount_type": "none",
+      "overall_discount_value": "",
+      "paper": "A4",
+      "pay_days": "30",
+      "period_from": "",
+      "period_to": "",
+      "project": "",
+      "recovery_override": "",
+      "retention_pct": "5",
+      "round_off": true,
+      "rupee_in_cells": true,
+      "schema": 1,
+      "site_address": "",
+      "so_id": "ee24e1ff639448bcb1207ecebd9a2ca5",
+      "so_no": "UNT/SO/26-27/002",
+      "status": "Draft",
+      "status_at": "2026-12-21T10:30:00",
+      "status_by": "Test Admin",
+      "status_history": [
+       {
+        "at": "2026-12-21T10:30:00",
+        "by": "Test Admin",
+        "from": "",
+        "status": "Draft"
+       }
+      ],
+      "subject": "",
+      "tax_mode": "INTRA",
+      "tax_mode_override": "auto",
+      "tds_gst_pct": "",
+      "tds_it_pct": "",
+      "terms": [],
+      "totals": {
+       "grand_total": "129800.00",
+       "overall_discount": "0",
+       "round_off": "0.00",
+       "subtotal": "110000.00",
+       "taxable": "110000.00",
+       "total_tax": "19800.00"
+      },
+      "updated_at": "2026-12-21T10:30:00",
+      "updated_by": "Test Admin",
+      "version": 1
+     },
+     {
+      "accent": "#D92B22",
+      "address": "H-No 6-139, 1st Floor, Dharmaiah Street, Velpur Village,\nTanuku Mandal, Tanuku - 534222, Andhra Pradesh",
+      "bank": {
+       "account": "5332777744",
+       "account_name": "UDAY NETWORK TECHNOLOGIES",
+       "branch": "Benz Circle Branch",
+       "ifsc": "CBIN0281567",
+       "name": "Central Bank of India"
+      },
+      "designation": "Business Operations",
+      "einvoice": false,
+      "email": "",
+      "gstin": "37AABFU7579B1ZY",
+      "id": "AP",
+      "jurisdiction": "Hyderabad",
+      "legal_name": "Uday Network Technologies",
+      "logo": "AP-logo.png",
+      "logo_seeded": true,
+      "pan": "AABFU7579B",
+      "phone": "",
+      "prefix": "UNT/QT",
+      "primary": "#1E0A67",
+      "short": "UNT - Andhra Pradesh (Tanuku)",
+      "show_bank": true,
+      "signatory": "Udaya Sree M.",
+      "signature": "",
+      "state_code": "37",
+      "website": ""
+     },
+     {
+      "__out__": "ra_1.pdf"
+     },
+     {
+      "__file__": "ra_1_3.png"
+     },
+     null,
+     {
+      "_taxable": "890000.00"
+     }
+    ],
+    {}
+   ]
+  },
+  "out": [
+   "Uday Network Technologies\r\nH-No 6-139, 1st Floor, Dharmaiah Street, Velpur Village,\r\nTanuku Mandal, Tanuku - 534222, Andhra Pradesh\r\nGSTIN: 37AABFU7579B1ZY | PAN: AABFU7579B\r\nRA BILL\r\nNo. 02\r\nRUNNING ACCOUNT BILL - MEASUREMENT & ABSTRACT\r\nClient\r\nAlpha Infra Projects Pvt Ltd\r\nWork Order / PO\r\nALPHA/PO/2026/11\r\nProject\r\n-\r\nContract Value (excl. GST)\r\n₹ 8,90,000.00\r\nTax Invoice No.\r\nAssigned on issue\r\nBill Date\r\n18-Nov-2026\r\nClient GSTIN\r\n37AAACA0001A1ZW\r\nPlace of Supply\r\nAndhra Pradesh (37)\r\nS.No Description (as per BoQ) HSN/SAC Unit BoQ\r\nQty Rate (₹) Prev.\r\nQty\r\nThis Bill\r\nQty\r\nCum.\r\nQty Prev. Amount (₹) This Bill (₹) Cumulative (₹) % Done\r\n1 Smoke detector 853110 Nos 100 4,000.00 20 15 35 80,000.00 60,000.00 1,40,000.00 35%\r\n2 Fire panel 4 loop 853110 Nos 2 1,45,000.00 1 0 1 1,45,000.00 0.00 1,45,000.00 50%\r\n3 Installation 998739 Job 1 2,00,000.00 0.5 0.25 0.75 1,00,000.00 50,000.00 1,50,000.00 75%\r\nTOTAL 3,25,000.00 1,10,000.00 4,35,000.00 49%\r\nBILL ABSTRACT\r\nAMOUNT IN WORDS (NET PAYABLE)\r\nRupees One Lakh Twenty Four Thousand Three Hundred Only\r\nGST is charged on the full value of this bill (C); retention, advance recovery and TDS are deducted after tax.\r\nMEASURED BY (our site\r\nengineer)\r\nName / signature / date\r\nCHECKED BY (client engineer)\r\nName / signature / date\r\nCERTIFIED FOR PAYMENT\r\n(client)\r\nName / signature / date\r\nFor UDAY NETWORK TECHNOLOGIES\r\nAuthorised Signatory\r\nUdaya Sree M., Business Operations\r\nA. Value of work done up to this bill (cumulative) ₹ 4,35,000.00\r\nB. Less: value of previous bills (RA 01-01) - ₹ 3,25,000.00\r\nC. Value of this bill (A - B) ₹ 1,10,000.00\r\nD. CGST @ 9% on C ₹ 9,900.00\r\nE. SGST @ 9% on C ₹ 9,900.00\r\nF. Gross bill value (C + GST) ₹ 1,29,800.00\r\nG. Less: retention 5% of C - ₹ 5,500.00\r\nNET PAYABLE THIS BILL ₹ 1,24,300.00\r\nRA BILL\r\nDRAFT\r\nUday Network Technologies | RA Bill No. 02 | DRAFT Page 1 of 1"
+  ]
+ },
+ {
+  "args": {
+   "__tuple__": [
+    [
+     {
+      "abstract": {
+       "advance_outstanding": "0.00",
+       "certified_diff": "",
+       "gross": "383500.00",
+       "gross_rounded": "383500.00",
+       "gst": "58500.00",
+       "net_payable": "367250.00",
+       "over_boq": [],
+       "recovery": "0.00",
+       "recovery_due": "0.00",
+       "retention": "16250.00",
+       "retention_held_to_date": "16250.00",
+       "retention_release": "16250.00",
+       "round_off": "0.40",
+       "tax_rows": [
+        {
+         "amount": "29250.00",
+         "label": "CGST @ 9%",
+         "rate": "9",
+         "taxable": "325000.00"
+        },
+        {
+         "amount": "29250.00",
+         "label": "SGST @ 9%",
+         "rate": "9",
+         "taxable": "325000.00"
+        }
+       ],
+       "tds_gst": "0.00",
+       "tds_it": "0.00",
+       "value_previous": "0.00",
+       "value_this": "325000.00",
+       "value_to_date": "325000.00",
+       "words": "Rupees Three Lakh Sixty Seven Thousand Two Hundred Fifty Only"
+      },
+      "ack_no": "112410000000001",
+      "attachments": [],
+      "bill_seq": 1,
+      "certified_amount": "380000",
+      "certified_date": "2026-11-20",
+      "col_font_pt": {},
+      "col_titles": {
+       "amount": "Amount (₹)",
+       "desc": "Description",
+       "disc": "Disc %",
+       "gst": "GST %",
+       "hsn": "HSN/SAC",
+       "iamt": "Installation Amount (₹)",
+       "inst": "Installation Rate (₹)",
+       "make": "Make",
+       "model": "Model",
+       "qty": "Qty",
+       "rate": "Rate (₹)",
+       "samt": "Supply Amount (₹)",
+       "sno": "S.No",
+       "unit": "Unit"
+      },
+      "col_widths_mm": {},
+      "columns": {},
+      "created_at": "2026-12-21T10:30:00",
+      "created_by": "Test Admin",
+      "cust_po_date": "",
+      "cust_po_no": "ALPHA/PO/2026/11",
+      "customer": {
+       "address": "Plot 4, Sector 9\nAmaravati - 522237",
+       "contact": "Mr. A. Kumar",
+       "gstin": "37AAACA0001A1ZW",
+       "name": "Alpha Infra Projects Pvt Ltd",
+       "state_code": "37"
+      },
+      "date": "2026-11-09",
+      "doc_no": "TS/26-27/102",
+      "due_date": "",
+      "entity_id": "AP",
+      "extra_headers": [],
+      "final_bill": false,
+      "font_defaults": {},
+      "font_sizes": {},
+      "fy": "26-27",
+      "id": "ac79d09bf7ce456bae810dc0ea6e4976",
+      "irn": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "issued_by": "Test Admin",
+      "issued_on": "2026-12-21T10:30:00",
+      "items": [
+       {
+        "desc": "A. FIRE DETECTION",
+        "type": "section"
+       },
+       {
+        "boq_qty": "100",
+        "desc": "Smoke detector\nphoto-electric",
+        "gst_pct": "18",
+        "hsn": "853110",
+        "line_id": "5e41f211b1",
+        "make": "DetectCo",
+        "model": "SD-100/X (rev 2)",
+        "prev_qty": "0",
+        "qty": "20",
+        "ra_part": "supply",
+        "rate": "4000.00",
+        "so_line": "28d33df119",
+        "type": "item",
+        "unit": "Nos"
+       },
+       {
+        "boq_qty": "100",
+        "desc": "Smoke detector",
+        "gst_pct": "18",
+        "hsn": "853110",
+        "line_id": "5e41f211b1i",
+        "make": "",
+        "model": "",
+        "prev_qty": "0",
+        "qty": "20",
+        "ra_part": "inst",
+        "rate": "350.00",
+        "so_line": "28d33df119",
+        "type": "item",
+        "unit": "Nos"
+       },
+       {
+        "desc": "A.1 Panels",
+        "level": 2,
+        "type": "section"
+       },
+       {
+        "boq_qty": "2",
+        "desc": "Fire panel",
+        "gst_pct": "18",
+        "hsn": "853110",
+        "line_id": "p1",
+        "make": "",
+        "model": "",
+        "prev_qty": "1",
+        "qty": "1",
+        "rate": "145000.00",
+        "so_line": "28d33df119",
+        "type": "item",
+        "unit": "Nos"
+       },
+       {
+        "boq_qty": "2",
+        "desc": "Fire panel 4 loop",
+        "gst_pct": "18",
+        "hsn": "853110",
+        "line_id": "4b753c901d",
+        "make": "",
+        "model": "",
+        "prev_qty": "0",
+        "qty": "1",
+        "rate": "145000.00",
+        "so_line": "331cd27c98",
+        "type": "item",
+        "unit": "Nos"
+       },
+       {
+        "boq_qty": "1",
+        "desc": "Installation",
+        "gst_pct": "18",
+        "hsn": "998739",
+        "line_id": "0631a269a0",
+        "make": "",
+        "model": "",
+        "prev_qty": "0",
+        "qty": "0.5",
+        "rate": "200000.00",
+        "so_line": "10660a894e",
+        "type": "item",
+        "unit": "Job"
+       }
+      ],
+      "kind": "ra_bill",
+      "mob_adv_pct": "0",
+      "notes": "",
+      "orientation": "auto",
+      "overall_discount_type": "none",
+      "overall_discount_value": "",
+      "paper": "A4",
+      "pay_days": "30",
+      "period_from": "",
+      "period_to": "",
+      "project": "",
+      "recovery_override": "",
+      "retention_pct": "5",
+      "round_off": true,
+      "rupee_in_cells": true,
+      "schema": 1,
+      "signed_qr": "",
+      "site_address": "",
+      "so_id": "ee24e1ff639448bcb1207ecebd9a2ca5",
+      "so_no": "UNT/SO/26-27/002",
+      "status": "Issued",
+      "status_at": "2026-12-21T10:30:00",
+      "status_by": "Test Admin",
+      "status_history": [
+       {
+        "at": "2026-12-21T10:30:00",
+        "by": "Test Admin",
+        "from": "",
+        "status": "Draft"
+       },
+       {
+        "at": "2026-12-21T10:30:00",
+        "by": "Test Admin",
+        "from": "Draft",
+        "status": "Issued"
+       }
+      ],
+      "subject": "",
+      "tally": {
+       "ack_date": "",
+       "ack_no": "",
+       "amount": "383500.00",
+       "company": "",
+       "date": "2026-11-09",
+       "difference": "0.00",
+       "irn": "",
+       "note": "",
+       "recorded_by": "Test Admin",
+       "recorded_on": "2026-12-21T10:30:00",
+       "signed_qr": "",
+       "voucher_no": "TS/26-27/102",
+       "voucher_type": "Sales"
+      },
+      "tax_mode": "INTRA",
+      "tax_mode_override": "auto",
+      "tds_gst_pct": "",
+      "tds_it_pct": "",
+      "terms": [],
+      "totals": {
+       "grand_total": "383500.00",
+       "overall_discount": "0",
+       "round_off": "0.00",
+       "subtotal": "325000.00",
+       "taxable": "325000.00",
+       "total_tax": "58500.00"
+      },
+      "updated_at": "2026-12-21T10:30:00",
+      "updated_by": "Test Admin",
+      "version": 2
+     },
+     {
+      "accent": "#D92B22",
+      "address": "H-No 6-139, 1st Floor, Dharmaiah Street, Velpur Village,\nTanuku Mandal, Tanuku - 534222, Andhra Pradesh",
+      "bank": {
+       "account": "5332777744",
+       "account_name": "UDAY NETWORK TECHNOLOGIES",
+       "branch": "Benz Circle Branch",
+       "ifsc": "CBIN0281567",
+       "name": "Central Bank of India"
+      },
+      "designation": "Business Operations",
+      "einvoice": false,
+      "email": "",
+      "gstin": "37AABFU7579B1ZY",
+      "id": "AP",
+      "jurisdiction": "Hyderabad",
+      "legal_name": "Uday Network Technologies",
+      "logo": "AP-logo.png",
+      "logo_seeded": true,
+      "pan": "AABFU7579B",
+      "phone": "",
+      "prefix": "UNT/QT",
+      "primary": "#1E0A67",
+      "short": "UNT - Andhra Pradesh (Tanuku)",
+      "show_bank": true,
+      "signatory": "Udaya Sree M.",
+      "signature": "",
+      "state_code": "37",
+      "website": ""
+     },
+     {
+      "__out__": "ra_2.pdf"
+     },
+     null,
+     null,
+     {}
+    ],
+    {}
+   ]
+  },
+  "out": [
+   "Uday Network Technologies\r\nH-No 6-139, 1st Floor, Dharmaiah Street, Velpur Village,\r\nTanuku Mandal, Tanuku - 534222, Andhra Pradesh\r\nGSTIN: 37AABFU7579B1ZY | PAN: AABFU7579B\r\nRA BILL\r\nNo. 01\r\nRUNNING ACCOUNT BILL - MEASUREMENT & ABSTRACT\r\nClient\r\nAlpha Infra Projects Pvt Ltd\r\nWork Order / PO\r\nALPHA/PO/2026/11\r\nProject\r\n-\r\nContract Value (excl. GST)\r\n-\r\nTax Invoice No.\r\nTS/26-27/102\r\nBill Date\r\n09-Nov-2026\r\nClient GSTIN\r\n37AAACA0001A1ZW\r\nPlace of Supply\r\nAndhra Pradesh (37)\r\nS.No Description (as per BoQ) HSN/SAC Unit BoQ\r\nQty Rate (₹) Prev.\r\nQty\r\nThis Bill\r\nQty\r\nCum.\r\nQty Prev. Amount (₹) This Bill (₹) Cumulative (₹) % Done\r\nA. FIRE DETECTION\r\n1 Smoke detector\r\nphoto-electric\r\nMake: DetectCo Model: SD-100/X (rev 2)\r\nSupply\r\n853110 Nos 100 4,000.00 0 20 20 0.00 80,000.00 80,000.00 20%\r\nInstallation 853110 Nos 100 350.00 0 20 20 0.00 7,000.00 7,000.00 20%\r\nA.1 Panels\r\n2 Fire panel 853110 Nos 2 1,45,000.00 1 1 2 1,45,000.00 1,45,000.00 2,90,000.00 100%\r\n3 Fire panel 4 loop 853110 Nos 2 1,45,000.00 0 1 1 0.00 1,45,000.00 1,45,000.00 50%\r\n4 Installation 998739 Job 1 2,00,000.00 0 0.5 0.5 0.00 1,00,000.00 1,00,000.00 50%\r\nTOTAL 1,45,000.00 4,77,000.00 6,22,000.00 51%\r\nRA BILL\r\nUday Network Technologies | RA Bill No. 01 | TS/26-27/102 Page 1 of 2",
+   "BILL ABSTRACT\r\nAMOUNT IN WORDS (NET PAYABLE)\r\nRupees Three Lakh Sixty Seven Thousand Two Hundred Fifty Only\r\nGST is charged on the full value of this bill (C); retention, advance recovery and TDS are deducted after tax. IRN:\r\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Ack No. 112410000000001. Client\r\ncertified value of this bill: ₹ 3,80,000.00 on 20-Nov-2026.\r\nMEASURED BY (our site\r\nengineer)\r\nName / signature / date\r\nCHECKED BY (client engineer)\r\nName / signature / date\r\nCERTIFIED FOR PAYMENT\r\n(client)\r\nName / signature / date\r\nFor UDAY NETWORK TECHNOLOGIES\r\nAuthorised Signatory\r\nUdaya Sree M., Business Operations\r\nA. Value of work done up to this bill (cumulative) ₹ 3,25,000.00\r\nB. Less: value of previous bills ₹ 0.00\r\nC. Value of this bill (A - B) ₹ 3,25,000.00\r\nD. CGST @ 9% on C ₹ 29,250.00\r\nE. SGST @ 9% on C ₹ 29,250.00\r\nRound off ₹ 0.40\r\nF. Gross bill value (C + GST) ₹ 3,83,500.00\r\nG. Less: retention 5% of C - ₹ 16,250.00\r\nH. Add: retention released (final bill) ₹ 16,250.00\r\nNET PAYABLE THIS BILL ₹ 3,67,250.00\r\nRA BILL\r\nUday Network Technologies | RA Bill No. 01 | TS/26-27/102 Page 2 of 2"
+  ]
+ },
+ {
+  "args": {
+   "__tuple__": [
+    [
+     {
+      "abstract": {
+       "advance_outstanding": "0.00",
+       "certified_diff": "",
+       "gross": "383500.00",
+       "gross_rounded": "383500.00",
+       "gst": "58500.00",
+       "net_payable": "367250.00",
+       "over_boq": [],
+       "recovery": "0.00",
+       "recovery_due": "0.00",
+       "retention": "16250.00",
+       "retention_held_to_date": "16250.00",
+       "retention_release": "16250.00",
+       "round_off": "0.40",
+       "tax_rows": [
+        {
+         "amount": "29250.00",
+         "label": "CGST @ 9%",
+         "rate": "9",
+         "taxable": "325000.00"
+        },
+        {
+         "amount": "29250.00",
+         "label": "SGST @ 9%",
+         "rate": "9",
+         "taxable": "325000.00"
+        }
+       ],
+       "tds_gst": "0.00",
+       "tds_it": "0.00",
+       "value_previous": "0.00",
+       "value_this": "325000.00",
+       "value_to_date": "325000.00",
+       "words": "Rupees Three Lakh Sixty Seven Thousand Two Hundred Fifty Only"
+      },
+      "ack_no": "112410000000001",
+      "attachments": [],
+      "bill_seq": 1,
+      "certified_amount": "",
+      "certified_date": "2026-11-20",
+      "col_font_pt": {},
+      "col_titles": {
+       "amount": "Amount (₹)",
+       "desc": "Description",
+       "disc": "Disc %",
+       "gst": "GST %",
+       "hsn": "HSN/SAC",
+       "iamt": "Installation Amount (₹)",
+       "inst": "Installation Rate (₹)",
+       "make": "Make",
+       "model": "Model",
+       "qty": "Qty",
+       "rate": "Rate (₹)",
+       "samt": "Supply Amount (₹)",
+       "sno": "S.No",
+       "unit": "Unit"
+      },
+      "col_widths_mm": {},
+      "columns": {},
+      "created_at": "2026-12-21T10:30:00",
+      "created_by": "Test Admin",
+      "cust_po_date": "",
+      "cust_po_no": "ALPHA/PO/2026/11",
+      "customer": {
+       "address": "Plot 4, Sector 9\nAmaravati - 522237",
+       "contact": "Mr. A. Kumar",
+       "gstin": "37AAACA0001A1ZW",
+       "name": "Alpha Infra Projects Pvt Ltd",
+       "state_code": "37"
+      },
+      "date": "2026-11-09",
+      "doc_no": "TS/26-27/102",
+      "due_date": "",
+      "entity_id": "AP",
+      "extra_headers": [],
+      "final_bill": true,
+      "font_defaults": {},
+      "font_sizes": {},
+      "fy": "26-27",
+      "id": "ac79d09bf7ce456bae810dc0ea6e4976",
+      "irn": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "issued_by": "Test Admin",
+      "issued_on": "2026-12-21T10:30:00",
+      "items": [
+       {
+        "desc": "A. FIRE DETECTION",
+        "type": "section"
+       },
+       {
+        "boq_qty": "100",
+        "desc": "Smoke detector\nphoto-electric",
+        "gst_pct": "18",
+        "hsn": "853110",
+        "line_id": "5e41f211b1",
+        "make": "DetectCo",
+        "model": "SD-100/X (rev 2)",
+        "prev_qty": "0",
+        "qty": "20",
+        "ra_part": "supply",
+        "rate": "4000.00",
+        "so_line": "28d33df119",
+        "type": "item",
+        "unit": "Nos"
+       },
+       {
+        "boq_qty": "100",
+        "desc": "Smoke detector",
+        "gst_pct": "18",
+        "hsn": "853110",
+        "line_id": "5e41f211b1i",
+        "make": "",
+        "model": "",
+        "prev_qty": "0",
+        "qty": "20",
+        "ra_part": "inst",
+        "rate": "350.00",
+        "so_line": "28d33df119",
+        "type": "item",
+        "unit": "Nos"
+       }
+      ],
+      "kind": "ra_bill",
+      "mob_adv_pct": "0",
+      "notes": "",
+      "orientation": "auto",
+      "overall_discount_type": "none",
+      "overall_discount_value": "",
+      "paper": "A4",
+      "pay_days": "30",
+      "period_from": "",
+      "period_to": "",
+      "project": "",
+      "recovery_override": "",
+      "retention_pct": "5",
+      "round_off": true,
+      "rupee_in_cells": true,
+      "schema": 1,
+      "signed_qr": "",
+      "site_address": "",
+      "so_id": "ee24e1ff639448bcb1207ecebd9a2ca5",
+      "so_no": "UNT/SO/26-27/002",
+      "status": "Draft",
+      "status_at": "2026-12-21T10:30:00",
+      "status_by": "Test Admin",
+      "status_history": [
+       {
+        "at": "2026-12-21T10:30:00",
+        "by": "Test Admin",
+        "from": "",
+        "status": "Draft"
+       },
+       {
+        "at": "2026-12-21T10:30:00",
+        "by": "Test Admin",
+        "from": "Draft",
+        "status": "Issued"
+       }
+      ],
+      "subject": "",
+      "tally": {
+       "ack_date": "",
+       "ack_no": "",
+       "amount": "383500.00",
+       "company": "",
+       "date": "2026-11-09",
+       "difference": "0.00",
+       "irn": "",
+       "note": "",
+       "recorded_by": "Test Admin",
+       "recorded_on": "2026-12-21T10:30:00",
+       "signed_qr": "",
+       "voucher_no": "TS/26-27/102",
+       "voucher_type": "Sales"
+      },
+      "tax_mode": "INTRA",
+      "tax_mode_override": "auto",
+      "tds_gst_pct": "",
+      "tds_it_pct": "",
+      "terms": [],
+      "totals": {
+       "grand_total": "383500.00",
+       "overall_discount": "0",
+       "round_off": "0.00",
+       "subtotal": "325000.00",
+       "taxable": "325000.00",
+       "total_tax": "58500.00"
+      },
+      "updated_at": "2026-12-21T10:30:00",
+      "updated_by": "Test Admin",
+      "version": 2
+     },
+     {
+      "accent": "#D92B22",
+      "address": "H-No 6-139, 1st Floor, Dharmaiah Street, Velpur Village,\nTanuku Mandal, Tanuku - 534222, Andhra Pradesh",
+      "bank": {
+       "account": "5332777744",
+       "account_name": "UDAY NETWORK TECHNOLOGIES",
+       "branch": "Benz Circle Branch",
+       "ifsc": "CBIN0281567",
+       "name": "Central Bank of India"
+      },
+      "designation": "Business Operations",
+      "einvoice": false,
+      "email": "",
+      "gstin": "37AABFU7579B1ZY",
+      "id": "AP",
+      "jurisdiction": "Hyderabad",
+      "legal_name": "Uday Network Technologies",
+      "logo": "AP-logo.png",
+      "logo_seeded": true,
+      "pan": "AABFU7579B",
+      "phone": "",
+      "prefix": "UNT/QT",
+      "primary": "#1E0A67",
+      "short": "UNT - Andhra Pradesh (Tanuku)",
+      "show_bank": true,
+      "signatory": "Udaya Sree M.",
+      "signature": "",
+      "state_code": "37",
+      "website": ""
+     },
+     {
+      "__out__": "ra_3.pdf"
+     },
+     null,
+     null,
+     null
+    ],
+    {}
+   ]
+  },
+  "out": [
+   "Uday Network Technologies\r\nH-No 6-139, 1st Floor, Dharmaiah Street, Velpur Village,\r\nTanuku Mandal, Tanuku - 534222, Andhra Pradesh\r\nGSTIN: 37AABFU7579B1ZY | PAN: AABFU7579B\r\nFINAL BILL\r\nNo. 01\r\nRUNNING ACCOUNT BILL - MEASUREMENT & ABSTRACT\r\nClient\r\nAlpha Infra Projects Pvt Ltd\r\nWork Order / PO\r\nALPHA/PO/2026/11\r\nProject\r\n-\r\nContract Value (excl. GST)\r\n-\r\nTax Invoice No.\r\nAssigned on issue\r\nBill Date\r\n09-Nov-2026\r\nClient GSTIN\r\n37AAACA0001A1ZW\r\nPlace of Supply\r\nAndhra Pradesh (37)\r\nS.No Description (as per BoQ) HSN/SAC Unit BoQ\r\nQty Rate (₹) Prev.\r\nQty\r\nThis Bill\r\nQty\r\nCum.\r\nQty Prev. Amount (₹) This Bill (₹) Cumulative (₹) % Done\r\nA. FIRE DETECTION\r\n1 Smoke detector\r\nphoto-electric\r\nMake: DetectCo Model: SD-100/X (rev 2)\r\nSupply\r\n853110 Nos 100 4,000.00 0 20 20 0.00 80,000.00 80,000.00 20%\r\nInstallation 853110 Nos 100 350.00 0 20 20 0.00 7,000.00 7,000.00 20%\r\nTOTAL 0.00 87,000.00 87,000.00 20%\r\nBILL ABSTRACT\r\nAMOUNT IN WORDS (NET PAYABLE)\r\nRupees Three Lakh Sixty Seven Thousand Two Hundred Fifty Only\r\nGST is charged on the full value of this bill (C); retention, advance recovery and TDS are deducted after tax.\r\nMEASURED BY (our site\r\nengineer)\r\nName / signature / date\r\nCHECKED BY (client engineer)\r\nName / signature / date\r\nCERTIFIED FOR PAYMENT\r\n(client)\r\nName / signature / date\r\nFor UDAY NETWORK TECHNOLOGIES\r\nAuthorised Signatory\r\nUdaya Sree M., Business Operations\r\nA. Value of work done up to this bill (cumulative) ₹ 3,25,000.00\r\nB. Less: value of previous bills ₹ 0.00\r\nC. Value of this bill (A - B) ₹ 3,25,000.00\r\nD. CGST @ 9% on C ₹ 29,250.00\r\nE. SGST @ 9% on C ₹ 29,250.00\r\nRound off ₹ 0.40\r\nF. Gross bill value (C + GST) ₹ 3,83,500.00\r\nG. Less: retention 5% of C - ₹ 16,250.00\r\nH. Add: retention released (final bill) ₹ 16,250.00\r\nNET PAYABLE THIS BILL ₹ 3,67,250.00\r\nRA BILL\r\nDRAFT\r\nUday Network Technologies | RA Bill No. 01 | TS/26-27/102 Page 1 of 1"
+  ]
+ }
+]

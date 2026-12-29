@@ -1,0 +1,11 @@
+# Same rules as Compass: real errors (E9, F), likely bugs (B) and security (S).
+line-length = 200
+target-version = "py311"
+extend-exclude = ["apex/rules/importer.py", "apex/rules/textclean.py"]
+[lint]
+select = ["E9", "F", "B", "S"]
+[lint.per-file-ignores]
+"apex/schema_v2.py" = ["S608"]   # the chart of accounts, quoted by _q
+"trade/*" = ["F401"]             # parts of api/ take their names from api/base.py, as they did in Compass
+"apex/desk.py" = ["S608"]        # SQL is joined from constants in the file; every value is a bound parameter
+"tests/*" = ["S101", "S105", "S106", "S311", "S603", "S607", "S608", "S310", "B023"]   # checks are asserts, seeded random is wanted, test passwords

@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block title %}Join the office{% endblock %}
+{% block page %}<h1>Join the office</h1><p class="quiet">On the main PC, the Owner or an Admin opens Settings, People &amp; Access, PCs and selects Add A PC. That shows a code.</p>
+{% if now.use == 'main' %}<div class="note warn">This PC keeps records of its own now. They stay on it, but it will show the records of the PC it joins.</div>{% endif %}
+<form method="post">{% if found %}<label><span>Main PC</span><select name="main">{% for x in found %}<option value="{{ x.address }} {{ x.port }}">{{ x.name }}</option>{% endfor %}</select></label>{% else %}<div class="note warn">The main PC was not found automatically. Enter its name below.</div>{% endif %}
+{{ m.field('code', 'Join code', v.code, need=True, hint='12 letters and numbers. Dashes do not matter.', extra='autocomplete="off" autocapitalize="characters" spellcheck="false" autofocus', max=20) }}
+{% if found %}<details{% if v.other %} open{% endif %}><summary>My main PC is not in the list</summary>{% endif %}{{ m.field('other', 'Name of the main PC', v.other, need=not found, hint='Shown at the top of its PCs page, such as OFFICE-PC', extra='autocomplete="off"', max=120) }}{% if found %}</details>{% endif %}
+<button class="btn main">Join</button></form><p><a href="{{ at }}">Go back</a></p>{% endblock %}

@@ -1,0 +1,36 @@
+APEX - HOW TO BUILD AND TEST IT
+===============================
+
+ONCE, ON THE PC WHERE YOU BUILD
+ Apex needs Python 3.13 or 3.14. Compass uses 3.12, and both can be on the same PC.
+ If both 3.13 and 3.14 are missing, the .bat file says so and offers to install it. Then run the .bat file again.
+
+ Extract this zip to a short path, such as  C:\ApexSource
+
+
+THREE FILES TO DOUBLE-CLICK
+
+ 1. RUN-PRACTICE.bat     Look at a new version quickly. Nothing is built. Made-up records.
+                         Usernames: owner, admin, sales, manager, site, accounts
+                         Password for all: practice makes perfect
+
+ 2. BUILD-TEST.bat       Makes "Apex TEST\Apex TEST.exe". A real program with its own empty records,
+                         in Documents\Apex TEST Data. Its PDFs say TEST BUILD.
+                         Use it to test with more than one PC. It does not disturb the real Apex.
+
+ 3. BUILD.bat            Makes "Apex\Apex.exe" and Apex.zip, the real program for the office.
+                         Read app\README.txt before you use it for the first time.
+
+ The first run needs internet and takes about 5 minutes. After that it is quicker.
+ Before it says DONE, each build tests the finished program: records, link between PCs, PDFs and Excel.
+
+
+FOR A NEWER VERSION
+ Extract the new zip to a new folder and run the .bat file there. Records are not kept in this folder.
+
+
+IF A BUILD FAILS
+ Send me the last 20 lines of the black window, or a photo of it.
+ If Apex opens but something goes wrong in it, send the code it shows and this file:
+   test copy:   Documents\Apex TEST Data\apex.log
+   real Apex:   %LOCALAPPDATA%\VijethaArc\Apex\apex.log

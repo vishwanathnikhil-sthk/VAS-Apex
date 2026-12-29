@@ -1,0 +1,24 @@
+/* Apex design tokens (X7). Every colour, text size and corner used anywhere is defined here and nowhere else.
+   tests/test_static.py fails if app.css holds a value of its own. */
+@font-face { font-family: "Inter"; src: url("fonts/inter-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Inter"; src: url("fonts/inter-latin-ext-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+0100-02BA, U+20A0-20AB, U+20AD-20C0, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Manrope"; src: url("fonts/manrope-latin-wght-normal.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+/* .lit is a light card on a dark screen: sign-in */
+:root, .lit {
+  --ink: #191919; --ink-2: #303030; --on-ink: #FFFFFF; --shut: #C42B1C;
+  --page: #F5F5F5; --panel: #FFFFFF; --rule: #E0E0E0; --field: #7D7D7D; --text: #191919; --quiet: #5C5C5C; --pick: #FFF6F1;
+  --act: #191919; --act-deep: #404040; --ember: #D9551F; --ember-deep: #A83E12; --ember-light: #F28A52;
+  --late: #B51C35; --late-soft: #FCE8EC; --due: #7D4B00; --due-soft: #FDF1D8; --done: #1E7044; --done-soft: #E4F3EA;
+  --in: #8E3B73; --it: #1F66B5; --re: #0B7A75; --co: #676767;
+  --s12: 0.75rem; --s13: 0.8125rem; --s14: 0.875rem; --s16: 1rem; --s20: 1.25rem; --s24: 1.5rem;
+  --r3: 3px; --r8: 8px; --r12: 12px; --r18: 18px; --round: 999px;
+  --body: "Inter", "Segoe UI", system-ui, sans-serif; --head: "Manrope", "Inter", "Segoe UI", sans-serif;
+}
+/* The dark screens: sign-in and the dashboard, nowhere else. Plain greys, as in the Claude app, by the Owner's choice. Same names, so every part of a page works on both. */
+.dark {
+  --page: #191919; --panel: #2A2A2A; --rule: #404040; --text: #EFEFEF; --quiet: #ACACAC; --pick: #3A2920;
+  --act: #C4491A; --act-deep: #A83E12; --ember-deep: #F28A52;
+  --late: #FF9DAB; --late-soft: #4A202A; --due: #F5C46B; --due-soft: #43331A; --done: #7FD6A4; --done-soft: #1D3D2C;
+  --glass: rgba(255,255,255,.075); --warm-2: rgba(217,85,31,.2); --shade: rgba(0,0,0,.55);      /* behind the sign-in card */
+  --in: #E39BC8; --it: #7FB6F0; --re: #5FCBC3; --co: #ACACAC;
+}

@@ -1,0 +1,1608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="apex-token" content="">
+<link rel="icon" href="apex-icon.svg" type="image/svg+xml">
+<meta name="compass-ui" content="5.2.9">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apex</title>
+<link rel="stylesheet" href="style.css?v=__V__">
+<link rel="stylesheet" href="apex.css?v=__V__">
+<script src="intro.js?v=__V__"></script>
+</head>
+<body>
+<a class="skiplink" href="#main" id="skipLink">Skip to content</a>
+<div class="popover hidden" id="keysPanel" role="dialog" aria-label="Keyboard shortcuts">
+  <div class="pvh">Keyboard Shortcuts</div>
+  <table class="keys"><tbody>
+    <tr class="kgrp"><th colspan="2">Everywhere</th></tr>
+    <tr><td><kbd>Ctrl</kbd> <kbd>K</kbd> or <kbd>/</kbd></td><td>Search documents, customers, pages and actions</td></tr>
+    <tr><td><kbd>Ctrl</kbd> <kbd>S</kbd></td><td>Save the open document</td></tr>
+    <tr><td><kbd>Ctrl</kbd> <kbd>P</kbd></td><td>Print Preview of the open document</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Close a menu, panel or dialog</td></tr>
+    <tr><td><kbd>?</kbd></td><td>This list</td></tr>
+    <tr><td><kbd>Alt</kbd> <kbd>1</kbd> … <kbd>5</kbd></td><td>Switch desk (in the order shown in the desk menu)</td></tr>
+    <tr class="kgrp"><th colspan="2">Sales Orders</th></tr>
+    <tr><td><kbd>Space</kbd></td><td>Show the order in the side panel</td></tr>
+    <tr><td><kbd>Enter</kbd></td><td>Open the order</td></tr>
+    <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Previous / next order (the panel follows)</td></tr>
+    <tr class="kgrp"><th colspan="2">Line items</th></tr>
+    <tr><td><kbd>Enter</kbd></td><td>In a row's last box: next row (a new one at the end)</td></tr>
+    <tr><td><kbd>Alt</kbd> <kbd>Enter</kbd></td><td>New item below the row you are in</td></tr>
+    <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Same column, row above / below (Alt+↑ / ↓ in a description)</td></tr>
+    <tr><td><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>Move the row up / down</td></tr>
+    <tr><td><kbd>Ctrl</kbd> <kbd>Del</kbd></td><td>Delete the row (Undo for 6 seconds)</td></tr>
+    <tr><td><kbd>Shift</kbd> <kbd>F10</kbd></td><td>Row actions menu (or right-click the row number)</td></tr>
+    <tr><td><kbd>Ctrl</kbd> <kbd>Z</kbd></td><td>Undo the last delete, while its message shows</td></tr>
+    <tr><td><kbd>Ctrl</kbd> <kbd>V</kbd></td><td>Paste rows copied from Excel into the table</td></tr>
+  </tbody></table>
+  <p class="small muted" style="margin:8px 0 0">Enter a few letters in a description or HSN box to pick from the product list or HSN codes. A red mark on a row number: hover to view the issue.</p>
+</div>
+<div class="cmdk hidden" id="cmdk" role="dialog" aria-modal="true" aria-label="Search">
+  <div class="cmdk-box"><div class="cmdk-in"><svg class="uic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+    <input id="cmdkIn" type="text" role="combobox" aria-expanded="true" aria-controls="cmdkList" aria-autocomplete="list" placeholder="Search documents, customers, pages, actions…" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div>
+    <div class="cmdk-list" id="cmdkList" role="listbox"></div>
+    <div class="cmdk-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span></div></div></div>
+<div id="signin" class="signin hidden" role="dialog" aria-modal="true" aria-label="Sign in"></div>
+<header class="appbar">
+<div class="topbar">
+  <div class="brand" id="brandHome" title="Home" role="button" tabindex="0"><img id="brandLogo" src="apex-mark.svg" alt=""><div class="brandtxt"><b class="wordmark">Apex</b><div class="sub" id="brandSub">VijethaArc Synergies</div></div></div>
+  <button type="button" class="navsearch" id="navSearchBtn" aria-haspopup="dialog" aria-label="Search pages, documents, customers and actions (Ctrl+K)"><svg class="uic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+    <span class="ph">Search documents, customers, pages…</span><kbd>Ctrl K</kbd></button>
+  <div class="opendocs hidden" id="openDocsWrap"><button type="button" class="opendocsbtn" id="openDocsBtn" aria-haspopup="menu" aria-expanded="false"><svg class="uic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg> Open <span class="cnt" id="openDocsCnt">0</span> <svg class="uic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    <div class="openmenu hidden" id="openDocsMenu" role="menu" aria-label="Open documents"></div></div>
+  <div class="spacer"></div>
+  <span id="appTest"></span><button type="button" class="helpbtn" id="helpBtn" title="Help and getting started (F1)" aria-label="Help and getting started"><svg class="uic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.9v.4"/><path d="M12 17.2v.1"/></svg></button><div class="who" id="who"></div>
+</div>
+<div class="pagehead"><div class="subnav" id="subnav"></div></div>
+</header>
+<nav class="rail" id="rail" aria-label="Modules"></nav>
+<aside class="navpanel" id="navPanel" aria-label="Menu"><div class="phead"><span class="t">Menu</span>
+  <button class="iconbtn" id="navPin" title="Dock the menu beside the page"><svg class="uic" viewBox="0 0 24 24"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3z"/><path d="M12 14v6"/></svg></button>
+  <button class="iconbtn" id="navClose" title="Close"><svg class="uic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="pscroll" id="navPanelBody"></div></aside>
+<div class="navfly" id="navFly" role="menu"></div>
+<main id="main" tabindex="-1">
+<section class="view" id="view-apex"><iframe id="apexFrame" title="Apex page"></iframe></section>
+<!-- ============================== REGISTER ============================== -->
+<!-- ============================== HOME (landing page) ============================== -->
+<section class="view" id="view-home">
+  <div class="hero">
+    <div class="herotext"><h1 id="hmHello">Welcome</h1><div class="muted" id="hmSub"></div></div>
+    <button class="btn" id="hmRefresh" style="margin-left:auto" title="Refresh the figures">⟳ Refresh</button>
+    <button class="btn primary" id="hmQuick" aria-haspopup="menu">＋ Quick create <svg class="ic" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+  </div>
+  <div class="hkpis" id="hmKpis"></div>
+  <div class="attn" id="hmAttn"></div>
+  <div class="modgrid" id="hmMods"></div>
+  <div class="modutil" id="hmUtil"></div>
+</section>
+
+<section class="view" id="view-register">
+  <div class="kpis" id="kpis"></div>
+  <div id="regIssues"></div>
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <input type="text" id="fSearch" placeholder="Search number, customer, subject…" style="max-width:260px">
+      <select id="fFY" style="width:auto"></select>
+      <select id="fStatus" style="width:auto"></select>
+      <select id="fEntity" style="width:auto"></select>
+      <label class="small muted" style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="fLatest" checked> Latest Revision Only</label>
+      <div class="spacer" style="flex:1"></div>
+      <button class="btn" id="btnRefresh" title="Reload from the main PC">⟳ Refresh</button>
+      <button class="btn" id="btnCsv">Export CSV</button>
+      <button class="btn primary" id="btnNew" data-need="quote:E">＋ New Quotation</button>
+    </div>
+    <div>
+      <table class="tbl" id="regTable">
+        <thead><tr>
+          <th>Quotation No.</th><th>Date</th><th>Customer</th><th>Subject</th><th>Company</th>
+          <th class="num">Taxable (₹)</th><th class="num">Grand Total (₹)</th><th>Valid Until</th><th>Status</th><th>By</th><th></th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="empty hidden" id="regEmpty">No quotations yet. Click <b>＋ New Quotation</b> to create the first one.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== EDITOR ============================== -->
+<section class="view" id="view-editor">
+  <div class="edbar">
+    <button class="btn ghost" id="edBack">← Register</button>
+    <span class="doctag" id="edKind">QUOTATION</span>
+    <div class="title" id="edTitle">New Quotation</div>
+    <span class="chip st-Draft" id="edStatusChip">Draft</span>
+    <span class="dirty hidden" id="edDirty">● Unsaved changes</span>
+    <div style="flex:1"></div>
+    <select id="edStatus" style="width:auto" data-need="@:I"></select>
+    <button class="btn" data-kinds="quote" id="edConvert" data-need="so:E" title="Create a Sales Order from this quotation (customer, lines, rates)">→ Sales Order</button>
+    <button class="btn" data-kinds="quote" id="edRevise" data-need="@:E" title="Create a new revision (-R1, -R2…) of this quotation">Revise</button>
+    <button class="btn" data-kinds="quote" id="edDuplicate" data-need="@:E" title="Copy into a new quotation with a new number">Duplicate</button>
+    <button class="btn" data-kinds="so" id="edCompare" title="Compare the order lines with the quotation">⇆ Compare with Quotation</button>
+    <button class="btn" data-kinds="so po" id="edAmend" data-need="@:E" title="Start the next amendment. The earlier version is retained">Amend</button>
+    <button class="btn" data-kinds="so" id="edOrderView" title="Open the order view: line status, documents, attachments">Open Order</button>
+    <button class="btn" data-kinds="pi" id="edToInv" data-need="invoice:E" title="Create the tax invoice from this proforma when you supply">→ Tax Invoice</button>
+    <button class="btn" data-kinds="inv" id="edToCn" data-need="cn:E" title="Raise a credit note against this invoice (return, rate difference)">Credit Note</button>
+    <button class="btn" data-kinds="inv" id="edPay" data-need="receipt:E" title="Record a receipt against this invoice">₹ Record Customer Receipt</button>
+    <button class="btn danger-ghost" data-kinds="pi inv cn" id="edCancel" data-need="cancel:I" title="Cancel with a reason (the number stays used)">Cancel</button>
+    <button class="btn" data-kinds="vq" id="edToPo" data-need="po:E" title="Create a vendor PO from this quotation">→ Vendor PO</button>
+    <button class="btn" data-kinds="po" id="edVbill" data-need="vbill:E" title="The vendor's tax invoice for this PO has been received: book it under Payables">Book Vendor Bill</button>
+    <button class="btn" data-kinds="quote so po pi inv cn" id="edMail" title="Open a new email in Outlook / Mail with this document's PDF attached">Email</button>
+    <button class="btn" data-kinds="quote" id="edFollow" data-need="@:E" title="Set the date to follow this quotation up, with a note">Follow-up date</button>
+    <button class="btn" data-kinds="quote so po pi inv cn" data-pp="editor" id="edParts" data-need="@:E" title="Choose what this document shows when it is printed">Print Options</button>
+    <button class="btn" id="edSave" data-need="@:E">Save</button>
+    <button class="btn tonal" data-kinds="quote so po pi inv cn" id="edPdf" title="See the PDF exactly as it prints, then save it">🖨 Preview</button>
+    <button class="btn primary" data-kinds="inv cn" id="edIssue" data-need="@:I" title="Assign the number, post it to the accounts and lock it">✓ Issue</button>
+  </div>
+
+  <div class="edlayout">
+    <div>
+      <div class="card">
+        <h3><span id="edCardTitle">Quotation</span> <span class="grow"></span></h3>
+        <div class="grid g6">
+          <label class="f span2"><span id="entLabel">Issuing Company</span> <select id="q_entity"></select><span class="hint small hidden" id="entLock">🔒 Locked: other documents already use this GSTIN.</span></label>
+          <label class="f">Date <input type="date" id="q_date"></label>
+          <label class="f span2" data-kinds="quote so vq po pi inv" id="slineBox">Service Line <select id="q_sline"></select><span class="hint small">Projects and accounts are kept by service line. For a mixed job, set it on each section too.</span></label>
+          <label class="f" data-kinds="quote">Validity (Days) <input type="number" id="q_validity" min="1"></label>
+          <label class="f" data-kinds="quote">Valid Until <input type="date" id="q_valid_until"></label>
+          <label class="f hidden" data-kinds="quote so vq po">Page Layout <select id="q_orientation">
+            <option value="auto">Auto</option><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
+          <label class="f hidden" data-kinds="quote so vq po">Paper <select id="q_paper"><option value="A4">A4</option><option value="A3">A3 (wide BoQs)</option></select></label>
+          <label class="f span2" data-kinds="quote">Customer Reference (Enquiry / RFQ No. &amp; Date) <input type="text" id="q_reference"></label>
+          <label class="f span3" data-kinds="quote">Our Contact Person (Optional) <input type="text" id="q_prepared_by" placeholder="e.g. Ramesh K, +91 98xxxxxx"></label>
+          <div class="f span3 small" data-kinds="so" id="soQuoteLink"></div>
+          <div class="f span3 small" data-kinds="pi inv cn" id="billLinks"></div>
+        </div>
+      </div>
+
+
+      <div class="card" data-kinds="pi inv cn" id="billCard">
+        <div class="alert info small hidden" id="billLock"></div>
+        <h3><span id="billCardTitle">Invoice Details</span><span class="grow"></span><span class="small muted" id="billCardNote"></span></h3>
+        <div class="grid g6">
+          <label class="f" data-kinds="pi">Valid Until <input type="date" id="b_valid_until"></label>
+          <label class="f" data-kinds="pi">Advance Asked <select id="b_adv_mode"><option value="pct">% of order value</option><option value="amount">Amount (₹)</option></select></label>
+          <label class="f" data-kinds="pi">Advance Value <input type="text" id="b_adv_value" class="n"></label>
+          <label class="small spanall" data-kinds="pi" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="b_adv_box"> Print the "Please pay the advance" box</label>
+          <label class="f" data-kinds="inv">Payment Due in (Days) <input type="number" id="b_pay_days" min="0"></label>
+          <label class="f" data-kinds="inv">Due Date <input type="date" id="b_due_date"></label>
+          <label class="f" data-kinds="inv">Reverse Charge <select id="b_reverse_charge"><option>No</option><option>Yes</option></select></label>
+          <label class="f span2" data-kinds="pi inv">Customer PO Number <input type="text" id="b_cust_po_no"></label>
+          <label class="f" data-kinds="pi inv">PO Date <input type="date" id="b_cust_po_date"></label>
+          <label class="f span3" data-kinds="inv">Delivery Challans (Numbers &amp; Dates) <input type="text" id="b_dc_refs" placeholder="e.g. VA/DC/26-27/118 dt 20-Nov-2026, VA/DC/26-27/121 dt 24-Nov-2026"></label>
+          <label class="f span2" data-kinds="inv">E-Way Bill No. <input type="text" id="b_eway_bill"></label>
+          <label class="f" data-kinds="inv">Ship-To State <select id="b_ship_state"></select></label>
+          <label class="f span3" data-kinds="pi inv">Payment Terms <input type="text" id="b_payment_terms"></label>
+          <label class="small span3" data-kinds="inv" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="b_allow_excess"> Allow Billing Above the Order Quantity (Customer Agreed)</label>
+          <label class="f span2" data-kinds="cn">Reason <select id="b_reason"></select></label>
+          <label class="f span4" data-kinds="cn">Details (Printed) <input type="text" id="b_reason_text" placeholder="e.g. 10 detectors returned – DC VA/DC/26-27/130"></label>
+          <div class="spanall" data-kinds="inv" id="advBox"></div>
+          <div class="spanall unlock" data-kinds="inv cn" id="tallyBox"></div>
+        </div>
+      </div>
+      <div class="card" data-kinds="so">
+        <h3>Customer Purchase Order <span class="grow"></span><span class="small muted" id="soAmendInfo"></span></h3>
+        <div class="grid g6">
+          <label class="f span2">Customer PO Number <input type="text" id="o_cust_po_no"></label>
+          <label class="f">PO Date <input type="date" id="o_cust_po_date"></label>
+          <label class="f">PO Value (₹) <input type="text" id="o_po_value" class="n" placeholder="as printed on the PO"></label>
+          <label class="f">Delivery / Completion <input type="date" id="o_delivery_date"></label>
+          <label class="f">Billing Contact <input type="text" id="o_billing_contact"></label>
+          <label class="f span3">Payment Terms <input type="text" id="o_payment_terms"></label>
+          <label class="f">Retention % <input type="text" id="o_retention_pct" class="n" placeholder="e.g. 5"></label>
+          <label class="f">Mobilisation Advance % <input type="text" id="o_mob_adv_pct" class="n" placeholder="e.g. 10"></label>
+          <label class="f">Income-Tax TDS % <input type="text" id="o_tds_it_pct" class="n" placeholder="e.g. 2"></label>
+          <label class="f">GST TDS % <input type="text" id="o_tds_gst_pct" class="n" placeholder="govt: 2"></label>
+          <label class="f">Order Status <select id="o_status"></select></label>
+          <label class="f span3">LD / Penalty Clause <input type="text" id="o_ld_clause"></label>
+          <label class="f span3">Order Notes (Internal) <input type="text" id="o_order_notes"></label>
+          <div class="spanall custpo"><div class="row"><b class="small">Customer PO document</b><span class="small muted">the customer's signed PO (PDF / scan / e-mail) retained as the reference copy for this order</span><span style="flex:1"></span><button class="btn sm primary" id="soPoBtn">📄 Upload Customer PO</button><input type="file" id="soPoFile" class="hidden" accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,.msg,.eml,.doc,.docx,.xlsx"></div><div id="soPoDoc" class="atts"></div></div>
+          <div class="spanall"><div class="row"><b class="small">Other attachments</b><span class="small muted">LOI, drawings, BoQ, correspondence – stored on the main PC with the order</span><span style="flex:1"></span><button class="btn sm" id="soAttach">📎 Attach File</button><input type="file" id="soAttachFile" class="hidden"></div><div id="soAtts" class="atts"></div></div>
+        </div>
+      </div>
+
+      <div class="card" data-kinds="vq">
+        <h3>Vendor Reference &amp; Status <span class="grow"></span><span class="small muted" id="vqSoLink"></span><button class="btn sm" data-linkso title="Link this quotation to a sales order">Link to Sales Order</button></h3>
+        <div class="grid g6">
+          <label class="f span2">Vendor's Quotation No. <input type="text" id="v_vendor_ref_no"></label>
+          <label class="f">Vendor Quote Date <input type="date" id="v_vendor_ref_date"></label>
+          <label class="f">Valid Until <input type="date" id="v_valid_until"></label>
+          <label class="f span2">Status <select id="v_status"></select></label>
+          <label class="f span3">Payment Terms Offered <input type="text" id="v_payment_terms"></label>
+          <label class="f span3">Delivery Period <input type="text" id="v_delivery_period" placeholder="e.g. 2-3 weeks from PO"></label>
+          <label class="f span3">Freight / Packing <input type="text" id="v_freight" placeholder="e.g. FOR site, included"></label>
+          <label class="f span3">Warranty <input type="text" id="v_warranty"></label>
+          <div class="spanall custpo"><div class="row"><b class="small">Vendor's quotation document</b><span class="small muted">their PDF / e-mail as received – retained with this record</span><span style="flex:1"></span><button class="btn sm primary" data-vfile="vendor_quote">📄 Upload</button></div><div class="atts" data-vfilelist="vendor_quote"></div></div>
+        </div>
+      </div>
+
+      <div class="card" data-kinds="po">
+        <h3>Delivery, Payment &amp; Status <span class="grow"></span><span class="small muted" id="poLinks"></span><button class="btn sm" data-linkso title="Link this PO to a sales order">Link to Sales Order</button></h3>
+        <div class="grid g6">
+          <label class="f span2">Type of Order <select id="p_work_type"></select></label>
+          <label class="f hidden" id="poRetention">Retention % <input type="text" class="n" id="p_retention_pct" inputmode="decimal"></label>
+          <div class="f span3" id="poWorkBtns"></div>
+          <label class="f">Status <select id="p_status"></select></label>
+          <label class="f">Vendor Accepted on <input type="date" id="p_acceptance_date"></label>
+          <label class="f span2">Vendor's Quotation No. <input type="text" id="p_vendor_ref_no"></label>
+          <label class="f">Vendor Quote Date <input type="date" id="p_vendor_ref_date"></label>
+          <label class="f"><span id="poDueLabel">Deliver by</span> <input type="date" id="p_delivery_date"></label>
+          <label class="f span3"><span id="poPlaceLabel">Deliver to (address, site contact)</span> <textarea id="p_deliver_to" rows="2"></textarea></label>
+          <label class="f span3">Delivery State (Place of Supply → CGST+SGST or IGST) <select id="p_deliver_state"></select></label>
+          <label class="f spanall">Delivery Schedule (Printed in the PO's Delivery Box) <input type="text" id="p_delivery_terms" placeholder="e.g. Panel within 3 weeks; field devices 50% in 2 weeks, balance on site call-off"></label>
+          <label class="f span3">Payment Terms <input type="text" id="p_payment_terms"></label>
+          <label class="f span3">Late Delivery Penalty <input type="text" id="p_penalty"></label>
+          <div class="spanall custpo"><div class="row"><b class="small">Signed PO acceptance</b><span class="small muted">the vendor's signed / stamped copy of this PO</span><span style="flex:1"></span><button class="btn sm primary" data-vfile="po_acceptance">📄 Upload</button></div><div class="atts" data-vfilelist="po_acceptance"></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3><span id="partyLabel">Customer</span> <span class="grow"></span><span class="chip intra" id="taxChip">CGST + SGST</span></h3>
+        <div class="grid g6">
+          <label class="f span3"><span id="partyNameLabel">Customer / Company Name</span> <input type="text" id="c_name" list="custList" autocomplete="off"></label>
+          <datalist id="custList"></datalist><datalist id="gstRateList"></datalist>
+          <label class="f span2">Contact Person <input type="text" id="c_contact"></label>
+          <label class="f" data-kinds="quote so pi inv cn">Designation <input type="text" id="c_designation"></label>
+          <label class="f span3"><span id="partyAddrLabel">Billing Address</span> <textarea id="c_address" rows="3"></textarea></label>
+          <label class="f span3" data-kinds="quote so pi inv"><span id="siteLabel">Site / Delivery Address (If Different)</span> <textarea id="q_site_address" rows="3"></textarea></label>
+          <label class="f span2"><span id="partyGstLabel">Customer GSTIN</span> <input type="text" id="c_gstin" maxlength="15" style="text-transform:uppercase"><span class="hint small" id="gstinMsg"></span></label>
+          <label class="f span2"><span id="partyStateLabel">Place of Supply (State)</span> <select id="c_state"></select></label>
+          <label class="f span2">Tax Type <select id="q_taxmode">
+            <option value="auto">Auto (from GSTIN / state)</option><option value="INTRA">Force CGST + SGST</option><option value="INTER">Force IGST</option></select></label>
+          <label class="f span3">Phone <input type="text" id="c_phone"></label>
+          <label class="f span3">Email <input type="email" id="c_email"></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3><span data-kinds="quote">Subject &amp; Opening Line</span><span data-kinds="so pi inv cn ra">Project / Subject</span> <span class="grow"></span></h3>
+        <div class="grid g2">
+          <label class="f spanall">Subject <input type="text" id="q_subject" placeholder="e.g. Supply &amp; Installation of AV Systems – Conference Rooms, Admin Building"></label>
+          <label class="f spanall" data-kinds="quote">Opening Paragraph (Optional) <textarea id="q_intro" rows="2"></textarea></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Line Items <span class="grow"></span>
+          <button class="btn sm hidden" id="btnHsnOk" data-need="@:E" title="Remove the yellow 'suggested' highlight after checking the codes">✓ HSN Reviewed</button>
+          <button class="btn sm" id="btnImport" data-need="@:E" title="From an Excel / CSV / PDF file, or paste rows copied from Excel or Word">⇪ Import Items <span class="btnsub">Excel · PDF · Paste</span></button>
+          <button class="btn sm" id="btnLines" data-need="@:E" aria-haspopup="menu" title="Edit many lines at once, and line templates">Lines <svg class="ic" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+          <button class="btn sm" id="btnTools" data-need="@:E" aria-haspopup="menu" title="Clean text, fill HSN codes, row height">Tools <svg class="ic" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+          <button class="btn sm" id="btnCols" aria-haspopup="dialog" aria-expanded="false" title="Choose the columns to show, add extra columns, PDF layout">Columns <svg class="ic" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+          <button class="btn sm iconly keep" id="btnKeys" aria-haspopup="dialog" aria-expanded="false" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17v.5"/></svg></button>
+          <span class="hidden"><button class="btn sm" id="btnAddSec" data-need="@:E">＋ Section</button><button class="btn sm primary" id="btnAddItem" data-need="@:E">＋ Item</button><button class="btn sm" id="btnClean" data-need="@:E" title="Tidy text pasted from Excel / Word / datasheets: odd spaces, line-break codes, invisible characters, Wingdings bullets">🧹 Clean Text</button><button class="btn sm" id="btnHsn" data-need="@:E" title="Fill blank HSN/SAC codes from earlier quotations and the HSN Rules">⚡ Auto HSN</button><button class="btn sm" id="btnCompact" title="Show long descriptions as 3 lines / full">⇕ Compact Rows</button></span>
+        </h3>
+        <div class="popover hidden" id="colPanel" role="dialog" aria-label="Columns">
+          <div class="pvsec coltoggles"><div class="pvh">Columns to show</div>
+            <p class="small muted colnote" style="margin:0 0 6px">Shown here and in the PDF. A hidden column keeps its values.</p>
+            <label><input type="checkbox" data-col="make"> Make</label>
+          <label><input type="checkbox" data-col="model"> Model</label>
+          <label><input type="checkbox" data-col="hsn"> HSN/SAC</label>
+          <label><input type="checkbox" data-col="unit"> Unit</label>
+          <label><input type="checkbox" data-col="disc"> Discount %</label>
+          <label><input type="checkbox" data-col="gst"> GST %</label>
+          <label data-kinds="quote so pi inv cn" title="Price supply and installation separately: adds Installation Rate, and shows Supply Amount and Installation Amount; both add into the line's Amount"><input type="checkbox" data-col="inst"> Supply + Installation</label>
+          <label id="extrasToggle" class="hidden"><input type="checkbox" data-col="extras"> Extra Columns</label>
+          <label title="Show the ₹ symbol before every rate and amount"><input type="checkbox" id="q_rupee"> ₹ in Rate/Amount</label>
+          <label data-kinds="quote so" title="Adds GST Amount and Total incl. GST to every line, and a TOTAL row. GST is then worked out line by line and the totals are the sums of the lines."><input type="checkbox" id="gstLinesBox"> Show GST on each line</label>
+          </div>
+          <div class="pvsec"><div class="pvh">Columns of This Document</div>
+            <div class="pvrow"><button class="btn sm" id="btnAddCol" data-need="@:E" title="Add an extra column (e.g. Remarks, Work Type)">＋ Column</button><button class="btn sm" id="btnDefCols" data-need="admin" title="Make this document's columns (titles, shown / hidden, extra columns) the default for every new document">☆ Use as Default</button></div>
+            <p class="small muted" style="margin:6px 0 0">Click a column title in the table to rename it. Drag the right edge of a title to widen it on screen.</p>
+          </div>
+          <div class="pvsec" data-kinds="quote so po pi inv cn"><div class="pvh">PDF Layout</div>
+            <p class="small muted" style="margin:0 0 8px">Font sizes, column widths, paper and orientation are set in Print Preview, beside the page.</p>
+            <button class="btn sm" id="btnOpenStudio">Open Print Preview</button><span class="hidden"><button class="btn sm" id="btnFonts" data-need="@:E" title="Show / hide the PDF font-size boxes of the table (header, text, each column)">Aa Font Sizes</button><button class="btn sm" data-kinds="quote so po" id="btnPdfW" data-need="@:E" title="Set column widths for the PDF">⇔ PDF Column Widths</button></span>
+          </div>
+        </div>
+        <div class="row fsbar hidden" id="fsBar"></div>
+        <div class="items-wrap"><table class="items" id="itemsTable"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+        
+      </div>
+
+      <div class="card" data-kinds="quote po pi inv cn">
+        <h3><span id="termsTitle">Terms &amp; Conditions</span> <span class="grow"></span>
+          <select id="termsTpl" style="width:auto" aria-label="Terms template" title="Terms template"></select>
+          <button class="btn sm" id="btnLoadTerms" data-need="@:E">Load Template</button>
+          <button class="btn sm" id="btnAddTerm" data-need="@:E">＋ Add Term</button>
+        </h3>
+        <div class="terms-list" id="termsList"></div>
+        <label class="f" style="margin-top:10px">Notes (Printed under the Amount in Words) <textarea id="q_notes" rows="2"></textarea></label>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="card">
+        <h3>Totals <span class="grow"></span></h3>
+        <div class="grid g2" style="margin-bottom:10px">
+          <label class="f">Special Discount <select id="q_odt"><option value="none">None</option><option value="pct">% of sub total</option><option value="amt">Amount (₹)</option></select></label>
+          <label class="f">Value <input type="text" id="q_odv" class="n"></label>
+        </div>
+        <label class="small" style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><input type="checkbox" id="q_round"> Round Off Grand Total to Nearest Rupee</label>
+        <table class="totals" id="totalsTbl"></table>
+        <div class="words" id="totWords"></div>
+        <div id="calcWarn"></div>
+      </div>
+      <div class="card" data-kinds="po"><h3>PO Checks <span class="grow"></span><span class="small muted">margin · quantity · vendor</span></h3><div id="poChecks" class="small"></div></div>
+      <div class="card small muted" id="edMeta"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== SALES ORDERS ============================== -->
+<section class="view" id="view-orders">
+  <div class="kpis" id="oKpis"></div>
+  <div id="oIssues"></div>
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <input type="text" id="oSearch" placeholder="Search order, customer, PO, quotation" style="max-width:280px">
+      <select id="oFY" style="width:auto"></select>
+      <select id="oStatus" style="width:auto"></select>
+      <select id="oEntity" style="width:auto"></select>
+      <div class="spacer" style="flex:1"></div>
+      <button class="btn ghost" id="oNumbering" data-need="admin" title="Order numbers (prefix, digits, restart each FY) are set in Settings › Document Numbering">#  Order Numbering</button>
+      <button class="btn" id="oRefresh">⟳ Refresh</button>
+      <button class="btn" id="oFromQuote" data-need="so:E" title="Select a quotation and create the order from it">From Quotation</button>
+      <button class="btn" id="oImport" data-need="so:E" title="New order: read the customer's PO lines (and PO no., date, value) from its PDF or Excel file">⇪ Import Customer PO (PDF / Excel)</button>
+      <button class="btn primary" id="oNew" data-need="so:E">＋ New Sales Order</button>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="tbl" id="oTable"><thead><tr>
+        <th>Order No.</th><th>Date</th><th>Customer</th><th>Customer PO</th><th>Quotation</th><th>Company</th>
+        <th class="num">Order Value (₹)</th><th class="num">Billed (₹)</th><th class="num">Balance (₹)</th><th>Status</th><th></th>
+      </tr></thead><tbody></tbody></table>
+      <div class="empty hidden" id="oEmpty">No sales orders yet. Convert a won quotation (<b>→ Sales Order</b>), import a customer PO, or click <b>＋ New Sales Order</b>.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== ORDER VIEW (hub) ============================== -->
+<section class="view" id="view-orderview">
+  <div class="edbar">
+    <button class="btn ghost" id="ovBack">← Sales Orders</button>
+    <span class="doctag">SALES ORDER</span>
+    <div class="title" id="ovTitle"></div>
+    <span class="chip" id="ovStatus"></span>
+    <div style="flex:1"></div>
+    <button class="btn" id="ovPoUp" data-need="so:E" title="Upload or replace the customer's PO document">📄 Customer PO</button><input type="file" id="ovPoFile" class="hidden" accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,.msg,.eml,.doc,.docx,.xlsx">
+    <button class="btn" id="ovCompare">⇆ Compare with Quotation</button>
+    <button class="btn" id="ovPdf" title="Create / refresh the sales order PDF and open it">PDF</button>
+    <button class="btn" id="ovAmend" data-need="so:E">Amend</button>
+    <button class="btn" id="ovEdit" data-need="so:E">Edit order</button>
+  </div>
+  <div class="card" id="ovHead"></div>
+  <div class="flow">
+    <div class="stage" id="stBuy">
+      <div class="stage-h"><span class="stage-n">1</span><div><b>Buy</b><div class="small muted">Obtain vendor quotations, then issue POs</div></div></div>
+      <div class="meter"><i id="stBuyBar"></i></div><div class="stage-stat" id="stBuyStat"></div>
+      <div class="stage-a"><button class="btn tonal" id="ovVq" data-need="vq:E" title="Request vendor quotations for this order's lines and record them">Vendor RFQ / Quote</button><button class="btn primary" id="ovPo" data-need="po:E" title="Raise vendor POs for this order's lines">Vendor PO</button></div>
+    </div>
+    <div class="stage" id="stDeliver">
+      <div class="stage-h"><span class="stage-n">2</span><div><b>Deliver</b><div class="small muted">Send material to site with a delivery challan</div></div></div>
+      <div class="meter"><i id="stDelBar"></i></div><div class="stage-stat" id="stDelStat"></div>
+      <div class="stage-a"><button class="btn primary" id="ovDc" data-need="so:E" title="Create a delivery challan for the current dispatch">Delivery challan</button></div>
+    </div>
+    <div class="stage" id="stBill">
+      <div class="stage-h"><span class="stage-n">3</span><div><b>Bill</b><div class="small muted">Prepare the bill, check it, issue it</div></div></div>
+      <div class="meter"><i id="stBillBar"></i></div><div class="stage-stat" id="stBillStat"></div>
+      <div class="stage-a"><button class="btn tonal" id="ovPi" data-need="proforma:E" title="Ask for an advance before supply">Proforma</button><button class="btn primary" id="ovInv" data-need="invoice:E" title="Bill delivered lines (supply and/or services)">Tax Invoice</button><button class="btn tonal" id="ovRa" data-need="invoice:E" title="Running account bill for works measured on site">RA Bill</button></div>
+    </div>
+    <div class="stage" id="stCollect">
+      <div class="stage-h"><span class="stage-n">4</span><div><b>Collect</b><div class="small muted">Receipts against this order</div></div></div>
+      <div class="meter"><i id="stColBar"></i></div><div class="stage-stat" id="stColStat"></div>
+      <div class="stage-a"><button class="btn primary" id="ovRc" data-need="receipt:E" title="Record a customer receipt (advance or against bills)">₹ Record Customer Receipt</button></div>
+    </div>
+  </div>
+  <div id="ovRaLedger" class="small" style="margin:-4px 4px 12px"></div>
+  <div class="card"><h3>Line Status <span class="grow"></span><span class="small muted" id="ovTotals"></span></h3>
+    <div style="overflow-x:auto"><table class="tbl" id="ovLines"><thead><tr><th>#</th><th>Description</th><th>Make / Model</th><th class="num">Ordered</th><th class="num">Purchased</th><th class="num">To Be Purchased</th><th class="num">Billed</th><th class="num">Balance</th><th class="num">Value (₹)</th></tr></thead><tbody></tbody></table></div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><h3>Documents</h3><div id="ovDocs"></div></div>
+    <div class="card"><h3>Attachments <span class="grow"></span><button class="btn sm" id="ovAttFolder" title="Open this order's attachment folder">📁 Open Folder</button><button class="btn sm" id="ovAttach">📎 Attach File</button><input type="file" id="ovAttachFile" class="hidden"></h3><div id="ovAtts" class="atts"></div>
+      <h3 style="margin-top:14px">Amendments</h3><div id="ovAmends" class="small"></div></div>
+  </div>
+</section>
+
+
+<!-- ============================== 1.2.9: MATERIAL INSPECTION REQUESTS ============================== -->
+<section class="view" id="view-mirs">
+  <div class="kpis" id="miKpis"></div>
+  <div class="card">
+    <h3>Challans Pending an Inspection Request <span class="grow"></span><span class="small muted">Issued challans without a request, and those with rejected material.</span></h3>
+    <div id="miWait"></div>
+  </div>
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <input type="text" id="miSearch" placeholder="Search request, challan, order, customer…" style="max-width:300px" aria-label="Search material inspection requests">
+      <select id="miStatus" style="width:auto" aria-label="Show"><option value="">All statuses</option><option>Draft</option><option>Issued</option><option>Inspected</option><option>Cancelled</option></select>
+    </div>
+    <div style="overflow-x:auto"><table class="tbl" id="miTable"><thead><tr><th>Request no.</th><th>Date</th><th>Customer</th><th>Sales order</th><th>Delivery challan</th><th>Inspection on</th><th class="num">Items</th><th>Result</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="empty hidden" id="miEmpty">No inspection requests yet. Issue a delivery challan first, then request the inspection from the list above.</div>
+  </div>
+</section>
+
+<section class="view" id="view-miredit">
+  <div class="edbar">
+    <button class="btn ghost" id="miBack">← Requests</button>
+    <span class="doctag">MATERIAL INSPECTION REQUEST</span>
+    <div class="title" id="miTitle"></div>
+    <span id="miChip"></span>
+    <span class="dirty hidden" id="miDirty">● Unsaved changes</span>
+    <div style="flex:1"></div>
+    <button class="btn" id="miPdf">PDF</button>
+    <button class="btn" id="miMore" aria-haspopup="menu" title="More actions">More</button>
+    <button class="btn" id="miSave" data-need="so:E">Save</button>
+    <button class="btn primary" id="miIssue" data-need="so:I">Issue request</button>
+    <button class="btn primary hidden" id="miResult" data-need="so:I">Record result</button>
+  </div>
+  <div id="miIssues"></div>
+  <div class="card">
+    <h3>Request Details</h3>
+    <div class="grid g3 v4form">
+      <label class="f">Date<input type="date" data-mi="date"></label>
+      <label class="f">Delivery challan<input type="text" data-mi="dc_no" readonly></label>
+      <label class="f">Sales order<input type="text" data-mi="so_no" readonly></label>
+      <label class="f">Customer<input type="text" data-mi="customer.name"></label>
+      <label class="f">To (person)<input type="text" data-mi="customer.contact"></label>
+      <label class="f">Customer PO<input type="text" data-mi="cust_po_no"></label>
+      <label class="f">Inspection on<input type="date" data-mi="inspect_on"></label>
+      <label class="f">Time<input type="text" data-mi="inspect_time" placeholder="e.g. 11:00 am"></label>
+      <label class="f">Contact at site<input type="text" data-mi="site_contact"></label>
+      <label class="f span2">Project<input type="text" data-mi="subject"></label>
+      <label class="f">Material kept at<input type="text" data-mi="kept_at"></label>
+      <label class="f span3">Notes (printed)<textarea data-mi="notes" rows="2"></textarea></label>
+    </div>
+    <div class="small" style="margin-top:10px"><b>Documents attached</b><div class="row" id="miPapers" style="gap:14px;flex-wrap:wrap;margin-top:6px"></div></div>
+  </div>
+  <div class="card">
+    <h3>Material <span class="grow"></span><span class="small muted" id="miTot"></span></h3>
+    <div style="overflow-x:auto"><table class="tbl" id="miLines"><thead><tr><th>#</th><th>Material</th><th>Make / Model</th><th>Unit</th><th class="num">Quantity</th><th>Result</th><th>Remarks</th></tr></thead><tbody></tbody></table></div>
+    <div id="miOverall" class="small" style="margin-top:10px"></div>
+  </div>
+</section>
+
+<!-- ============================== v4.0: DELIVERY CHALLANS, GOODS RECEIVED, FOLLOW-UPS, CUSTOMER TIMELINE ============================== -->
+<section class="view" id="view-dcs">
+  <div class="kpis" id="dcKpis"></div>
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <input type="text" id="dcSearch" placeholder="Search challan no., customer, order, vehicle…" style="max-width:300px" aria-label="Search delivery challans">
+      <select id="dcStatus" style="width:auto" aria-label="Show"><option value="">All statuses</option><option>Draft</option><option>Issued</option><option>Delivered</option><option>Cancelled</option></select>
+      <div class="spacer" style="flex:1"></div>
+      <button class="btn primary" id="dcFromSo" data-need="so:E">＋ Challan from sales order</button>
+    </div>
+    <div style="overflow-x:auto"><table class="tbl" id="dcTable"><thead><tr><th>Challan no.</th><th>Date</th><th>Customer</th><th>Sales order</th><th>Purpose</th><th>Vehicle</th><th class="num">Qty</th><th class="num">Value (₹)</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="empty hidden" id="dcEmpty">No delivery challans yet. Open a sales order and choose Delivery challan, or use the button above.</div>
+  </div>
+</section>
+
+<section class="view" id="view-dcedit">
+  <div class="edbar">
+    <button class="btn ghost" id="dcBack">← Delivery challans</button>
+    <span class="doctag">DELIVERY CHALLAN</span>
+    <div class="title" id="dcTitle"></div>
+    <span id="dcChip"></span>
+    <span class="dirty hidden" id="dcDirty">● Unsaved changes</span>
+    <div style="flex:1"></div>
+    <button class="btn" id="dcPdf" title="Create the challan PDF and open it">PDF</button>
+    <button class="btn" id="dcMail" title="Open a new email with the PDF attached">Email</button>
+    <button class="btn" id="dcMore" aria-haspopup="menu" title="More actions">More</button>
+    <button class="btn" id="dcSave" data-need="so:E">Save</button>
+    <button class="btn primary" id="dcIssue" data-need="so:I">Issue challan</button>
+    <button class="btn primary hidden" id="dcDeliv" data-need="so:I">Mark delivered</button>
+  </div>
+  <div id="dcIssues"></div>
+  <div class="card">
+    <h3>Delivery Details</h3>
+    <div class="grid g3 v4form">
+      <label class="f">Date<input type="date" data-dc="date"></label>
+      <label class="f">Sales order<input type="text" data-dc="so_no" readonly></label>
+      <label class="f">Customer PO<input type="text" data-dc="cust_po_no"></label>
+      <label class="f">Customer<input type="text" data-dc="customer.name" list="dcCustList"></label>
+      <label class="f">Customer GSTIN<input type="text" data-dc="customer.gstin"></label>
+      <label class="f">Purpose<select data-dc="purpose"><option>Supply</option><option>Returnable</option><option>Job work</option><option>Sample / demo</option></select></label>
+      <label class="f span2">Deliver to (site address)<textarea data-dc="ship_to" rows="2"></textarea></label>
+      <label class="f">Contact at site<input type="text" data-dc="contact_person"></label>
+      <label class="f">Contact phone<input type="text" data-dc="contact_phone"></label>
+      <label class="f">Vehicle no.<input type="text" data-dc="vehicle_no"></label>
+      <label class="f">Transporter<input type="text" data-dc="transporter"></label>
+      <label class="f">LR / docket no.<input type="text" data-dc="lr_no"></label>
+      <label class="f">E-way bill no.<input type="text" data-dc="eway_bill"></label>
+      <label class="f span3">Notes (printed)<textarea data-dc="notes" rows="2"></textarea></label>
+    </div>
+    <datalist id="dcCustList"></datalist>
+  </div>
+  <div class="card">
+    <h3>Material <span class="grow"></span><span class="small muted" id="dcTot"></span>
+      <button class="btn sm" id="dcAllLeft" data-need="so:E" title="Include all undelivered quantities in this challan">All pending</button>
+      <button class="btn sm" id="dcZero" data-need="so:E" title="Clear every quantity">Clear</button></h3>
+    <div style="overflow-x:auto"><table class="tbl" id="dcLines"><thead><tr><th>#</th><th>Description</th><th>Make / Model</th><th>Unit</th><th class="num">Ordered</th><th class="num">Delivered before</th><th class="num">Pending</th><th class="num">On this challan</th><th>Remarks</th></tr></thead><tbody></tbody></table></div>
+  </div>
+  <div class="small muted" id="dcHist" style="margin:4px 6px 20px"></div>
+</section>
+
+<section class="view" id="view-grns">
+  <div class="kpis" id="grKpis"></div>
+  <div class="card" id="grWaitCard">
+    <h3>Vendor POs Pending Delivery <span class="grow"></span><span class="small muted">Record the goods received; the PO status is updated to Partly delivered or Delivered automatically.</span></h3>
+    <div id="grWait"></div>
+  </div>
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <input type="text" id="grSearch" placeholder="Search GRN, PO, vendor, vendor challan…" style="max-width:300px" aria-label="Search goods received notes">
+      <select id="grStatus" style="width:auto" aria-label="Show"><option value="">All statuses</option><option>Draft</option><option>Recorded</option><option>Cancelled</option></select>
+    </div>
+    <div style="overflow-x:auto"><table class="tbl" id="grTable"><thead><tr><th>GRN no.</th><th>Date</th><th>Vendor</th><th>Vendor PO</th><th>Sales order</th><th>Vendor challan</th><th class="num">Qty</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="empty hidden" id="grEmpty">No material received yet.</div>
+  </div>
+</section>
+
+<section class="view" id="view-grnedit">
+  <div class="edbar">
+    <button class="btn ghost" id="grBack">← Goods received</button>
+    <span class="doctag" data-grw="tag">GOODS RECEIVED</span>
+    <div class="title" id="grTitle"></div>
+    <span id="grChip"></span>
+    <span class="dirty hidden" id="grDirty">● Unsaved changes</span>
+    <div style="flex:1"></div>
+    <button class="btn" data-pp="gr" data-need="po:E" title="Choose what this document shows when it is printed">Print Options</button>
+    <button class="btn" id="grPdf">PDF</button>
+    <button class="btn" id="grCancel" data-need="po:I">Cancel GRN</button>
+    <button class="btn" id="grSave" data-need="po:E">Save draft</button>
+    <button class="btn primary" id="grRecord" data-need="po:I" data-grw="record">Record receipt</button>
+  </div>
+  <div class="card">
+    <h3 data-grw="details">Receipt Details</h3>
+    <div class="grid g3 v4form">
+      <label class="f"><span data-grw="date">Date received</span><input type="date" data-gr="date"></label>
+      <label class="f"><span data-grw="po">Vendor PO</span><input type="text" data-gr="po_no" readonly></label>
+      <label class="f"><span data-grw="vendor">Vendor</span><input type="text" data-gr="vendor.name" readonly></label>
+      <label class="f"><span data-grw="dc">Vendor challan no.</span><input type="text" data-gr="vendor_dc_no"></label>
+      <label class="f">Vendor invoice no.<input type="text" data-gr="vendor_invoice_no"></label>
+      <label class="f"><span data-grw="by">Received by</span><input type="text" data-gr="received_by"></label>
+      <label class="f span3"><span data-grw="at">Received at</span><textarea data-gr="received_at" rows="2"></textarea></label>
+      <label class="f span3">Notes<textarea data-gr="notes" rows="2"></textarea></label>
+    </div>
+  </div>
+  <div class="card">
+    <h3><span data-grw="lines">Material</span> <span class="grow"></span><span class="small muted" id="grTot"></span></h3>
+    <div style="overflow-x:auto"><table class="tbl" id="grLines"><thead><tr><th data-grw="no">#</th><th data-grw="item">Description</th><th>Unit</th><th class="num">Ordered</th><th class="num" data-grw="before">Received before</th><th class="num">Pending</th><th class="num" data-grw="now">Accepted now</th><th class="num">Rejected</th><th>Remarks</th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<section class="view" id="view-followups">
+  <div class="kpis" id="fuKpis"></div>
+  <div class="card">
+    <h3>Quotations to Follow Up <span class="grow"></span><label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="fuMine"> Assigned to me</label></h3>
+    <div id="fuQuotes"></div>
+  </div>
+  <div class="card" id="fuPayCard">
+    <h3>Overdue Payments <span class="grow"></span><span class="small muted">A standard reminder for each customer, to copy or send.</span></h3>
+    <div id="fuPays"></div>
+  </div>
+</section>
+
+<section class="view" id="view-bankrec">
+  <div class="card">
+    <h3>Bank Reconciliation <span class="grow"></span><button class="btn primary" id="brUpload" data-need="receipt:I">Upload a bank statement…</button><input type="file" id="brFile" accept=".xlsx,.xlsm,.csv" class="hidden"></h3>
+    <p class="small muted" style="margin-top:0">Download the statement from the bank's site as Excel or CSV and upload it here. Apex matches each credit to a receipt and each debit to a payment to a vendor (same amount, within 7 days; a UTR or cheque number in the narration takes priority). Unmatched lines require review.</p>
+    <div id="brList"></div>
+  </div>
+  <div class="card hidden" id="brCard">
+    <h3 id="brTitle"></h3>
+    <div class="kpis" id="brKpis"></div>
+    <div class="row" style="margin:8px 0;gap:8px"><label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="brOnly" checked> Only lines not matched</label><span class="grow"></span><button class="btn" id="brAuto" data-need="receipt:I">Reconcile again</button><button class="btn ghost danger" id="brDel" data-need="receipt:I">Delete statement</button></div>
+    <div id="brLines"></div>
+    <h4 style="margin-top:16px">In Apex but not in this statement</h4>
+    <div id="brMissing"></div>
+  </div>
+</section>
+
+<section class="view" id="view-leads">
+  <div class="kpis" id="ldKpis"></div>
+  <div class="card">
+    <div class="row" style="margin-bottom:12px;gap:8px;flex-wrap:wrap">
+      <input type="text" id="ldSearch" placeholder="Search company, contact, requirement…" style="max-width:190px" aria-label="Search leads">
+      <select id="ldStage" style="width:auto" aria-label="Stage"></select>
+      <select id="ldLine" style="width:auto" aria-label="Service line"></select>
+      <select id="ldOwner" style="width:auto" aria-label="Owner"><option value="">All users</option></select>
+      <select id="ldSort" style="width:150px" aria-label="Sort by"><option value="next">By next action</option><option value="value">By value</option><option value="priority">By priority</option><option value="idle">By days without activity</option><option value="new">By latest lead</option></select>
+      <div class="spacer" style="flex:1"></div>
+      <div class="ldview" role="group" aria-label="View"><button type="button" data-ldview="list">List</button><button type="button" data-ldview="board">Board</button></div>
+      <button class="btn primary" id="ldNew" data-need="quote:E">＋ New lead</button>
+    </div>
+    <div class="fchips" id="ldChips" role="toolbar" aria-label="Quick filters"></div>
+    <div id="ldListBox" style="overflow-x:auto"><table class="tbl" id="ldTable"><thead><tr><th>Lead</th><th>Company</th><th>Requirement</th><th>Stage</th><th class="num">Value (₹)</th><th>Next action</th><th>Last activity</th><th>Owner</th><th>Quotations</th></tr></thead><tbody></tbody></table></div>
+    <div id="ldBoard" class="hidden"></div>
+    <div class="empty hidden" id="ldEmpty">No leads to display. Record the enquiries and opportunities you are pursuing, before they become quotations.</div>
+  </div>
+  <div class="card">
+    <h3>Expected orders, next six months <span class="small muted" style="font-weight:400">(estimated value × chance)</span></h3>
+    <div id="ldMonths"></div>
+  </div>
+  <div class="card" id="ldAnalysis"></div>
+</section>
+
+<section class="view" id="view-tenders">
+  <div class="kpis" id="tdKpis"></div>
+  <div class="card">
+    <h3>Tenders <span class="grow"></span><button class="btn primary" id="tdNew" data-need="quote:E">＋ New tender</button></h3>
+    <div class="row" style="margin-bottom:10px;gap:8px"><input type="text" id="tdSearch" placeholder="Search title, NIT, organisation…" style="max-width:280px" aria-label="Search tenders"><select id="tdShow" style="width:auto" aria-label="Show"><option value="">Open and EMD pending</option><option value="*">All tenders</option></select></div>
+    <div style="overflow-x:auto"><table class="tbl" id="tdTable"><thead><tr><th>Tender</th><th>Title</th><th>Organisation</th><th>Bid due</th><th class="num">Estimate (₹)</th><th class="num">EMD (₹)</th><th>EMD</th><th>Status</th><th>Attention</th></tr></thead><tbody></tbody></table></div>
+    <div class="empty hidden" id="tdEmpty">No tenders recorded.</div>
+  </div>
+  <div class="card" id="bgCard">
+    <h3>Bank Guarantees <span class="grow"></span><button class="btn primary" id="bgNew" data-need="receipt:I">＋ New bank guarantee</button></h3>
+    <div style="overflow-x:auto"><table class="tbl" id="bgTable"><thead><tr><th>BG no.</th><th>Type</th><th>Bank</th><th>Beneficiary</th><th>Order / tender</th><th class="num">Amount (₹)</th><th>Expiry</th><th>Claim until</th><th>Status</th><th>Attention</th></tr></thead><tbody></tbody></table></div>
+    <div class="empty hidden" id="bgEmpty">No bank guarantees recorded.</div>
+  </div>
+</section>
+
+<section class="view" id="view-letters">
+  <div class="card">
+    <div class="row" style="margin-bottom:12px;gap:8px;flex-wrap:wrap">
+      <input type="text" id="ltSearch" placeholder="Search letter no., addressee, subject, text…" style="max-width:320px" aria-label="Search letters">
+      <select id="ltGroup" style="max-width:200px" aria-label="Kind of letter"><option value="">All kinds</option></select>
+      <select id="ltStatus" style="max-width:150px" aria-label="Status"><option value="">Any status</option><option>Draft</option><option>Issued</option><option>Cancelled</option></select>
+      <div class="spacer" style="flex:1"></div>
+      <button class="btn" id="ltBlank">Blank letterhead PDF</button>
+      <button class="btn primary" id="ltNew" data-need="letter:E">＋ New letter</button>
+    </div>
+    <div style="overflow-x:auto"><table class="tbl" id="ltTable"><thead><tr><th>Letter no.</th><th>Date</th><th>Kind</th><th>To</th><th>Subject</th><th>About</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="empty hidden" id="ltEmpty">No letters yet. Start one with ＋ New letter: select the kind of letter and, if it is about a quotation, order, tender, invoice or vendor PO, Apex fills in the addressee and the numbers.</div>
+  </div>
+</section>
+
+<section class="view" id="view-letteredit">
+  <div class="edbar">
+    <button class="btn ghost" id="ltBack">← Letters</button>
+    <span class="doctag">LETTER</span>
+    <div class="title" id="ltTitle"></div>
+    <span id="ltChip"></span>
+    <div style="flex:1"></div>
+    <button class="btn" data-pp="letter" data-need="letter:E" title="Choose what this document shows when it is printed">Print Options</button><button class="btn" id="ltPvBtn" aria-pressed="true">Preview</button><button class="btn" id="ltCopy" data-need="letter:E">Copy as new</button><button class="btn" id="ltPdf">PDF</button><button class="btn ghost danger" id="ltCancel">Cancel</button><button class="btn" id="ltSave" data-need="letter:E">Save</button><button class="btn primary" id="ltIssue" data-need="letter:I">Issue</button>
+  </div>
+  <div class="ltwrap" id="ltWrap">
+    <div class="ltmain">
+      <div id="ltMsg"></div>
+      <div class="card"><h3><span id="ltKind">Letter</span><span class="grow"></span><span class="small muted" id="ltAbout"></span></h3><div class="grid g6" id="ltHead"></div></div>
+      <div class="card ltcard">
+        <div class="lttool" id="ltTool" role="toolbar" aria-label="Formatting"></div>
+        <div class="ltctx hidden" id="ltTblBar" role="toolbar" aria-label="Table"></div>
+        <div class="ltctx hidden" id="ltImgBar" role="toolbar" aria-label="Photo"></div>
+        <div class="ltpage"><div class="ltbody" id="ltBody" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Letter text" data-ph="Enter the letter here. Paste from Word, Excel or email; drop or paste photos straight in."></div></div>
+        <p class="small muted" style="margin:8px 2px 0">Pasting retains bold text, lists and tables, and removes fonts and colours, for a uniform format. Photos on one line print side by side; click a photo to set its size or caption.</p>
+      </div>
+      <div class="card"><h3>Signing and Enclosures</h3><div class="grid g6" id="ltFoot"></div></div>
+    </div>
+    <aside class="ltpv" id="ltPvPane" aria-label="Preview">
+      <div class="ltpvhead"><b>Preview</b><span class="small muted" id="ltPvStat"></span><span class="grow"></span><button class="btn sm ghost" id="ltPvNow" title="Refresh the preview">Refresh</button></div>
+      <div id="ltPvPages"></div>
+    </aside>
+  </div>
+  <input type="file" id="ltFile" accept="image/jpeg,image/png,image/webp,image/bmp,image/gif" multiple hidden>
+</section>
+
+<section class="view" id="view-letterhead">
+  <div class="ltwrap">
+    <div class="ltmain">
+      <div class="card">
+        <h3>Letterhead <span class="grow"></span><button class="btn" id="lhPdf">Blank letterhead PDF</button><button class="btn primary" id="lhSave" data-need="admin">Save</button></h3>
+        <p class="small muted" style="margin-top:-6px">What prints on every letter. The company name, GSTIN, PAN, CIN and the logo come from Settings › Company &amp; Branding. The format and the optional parts are set in Settings › Documents &amp; PDF Defaults.</p>
+        <div class="grid g6" id="lhForm"></div>
+      </div>
+      <div class="card"><h3>Letter Signatories <span class="grow"></span><button class="btn sm" id="lhAddSig" data-need="admin">＋ Person</button></h3><div id="lhSigs"></div></div>
+    </div>
+    <aside class="ltpv"><div class="ltpvhead"><b>Print layout</b><span class="small muted" id="lhPvStat"></span></div><div id="lhPvPages"></div></aside>
+  </div>
+</section>
+
+<section class="view" id="view-dns">
+  <div class="card">
+    <div class="row" style="margin-bottom:12px;gap:8px">
+      <input type="text" id="dnSearch" placeholder="Search debit note, vendor, invoice…" style="max-width:280px" aria-label="Search debit notes">
+      <div class="spacer" style="flex:1"></div>
+      <button class="btn primary" id="dnNew" data-need="vbill:E">＋ New debit note</button>
+    </div>
+    <p class="small muted" style="margin-top:0">Goods returned to a vendor, a rate difference or short supply: raise a debit note against the vendor's booked bill. Once issued, it reduces the balance payable on that bill and the order's actual cost; send the PDF to the vendor and ask for their credit note.</p>
+    <div style="overflow-x:auto"><table class="tbl" id="dnTable"><thead><tr><th>Debit note</th><th>Date</th><th>Vendor</th><th>Against invoice</th><th>PO</th><th>Reason</th><th class="num">Total (₹)</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="empty hidden" id="dnEmpty">No debit notes yet.</div>
+  </div>
+</section>
+
+<section class="view" id="view-dnedit">
+  <div class="edbar">
+    <button class="btn ghost" id="dnBack">← Debit notes</button>
+    <span class="doctag">DEBIT NOTE</span>
+    <div class="title" id="dnTitle"></div>
+    <span id="dnChip"></span>
+    <div style="flex:1"></div>
+    <button class="btn" id="dnPdf">PDF</button><button class="btn ghost danger" id="dnCancel">Cancel</button><button class="btn" id="dnSave" data-need="vbill:E">Save</button><button class="btn primary" id="dnIssue" data-need="vbill:I">Issue</button>
+  </div>
+  <div class="card">
+    <div class="grid g6" id="dnHead"></div>
+  </div>
+  <div class="card">
+    <h3>Lines <span class="small muted" style="font-weight:400">quantity returned (or 1 for a rate difference), rate and GST as on the vendor's invoice</span></h3>
+    <div style="overflow-x:auto"><table class="tbl" id="dnLines"><thead><tr><th>#</th><th>Description</th><th class="num">Qty</th><th class="num">Rate (₹)</th><th class="num">GST %</th><th class="num">Taxable (₹)</th><th>Serial numbers returned</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="row" style="margin-top:8px"><button class="btn sm" id="dnAdd">＋ Line</button><span class="grow"></span><b id="dnTot"></b></div>
+    <div id="dnMsg"></div>
+  </div>
+</section>
+
+<section class="view" id="view-serials">
+  <div class="kpis" id="snKpis"></div>
+  <div class="card">
+    <div class="row" style="margin-bottom:12px;gap:8px"><input type="text" id="snFind" placeholder="Serial number, model, customer, order, challan…" style="max-width:360px" aria-label="Find serial numbers"><select id="snState" style="width:auto" aria-label="Where"><option value="">Anywhere</option><option>In stock</option><option>With customer</option><option>Returned to vendor</option></select></div>
+    <p class="small muted" style="margin-top:0">Serial numbers come from goods received notes (received), delivery challans (sent) and debit notes (returned to the vendor). Mark a product "Serial numbers: Yes" in the Products to make them required.</p>
+    <div style="overflow-x:auto"><table class="tbl" id="snTable"><thead><tr><th>Serial no.</th><th>Item</th><th>Where</th><th>Received</th><th>Vendor</th><th>Sent</th><th>Customer</th><th>Order</th></tr></thead><tbody></tbody></table></div>
+    <div class="empty hidden" id="snEmpty">No serial numbers match.</div>
+  </div>
+</section>
+
+<section class="view" id="view-projects">
+  <div class="kpis" id="pjKpis"></div>
+  <div class="card">
+    <div class="row" style="margin-bottom:12px;gap:8px"><input type="text" id="pjSearch" placeholder="Search order, customer…" style="max-width:280px" aria-label="Search projects"><select id="pjShow" style="width:auto" aria-label="Show"><option value="">Open orders</option><option value="*">All orders</option><option value="!">Below plan</option></select></div>
+    <p class="small muted" style="margin-top:0">For each sales order: the budget (quoted cost of each line, plus labour, subcontract, freight and site budgets), what is committed (vendor POs), the actual cost (vendor bills less debit notes, plus cost entries) and the forecast at completion. Margin is before overheads, excluding GST.</p>
+    <div style="overflow-x:auto"><table class="tbl" id="pjTable"><thead><tr><th>Order</th><th>Customer</th><th class="num">Order value (₹)</th><th class="num">Budget (₹)</th><th class="num">Actual (₹)</th><th class="num">Forecast (₹)</th><th class="num">Planned margin</th><th class="num">Forecast margin</th><th class="num">Change (₹)</th><th class="num">Billed</th><th>Attention</th></tr></thead><tbody></tbody></table></div>
+    <div class="empty hidden" id="pjEmpty">No orders found.</div>
+  </div>
+</section>
+
+<section class="view" id="view-project">
+  <div class="edbar">
+    <button class="btn ghost" id="pjBack">← Project Cost Sheets</button>
+    <span class="doctag">PROJECT COST</span>
+    <div class="title" id="pjTitle"></div>
+    <div style="flex:1"></div>
+    <button class="btn" id="pjOrder">Open order</button><button class="btn primary" id="pjSave" data-need="so:E">Save</button>
+  </div>
+  <div class="kpis" id="pjKp"></div>
+  <div class="card"><h3>Cost by Head</h3><div id="pjHeads"></div>
+    <div class="row" style="gap:8px;margin-top:8px;align-items:flex-end"><label class="f" style="max-width:220px">Contingency (% of budget, held in reserve) <input type="text" id="pjCont" inputmode="numeric"></label></div></div>
+  <div class="card"><h3>Cost Entries <span class="small muted" style="font-weight:400">labour, subcontract, freight, site expenses: costs not covered by a vendor bill</span></h3>
+    <div style="overflow-x:auto"><table class="tbl" id="pjCosts"><thead><tr><th>Date</th><th>Head</th><th>What</th><th>Paid to</th><th>Ref</th><th class="num">Amount (₹)</th><th>Entered by</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="row" style="margin-top:8px"><button class="btn sm" id="pjAddCost" data-need="so:E">＋ Cost entry</button></div></div>
+  <div class="card"><h3>Milestones</h3>
+    <div style="overflow-x:auto"><table class="tbl" id="pjMs"><thead><tr><th>Milestone</th><th>Due</th><th class="num">Billing (₹)</th><th>Status</th><th>Completed on</th><th>Note</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="row" style="margin-top:8px"><button class="btn sm" id="pjAddMs" data-need="so:E">＋ Milestone</button></div></div>
+  <div class="card"><h3>Notes</h3><textarea id="pjNotes" rows="3" style="width:100%"></textarea></div>
+</section>
+
+<section class="view" id="view-cust360">
+  <div class="card">
+    <div class="row">
+      <input type="text" id="c3Pick" list="c3List" placeholder="Enter a customer name…" style="max-width:380px" aria-label="Customer">
+      <datalist id="c3List"></datalist>
+      <button class="btn primary" id="c3Go">Show</button>
+      <div class="spacer" style="flex:1"></div>
+      <button class="btn" id="c3Stmt" data-need="receipt:V" disabled>Statement PDF</button>
+      <button class="btn" id="c3Remind" data-need="receipt:V" disabled>Payment reminder</button>
+    </div>
+  </div>
+  <div id="c3Body" class="hidden">
+    <div class="kpis" id="c3Kpis"></div>
+    <div class="grid g2">
+      <div class="card"><h3>Customer Account Summary <span class="grow"></span><select id="c3Kind" style="width:auto" aria-label="Show"><option value="">All documents</option><option value="quote">Quotations</option><option value="so">Sales orders</option><option value="dc">Delivery challans</option><option value="bill">Bills</option><option value="receipt">Payments</option></select></h3><div id="c3Docs" class="c3docs"></div></div>
+      <div class="card"><h3>Notes and Calls</h3>
+        <div class="row" style="align-items:flex-start"><textarea id="c3Note" rows="2" placeholder="Discussed payment; release expected on the 20th…" style="flex:1"></textarea><button class="btn primary" id="c3Add">Add note</button></div>
+        <div id="c3Notes" class="c3notes"></div>
+        <h3 style="margin-top:16px">Contact</h3><div id="c3Contact" class="small"></div>
+      </div>
+    </div>
+  </div>
+  <div class="empty" id="c3Empty">Choose a customer to see every quotation, order, challan, bill and payment with them, with your call notes.</div>
+</section>
+
+<!-- ============================== DASHBOARD ============================== -->
+<section class="view" id="view-analytics">
+  <div class="an-bar" role="search" aria-label="Analytics filters">
+    <div class="vz-seg an-tabs" role="tablist" aria-label="Dashboard"><button type="button" role="tab" data-an="sales" class="on">Sales</button><button type="button" role="tab" data-an="collections">Billing &amp; collections</button><button type="button" role="tab" data-an="procurement">Purchase</button></div>
+    <span style="flex:1"></span>
+    <label class="f inl">Financial year <select id="anFy"></select></label>
+    <label class="f inl">Company <select id="anEnt"><option value="">All companies</option></select></label>
+    <button class="btn" id="anRefresh" title="Read the latest figures">⟳ Refresh</button>
+  </div>
+  <div class="an-kpis" id="anKpis"></div>
+  <div class="an-grid" id="anGrid"></div>
+  <p class="small muted" id="anNote"></p>
+</section>
+
+<section class="view" id="view-approvals">
+  <div class="row" style="margin-bottom:10px"><h2 style="margin:0">Approvals</h2><span class="small muted" id="apWhen"></span><span style="flex:1"></span><button class="btn" id="apRefresh">⟳ Refresh</button></div>
+  <div class="card"><h3>Pending Actions</h3><div id="apMine"></div></div>
+  <div class="card"><h3>Your Documents Pending Approval</h3><div id="apOwn"></div></div>
+  <p class="small muted" id="apRules"></p>
+</section>
+
+<section class="view" id="view-p2p">
+  <div class="row" style="margin-bottom:10px"><h2 style="margin:0">Purchase Overview</h2><span class="small muted" id="p2pWhen"></span><span style="flex:1"></span><button class="btn" id="p2pRefresh">⟳ Refresh</button></div>
+  <div class="p2psteps" id="p2pSteps" role="tablist" aria-label="Procure-to-Pay steps"></div>
+  <div class="card" id="p2pList"></div>
+</section>
+
+<section class="view" id="view-dashboard">
+  <div class="row" style="margin-bottom:10px"><h2 style="margin:0">Business Overview</h2><span class="small muted" id="dbWhen"></span><span style="flex:1"></span><button class="btn" id="dbRefresh">⟳ Refresh</button></div>
+  <div class="kpis dbk" id="dbKpis"></div>
+  <div class="grid g2" id="dbLists"></div>
+</section>
+
+<!-- ============================== BILLING REGISTERS ============================== -->
+<section class="view" id="view-bills">
+  <div class="kpis" id="bKpis"></div>
+  <div id="bIssues"></div>
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <input type="text" id="bSearch" placeholder="Search number, customer, order…" style="max-width:280px">
+      <select id="bFY" style="width:auto"></select>
+      <select id="bStatus" style="width:auto"></select>
+      <select id="bEntity" style="width:auto"></select>
+      <div class="spacer" style="flex:1"></div>
+      <button class="btn" id="bRefresh">⟳ Refresh</button>
+      <span id="bNewBtns" class="row" style="gap:6px"></span>
+    </div>
+    <div style="overflow-x:auto"><table class="tbl" id="bTable"><thead></thead><tbody></tbody></table>
+      <div class="empty hidden" id="bEmpty"></div></div>
+  </div>
+</section>
+
+<!-- ============================== RA BILL EDITOR ============================== -->
+<section class="view" id="view-raedit">
+  <div class="edbar">
+    <button class="btn ghost" id="raBack">← RA Bills</button>
+    <span class="doctag">RA BILL</span>
+    <div class="title" id="raTitle"></div>
+    <span class="chip" id="raChip"></span>
+    <span class="dirty hidden" id="raDirty">● Unsaved changes</span>
+    <div style="flex:1"></div>
+    <button class="btn danger-ghost" id="raCancel" data-need="cancel:I">Cancel</button>
+    <button class="btn" id="raToCn" data-need="cn:E">Credit Note</button>
+    <button class="btn" id="raPay" data-need="receipt:E">₹ Record Customer Receipt</button>
+    <button class="btn" data-pp="ra" id="raParts" data-need="invoice:E" title="Choose what this document shows when it is printed">Print Options</button>
+    <button class="btn" id="raSave" data-need="invoice:E">Save</button>
+    <button class="btn tonal" id="raPreview" title="See the measurement sheet and abstract as it prints, then save the PDF">🖨 Preview</button>
+    <button class="btn primary" id="raIssue" data-need="invoice:I" title="Assign the number, post it to the accounts and lock it">✓ Issue</button>
+  </div>
+  <div class="alert info small hidden" id="raLock"></div>
+  <div class="edlayout">
+    <div>
+      <div class="card"><h3>Bill <span class="grow"></span><span class="small muted" id="raLinks"></span></h3>
+        <div class="grid g6">
+          <label class="f">Bill Date <input type="date" data-ra="date"></label>
+          <label class="f">Work Period from <input type="date" data-ra="period_from"></label>
+          <label class="f">To <input type="date" data-ra="period_to"></label>
+          <label class="f">Pay Within (Days) <input type="number" data-ra="pay_days" min="0"></label>
+          <label class="f span2" style="justify-content:flex-end"><span class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-ra="final_bill"> Final bill (releases the retention held)</span></label>
+          <label class="f spanall">Project / Subject (Printed) <input type="text" data-ra="subject"></label>
+        </div></div>
+      <div class="card"><h3>Measurement <span class="grow"></span><button class="btn sm" id="raFill" title="Fill 'this bill' with all unbilled quantities">Fill Balance</button><button class="btn sm" id="raZero">Clear Quantities</button></h3>
+        <div class="small muted" style="margin-bottom:6px">Enter the quantity done in this bill period. Previous quantities come from issued RA bills of this order.</div>
+        <div style="overflow-x:auto"><table class="tbl ratbl" id="raTable"><thead><tr><th>#</th><th>Description (BoQ)</th><th>Unit</th><th class="num">BoQ Qty</th><th class="num">Rate (₹)</th><th class="num">Previous</th><th class="num">This Bill</th><th class="num">Cumulative</th><th class="num">This Bill (₹)</th><th class="num">% Completed</th></tr></thead><tbody></tbody></table></div>
+      </div>
+      <div class="card"><h3>Notes</h3><textarea data-ra="notes" rows="2" style="width:100%"></textarea></div>
+    </div>
+    <div class="side">
+      <div class="card"><h3>Deductions</h3>
+        <div class="grid g2">
+          <label class="f">Retention % <input type="text" class="n" data-ra="retention_pct"></label>
+          <label class="f">Advance Recovery % <input type="text" class="n" data-ra="mob_adv_pct"></label>
+          <label class="f">Recovery Amount (Override) <input type="text" class="n" data-ra="recovery_override" placeholder="auto"></label>
+          <label class="f">Income-Tax TDS % <input type="text" class="n" data-ra="tds_it_pct" placeholder="e.g. 2 (194C)"></label>
+          <label class="f">GST TDS % (u/s 51) <input type="text" class="n" data-ra="tds_gst_pct" placeholder="govt / PSU: 2"></label>
+          <label class="f">Client Certified (₹) <input type="text" class="n" data-ra="certified_amount"></label>
+          <label class="f">Certified on <input type="date" data-ra="certified_date"></label>
+        </div></div>
+      <div class="card"><h3>Bill Abstract <span class="grow"></span><span class="chip" id="raTax"></span></h3><table class="totals" id="raAbs"></table><div class="words" id="raWords"></div><div id="raWarn"></div></div>
+      <div class="card small muted" id="raMeta"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== PAYMENT RECEIVED ============================== -->
+<section class="view" id="view-rcedit">
+  <div class="edbar">
+    <button class="btn ghost" id="rcBack">← Payments</button>
+    <span class="doctag">PAYMENT</span>
+    <div class="title" id="rcTitle"></div>
+    <span class="chip" id="rcChip"></span>
+    <span class="dirty hidden" id="rcDirty">● Unsaved changes</span>
+    <div style="flex:1"></div>
+    <button class="btn danger-ghost" id="rcCancel" data-need="cancel:I">Cancel</button>
+    <button class="btn tonal" id="rcPdf" title="Payment acknowledgement for the customer (not a GST document)">Receipt PDF</button>
+    <button class="btn primary" id="rcSave" data-need="receipt:E">Save</button>
+  </div>
+  <div class="edlayout">
+    <div>
+      <div class="card"><h3>Receipts</h3>
+        <div class="grid g6">
+          <label class="f span3">Received From (Customer) <input type="text" data-rc="customer.name" list="rcCust" autocomplete="off"><datalist id="rcCust"></datalist></label>
+          <label class="f">Date <input type="date" data-rc="date"></label>
+          <label class="f span2">Amount Received (₹) <input type="text" class="n" data-rc="amount"></label>
+          <label class="f span2">Mode <select data-rc="mode"></select></label>
+          <label class="f span2">UTR / Cheque No. <input type="text" data-rc="ref"></label>
+          <label class="f span2">Received Into (Our Company) <select data-rc="entity_id"></select></label>
+          <label class="f spanall">Notes <input type="text" data-rc="notes"></label>
+        </div></div>
+      <div class="card"><h3>Against Invoices / RA Bills <span class="grow"></span><button class="btn sm" id="rcAuto" title="Settle the oldest bills first">Allocate Oldest First</button></h3>
+        <div id="rcBills"></div></div>
+      <div class="card"><h3>Advance (Amount Not Against a Bill)</h3>
+        <div id="rcAdvNote" class="small muted" style="margin-bottom:6px"></div>
+        <div class="grid g6">
+          <label class="f span2">For Sales Order <select data-rc="so_id"></select></label>
+          <label class="f span2">Against Proforma <select data-rc="advance.pi_id"></select></label>
+          <label class="f span2">Advance Type <select data-rc="advance.type"><option value="advance">Advance (adjusted on invoices)</option><option value="mobilisation">Mobilisation advance (recovered in RA bills)</option></select></label>
+          <label class="f span2">Part for Services (%) <input type="text" class="n" data-rc="advance.service_pct" placeholder="0 = all goods" title="Interior works, installation, software, consulting and AMC are services. GST is payable on this part when the advance is received"></label>
+          <label class="f">GST % <input type="text" class="n" data-rc="advance.gst_pct"></label>
+          <label class="f">SAC <input type="text" data-rc="advance.sac" placeholder="e.g. 998739"></label>
+          <label class="f spanall">Description on Receipt Voucher <input type="text" data-rc="advance.desc" placeholder="Advance against installation, testing and commissioning"></label>
+        </div>
+        <div id="rcVoucher" class="small" style="margin-top:8px"></div></div>
+    </div>
+    <div class="side">
+      <div class="card"><h3>Summary</h3><table class="totals" id="rcSum"></table></div>
+      <div class="card small muted" id="rcMeta"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== v2.17 SITE REQUESTS (FROM ATLAS) ============================== -->
+<section class="view" id="view-handoffs">
+  <div id="hoState"></div>
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <input type="text" id="hoSearch" placeholder="Search request, project, order…" style="max-width:300px" aria-label="Search site requests">
+      <select id="hoStatus" style="width:auto" aria-label="Show"></select>
+      <select id="hoEntity" style="width:auto" aria-label="Company"></select>
+      <div class="spacer" style="flex:1"></div>
+      <span class="small muted" id="hoWhen"></span>
+      <button class="btn" id="hoRefresh">Refresh</button>
+    </div>
+    <div style="overflow-x:auto"><table class="tbl" id="hoTable"><thead><tr><th>Request</th><th>Project · order</th><th>Asked by</th><th>Assigned desk</th><th class="num">Lines</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="empty hidden" id="hoEmpty"></div>
+  </div>
+</section>
+
+<!-- ============================== v2.16 PAYABLES ============================== -->
+<section class="view" id="view-vbills">
+  <div class="kpis" id="vbKpis"></div>
+  <div id="vbIssues"></div>
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <input type="text" id="vbSearch" placeholder="Search our ref., vendor invoice, vendor, PO…" style="max-width:300px" aria-label="Search vendor bills">
+      <select id="vbStatus" style="width:auto" aria-label="Show"></select>
+      <select id="vbEntity" style="width:auto" aria-label="Company"></select>
+      <div class="spacer" style="flex:1"></div>
+      <button class="btn" id="vbFromPo" data-need="vbill:E">From vendor PO</button>
+      <button class="btn primary" id="vbNew" data-need="vbill:E">＋ New vendor bill</button>
+    </div>
+    <div style="overflow-x:auto"><table class="tbl" id="vbTable"><thead><tr><th>Our ref.</th><th>Vendor invoice</th><th>Vendor</th><th>Vendor PO</th><th class="num">Bill amount (₹)</th><th>Due</th><th class="num">Payable (₹)</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="empty hidden" id="vbEmpty"></div>
+  </div>
+</section>
+
+<section class="view" id="view-vpays">
+  <div class="kpis" id="vpKpis"></div>
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <input type="text" id="vpSearch" placeholder="Search payment no., vendor, UTR, bill…" style="max-width:300px" aria-label="Search payments to vendors">
+      <select id="vpStatus" style="width:auto" aria-label="Show"></select>
+      <select id="vpEntity" style="width:auto" aria-label="Company"></select>
+      <div class="spacer" style="flex:1"></div>
+      <button class="btn primary" id="vpNew" data-need="vpay:E">＋ New payment to a vendor</button>
+    </div>
+    <div style="overflow-x:auto"><table class="tbl" id="vpTable"><thead><tr><th>Payment no.</th><th>Date</th><th>Vendor</th><th>Mode · reference</th><th>Against bills</th><th class="num">Paid (₹)</th><th class="num">TDS (₹)</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="empty hidden" id="vpEmpty"></div>
+  </div>
+</section>
+
+<section class="view" id="view-vbedit">
+  <div class="edbar">
+    <button class="btn ghost" id="vbBack">← Vendor bills</button>
+    <span class="doctag">VENDOR BILL</span>
+    <div class="title" id="vbTitle"></div>
+    <span id="vbChips"></span>
+    <span class="dirty hidden" id="vbDirty">● Unsaved changes</span>
+    <div style="flex:1"></div>
+    <span id="vbBtns" class="row" style="gap:6px"></span>
+  </div>
+  <div class="edlayout">
+    <div>
+      <div class="card"><h3>Vendor's Invoice</h3>
+        <div class="grid g6">
+          <label class="f span3">Vendor <input type="text" data-vb="vendor.name" list="vbVendors" autocomplete="off"><datalist id="vbVendors"></datalist></label>
+          <label class="f span3">Against vendor PO <select data-vb="po_id"></select></label>
+          <label class="f span2">Vendor's invoice no. <input type="text" data-vb="inv_no" maxlength="40"></label>
+          <label class="f span2">Invoice date <input type="date" data-vb="inv_date"></label>
+          <label class="f span2">Received on <input type="date" data-vb="date"></label>
+          <label class="f span2">Vendor GSTIN <input type="text" data-vb="vendor.gstin" maxlength="15"></label>
+          <label class="f span2">Billed to (our company) <select data-vb="entity_id"></select></label>
+          <label class="f span2">Service Line <select data-vb="sline"></select></label>
+          <label class="f span4">Purpose <select data-vb="cost_account"></select><span class="hint small">Leave both as they are for a bill against a vendor PO.</span></label>
+        </div></div>
+      <div class="card"><h3>Amounts</h3>
+        <div class="grid g6">
+          <label class="f span2">Taxable value (₹) <input type="text" class="n" data-vb="taxable" inputmode="decimal"></label>
+          <label class="f span2">GST (₹) <input type="text" class="n" data-vb="gst" inputmode="decimal"></label>
+          <label class="f span2">Round off (₹) <input type="text" class="n" data-vb="round_off" inputmode="decimal"></label>
+          <label class="f span2">Credit days <input type="text" class="n" data-vb="credit_days" inputmode="numeric"><span class="hint small" id="vbTermsHint"></span></label>
+          <label class="f span2 hidden" id="vbRetention">Retention held (₹) <input type="text" class="n" data-vb="retention" inputmode="decimal"><span class="hint small" id="vbRetHint"></span></label>
+          <div class="f span4"><span>Bill amount · due date</span><div class="vbtot" id="vbTotal"></div></div>
+        </div></div>
+      <div class="card" id="vbMatchCard"><h3>Three-Way Match <span class="grow"></span><span class="small muted">PO · delivery · bill</span></h3><div id="vbMatch"></div></div>
+      <div class="card"><h3>Notes</h3><textarea data-vb="notes" rows="2" placeholder="Internal remarks: short supply, rate agreed by telephone…"></textarea></div>
+    </div>
+    <div class="side">
+      <div class="card"><h3>Payment</h3><table class="totals" id="vbSum"></table></div>
+      <div class="card hidden" id="vbWork"><h3>Work and Retention</h3><div id="vbWorkBody"></div></div>
+      <div class="card"><h3>Vendor's Invoice File</h3><div id="vbFiles"></div></div>
+      <div class="card"><h3>Linked Documents</h3><div id="vbLinks" class="small"></div></div>
+      <div class="card small muted" id="vbMeta"></div>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="view-vpedit">
+  <div class="edbar">
+    <button class="btn ghost" id="vpBack">← Payments to vendors</button>
+    <span class="doctag">PAYMENT TO VENDOR</span>
+    <div class="title" id="vpTitle"></div>
+    <span id="vpChips"></span>
+    <span class="dirty hidden" id="vpDirty">● Unsaved changes</span>
+    <div style="flex:1"></div>
+    <span id="vpBtns" class="row" style="gap:6px"></span>
+  </div>
+  <div class="edlayout">
+    <div>
+      <div class="card"><h3>Payments</h3>
+        <div class="grid g6">
+          <label class="f span3">Paid to (vendor) <input type="text" data-vp="vendor.name" list="vpVendors" autocomplete="off"><datalist id="vpVendors"></datalist></label>
+          <label class="f">Date <input type="date" data-vp="date"></label>
+          <label class="f span2">Amount paid (₹) <input type="text" class="n" data-vp="amount" inputmode="decimal"></label>
+          <label class="f span2">Mode <select data-vp="mode"></select></label>
+          <label class="f span2">UTR / cheque no. <input type="text" data-vp="ref"></label>
+          <label class="f span2">Paid from (our company) <select data-vp="entity_id"></select></label>
+          <label class="f span2">TDS is for <select data-vp="tds_kind"></select></label>
+          <label class="f span3">From bank account <input type="text" data-vp="bank" placeholder="e.g. HDFC current a/c ending 4417"></label>
+          <label class="f span3">Notes <input type="text" data-vp="notes"></label>
+        </div></div>
+      <div class="card"><h3>Against Vendor Bills <span class="grow"></span><button class="btn sm" id="vpAuto" title="Settle the bills due first">Settle oldest first</button></h3>
+        <div id="vpBills"></div></div>
+    </div>
+    <div class="side">
+      <div class="card"><h3>Summary</h3><table class="totals" id="vpSum"></table></div>
+      <div class="card small muted" id="vpMeta"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== v2.16 HELP ============================== -->
+<section class="view" id="view-help">
+  <div class="helphead">
+    <div><h2 style="margin:0">Help and Getting Started</h2><p class="muted" style="margin:4px 0 0" id="hlpSub"></p></div>
+    <div class="row" style="gap:8px"><input type="search" id="hlpSearch" placeholder="Search help…" aria-label="Search help" style="width:240px"><button class="btn" id="hlpTour">View guided tour</button></div>
+  </div>
+  <div class="helpgrid">
+    <nav class="card helpnav" id="hlpNav" aria-label="Help topics"></nav>
+    <article class="card helpbody" id="hlpBody" tabindex="-1"></article>
+  </div>
+</section>
+
+<!-- ============================== REPORTS ============================== -->
+<section class="view" id="view-reports">
+  <div class="repgrid">
+    <div class="card replist hidden" id="repList" aria-hidden="true"></div>
+    <div>
+      <div class="card">
+        <div class="row rephead"><h3 style="margin:0" id="repTitle">Reports</h3><span class="spacer" style="flex:1"></span>
+          <button class="btn ghost" id="rpXlsx" title="Download this report as an Excel file">Excel</button>
+          <button class="btn ghost" id="rpCsv" title="Download this report as a CSV file">CSV</button></div>
+        <div class="row repfilters" role="search" aria-label="Report filters">
+          <input type="text" id="rpCust" placeholder="Search customer or vendor" style="max-width:280px">
+          <select id="rpPeriod" style="width:auto" aria-label="Period"><option value="">Period…</option><option value="month">This month</option><option value="lastmonth">Last month</option><option value="quarter">This quarter</option><option value="fy">This FY</option><option value="all">All dates</option></select>
+          <label class="f inl">From <input type="date" id="rpFrom"></label>
+          <label class="f inl">To <input type="date" id="rpTo"></label>
+          <select id="rpEntity" style="width:auto" aria-label="Company"></select>
+          <label class="small hidden" id="rpOpenL"><input type="checkbox" id="rpOpen"> Open lines only</label>
+          <label class="small hidden" id="rpDraftL"><input type="checkbox" id="rpDraft"> Include draft POs</label>
+          <label class="small hidden" id="rpB2bL"><input type="checkbox" id="rpB2b"> Split B2B / B2C</label>
+          <span class="spacer" style="flex:1"></span>
+          <button class="btn primary" id="rpRun">Run report</button>
+        </div>
+        <div class="small muted" id="repHint" style="margin-top:6px"></div>
+      </div>
+      <div class="card"><div style="overflow-x:auto"><table class="tbl" id="repTable"><thead></thead><tbody></tbody><tfoot></tfoot></table></div><div class="small muted" id="repNote" style="margin-top:8px"></div></div>
+    </div>
+  </div>
+</section>
+<!-- ============================== VENDOR QUOTATIONS ============================== -->
+<section class="view" id="view-vqs">
+  <div class="kpis" id="vqKpis"></div>
+  <div id="vqIssues"></div>
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <input type="text" id="vqSearch" placeholder="Search vendor, our no., their no., sales order…" style="max-width:280px">
+      <select id="vqStatus" style="width:auto"></select>
+      <div class="spacer" style="flex:1"></div>
+      <button class="btn" id="vqCompare" disabled title="Select two or more quotations for the same items">⇆ Compare Selected</button>
+      <button class="btn" id="vqFromSo" data-need="vq:E" title="Start from a sales order's lines (purchase requirement)">From Sales Order</button>
+      <button class="btn" id="vqImport" data-need="vq:E" title="New vendor quote: read its lines from the vendor's PDF or Excel file">⇪ Import Vendor Quote (PDF / Excel)</button>
+      <button class="btn primary" id="vqNew" data-need="vq:E">＋ New Vendor RFQ</button>
+    </div>
+    <div style="overflow-x:auto"><table class="tbl" id="vqTable"><thead><tr><th style="width:26px"></th><th>RFQ No.</th><th>Date</th><th>Vendor</th><th>Vendor's Quote No.</th><th>Sales Order</th><th>Valid Until</th><th class="num">Lines</th><th class="num">Taxable (₹)</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="empty hidden" id="vqEmpty">No vendor RFQs or quotes yet. Start <b>From sales order…</b> to request prices for its lines, or record one with <b>＋ New Vendor RFQ</b>.</div>
+  </div>
+</section>
+
+<!-- ============================== VENDOR POs ============================== -->
+<section class="view" id="view-pos">
+  <div class="kpis" id="poKpis"></div>
+  <div id="poIssues"></div>
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <input type="text" id="poSearch" placeholder="Search PO, vendor, sales order…" style="max-width:280px">
+      <select id="poStatus" style="width:auto"></select>
+      <select id="poType" style="width:auto" aria-label="Type of order"><option value="">POs and work orders</option><option value="po">Purchase orders</option><option value="work">Work orders</option></select>
+      <select id="poEntity" style="width:auto"></select>
+      <div class="spacer" style="flex:1"></div>
+      <button class="btn" id="poFromSo" data-need="po:E">From Sales Order</button>
+      <button class="btn" id="poFromVq" data-need="po:E">From Vendor Quote</button>
+      <button class="btn" id="poWorkSo" data-need="po:E">Work Order From Sales Order</button>
+      <button class="btn" id="poNewWork" data-need="po:E">＋ New Work Order</button>
+      <button class="btn primary" id="poNew" data-need="po:E">＋ New Vendor PO</button>
+    </div>
+    <div style="overflow-x:auto"><table class="tbl" id="poTable"><thead><tr><th>PO No.</th><th>Date</th><th>Vendor</th><th>Sales Order</th><th>Vendor Quote</th><th class="num">PO Value (₹)</th><th>Deliver by</th><th>Status</th><th>Accepted</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="empty hidden" id="poEmpty">No vendor POs yet. Raise one from a sales order, from a vendor quote, or from the comparison of vendor quotes.</div>
+  </div>
+</section>
+
+<!-- ============================== MASTERS ============================== -->
+<section class="view" id="view-masters">
+  <div class="settabs hidden" id="mTabs">
+    <button data-m="customer" class="active">Customers</button>
+    <button data-m="vendor">Vendors</button>
+    <button data-m="product">Products</button>
+  </div>
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <input type="text" id="mSearch" placeholder="Search" style="max-width:300px">
+      <label class="small muted" id="mSrcWrap" style="display:flex;gap:5px;align-items:center"><select id="mSrc" style="width:auto"><option value="">All</option><option value="master">Saved in the list</option><option value="documents">Found in documents only</option></select></label>
+      <div style="flex:1"></div>
+      <span class="small muted" id="mCount"></span>
+      <button class="btn" id="mImport" data-need="masters:E">⇪ Import from Excel</button><input type="file" id="mFile" accept=".xlsx,.xlsm,.csv" class="hidden">
+      <button class="btn primary" id="mAdd" data-need="masters:E">＋ Add</button>
+    </div>
+    <div class="small muted" id="mHelp" style="margin:-4px 0 10px"></div>
+    <div style="overflow-x:auto"><table class="tbl" id="mTable"><thead></thead><tbody></tbody></table></div>
+    <div class="empty hidden" id="mEmpty">No records available.</div>
+  </div>
+</section>
+
+<!-- ============================== HSN / SAC ============================== -->
+<section class="view" id="view-hsn">
+  <div class="card" id="hsnSearchCard">
+    <h3>Find an HSN / SAC Code <span class="grow"></span>
+      <button class="btn sm" id="hs_open1" title="Opens the GST e-invoice portal in your browser (internet needed)">GST Master Codes Page ↗</button>
+      <button class="btn sm" id="hs_open2" title="Opens the GST portal's HSN/SAC search in your browser (internet needed)">GST Portal HSN Search ↗</button>
+      <button class="btn sm primary" id="hs_import" data-need="masters:E">⇪ Import Official HSN/SAC List</button>
+      <input type="file" id="hs_file" accept=".xlsx,.xlsm,.csv" class="hidden"></h3>
+    <div class="alert info" id="hs_status"></div>
+    <div class="hsnsearch" id="hs_main"></div>
+  </div>
+  <div class="card hidden" id="hsnMasterCard">
+
+      <h3>HSN Rules (Used by ⚡ Auto HSN) <span class="grow"></span>
+        <input type="text" id="h_search" placeholder="Search…" style="width:200px">
+        <button class="btn sm" id="h_add" data-need="masters:E">＋ Add Rule</button>
+        <button class="btn sm danger" id="h_reset" data-need="masters:E">Reset to Built-In List</button></h3>
+      <p class="small muted" style="margin-top:0">⚡ Auto HSN first re-uses the code from the <b>same item in earlier quotations</b> (same make + model, or same description). Otherwise it uses these rules: if any keyword appears in the item, the code is suggested (longest keyword wins). Suggestions fill blank cells only and are highlighted yellow for review. The built-in codes are common 6-digit HS codes for ELV / IT / electrical items — <b>confirm them with your chartered accountant</b> and correct them here; changes apply to everyone using the main PC.</p>
+      <div style="max-height:60vh;overflow:auto;border:1px solid var(--line);border-radius:6px">
+        <table class="tbl" id="h_table"><thead><tr><th style="top:0">Keywords (Comma Separated)</th><th style="top:0;width:120px">HSN / SAC</th><th style="top:0;width:260px">Description</th><th style="top:0;width:40px"></th></tr></thead><tbody></tbody></table>
+      </div>
+      <div class="row end" style="margin-top:10px"><button class="btn primary" id="h_save" data-need="masters:E">Save HSN Rules</button></div>
+    </div>
+  
+</section>
+
+<!-- ============================== SETTINGS ============================== -->
+<section class="view" id="view-settings">
+  <div class="settabs">
+    <button data-st="company" class="active">Company &amp; Branding</button>
+    <button data-st="series">Document Numbering</button>
+    <button data-st="defaults">Documents &amp; PDF Defaults</button>
+    <button data-st="rules">Purchase &amp; Billing</button>
+    <button data-st="terms">Terms Templates</button>
+    <button data-st="folder">Shared Folder</button>
+    <button data-st="users">Users &amp; Access</button>
+    <button data-st="backup">Backup &amp; Restore</button>
+    <button data-st="atlas">Atlas Link</button>
+    <button data-st="modules">Modules</button>
+    <button data-st="controls">Controls &amp; Audit</button>
+  </div>
+
+  <div class="st-pane" id="st-company">
+    <div class="card">
+      <h3>Company <select id="s_entitySel" style="width:auto;margin-left:8px"></select><span class="grow"></span>
+        <button class="btn sm" id="s_addEntity">＋ Add Company</button></h3>
+      <div class="grid g6">
+        <label class="f span2">Short Name (Shown in App) <input type="text" id="s_short"></label>
+        <label class="f span2">Legal Name (Printed on PDF) <input type="text" id="s_legal"></label>
+        <input type="hidden" id="s_tally_company">
+        <label class="f span4">Registered Address <textarea id="s_address" rows="3"></textarea></label>
+        <div class="span2 grid">
+          <label class="f">GSTIN <input type="text" id="s_gstin" maxlength="15" style="text-transform:uppercase"><span class="hint small" id="s_gstinMsg"></span></label>
+          <label class="f">PAN <input type="text" id="s_pan" maxlength="10" style="text-transform:uppercase"></label>
+        </div>
+        <label class="f span2">Phone <input type="text" id="s_phone"></label>
+        <label class="f span2">Email <input type="text" id="s_email"></label>
+        <label class="f span2">Website <input type="text" id="s_website"></label>
+        <label class="f">CIN <input type="text" id="s_cin" maxlength="21" style="text-transform:uppercase"></label>
+        <label class="f span2">Other Registration (Optional, e.g. Udyam / MSME No.) <input type="text" id="s_extra_id"></label>
+        <label class="f span2">Authorised Signatory <input type="text" id="s_signatory"></label>
+        <label class="f span2">Designation <input type="text" id="s_designation"></label>
+        <div class="span6 hidden" id="s_sigNote" role="note"></div>
+        <label class="f span2">Jurisdiction (City, Printed on Invoices) <input type="text" id="s_jurisdiction"></label>
+        <label class="small span2" style="display:flex;gap:6px;align-items:center" title="Select when this GSTIN's turnover makes e-invoicing (IRN) compulsory. After a bill is issued, Apex makes the file for the e-invoice portal and imports the portal's response."><input type="checkbox" id="s_einvoice"> E-Invoicing Applies</label>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Bank Details</h3>
+      <p class="small muted" style="margin-top:-6px">Which documents print the bank account is set under Documents &amp; PDF Defaults, Optional Parts.</p>
+      <div class="grid g6">
+        <label class="f span2">Account Name <input type="text" id="s_bank_acname"></label>
+        <label class="f span2">Bank Name <input type="text" id="s_bank_name"></label>
+        <label class="f span2">Branch <input type="text" id="s_bank_branch"></label>
+        <label class="f span3">Account Number <input type="text" id="s_bank_acc"></label>
+        <label class="f span3">IFSC <input type="text" id="s_bank_ifsc" style="text-transform:uppercase"></label>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Logo, Signature &amp; Brand Colours</h3>
+      <div class="grid g4">
+        <div>
+          <div class="logo-box" id="s_logoBox"><span class="muted small">No logo</span></div>
+          <div class="row" style="margin-top:8px"><button class="btn sm" id="s_logoBtn">Upload Logo</button><button class="btn sm ghost danger" id="s_logoClear">Remove</button></div>
+        </div>
+        <div>
+          <div class="logo-box" id="s_sigBox"><span class="muted small">No signature / stamp</span></div>
+          <div class="row" style="margin-top:8px"><button class="btn sm" id="s_sigBtn">Upload Signature / Stamp</button><button class="btn sm ghost danger" id="s_sigClear">Remove</button></div>
+        </div>
+        <div class="span2">
+          <div class="row" style="margin-bottom:8px">
+            <label class="f">Primary (Headers) <input type="color" id="s_primary"></label>
+            <label class="f">Accent (Lines, Sections) <input type="color" id="s_accent"></label>
+            <button class="btn sm" id="s_swap" style="margin-top:18px">⇄ Swap</button>
+          </div>
+          <div class="row" style="margin-bottom:10px;align-items:flex-end">
+            <label class="f">Line under the title bar (whole app)
+              <select id="s_lineMode" style="width:auto"><option value="red">Apex red</option><option value="navy">Apex navy</option><option value="custom">Custom colour</option><option value="none">No line</option></select></label>
+            <label class="f" id="s_lineCustomWrap">Custom <input type="color" id="s_lineCustom"></label>
+          </div>
+          <div class="small muted" style="margin-bottom:4px">Colours found in logo (click to use as primary; Shift+click for accent):</div>
+          <div class="swatches" id="s_swatches"></div>
+          <div class="preview-head" id="s_preview" style="margin-top:10px">QUOTATION</div>
+          <div class="small" id="s_contrast" style="margin-top:6px"></div>
+        </div>
+      </div>
+    </div>
+    <div class="row end"><button class="btn danger" id="s_delEntity">Delete This Company</button><button class="btn primary" id="s_saveEntity">Save Company Settings</button></div>
+  </div>
+
+  <div class="st-pane hidden" id="st-terms">
+    <div class="card">
+      <h3>Template <select id="t_sel" style="width:auto;margin-left:8px"></select><span class="grow"></span>
+        <button class="btn sm" id="t_new">＋ New Template</button><button class="btn sm" id="t_rename">Rename</button><button class="btn sm danger" id="t_delete">Delete</button></h3>
+      <div class="terms-list" id="t_list"></div>
+      <div class="row" style="margin-top:8px"><button class="btn sm" id="t_add">＋ Add Term</button><div style="flex:1"></div><button class="btn primary" id="t_save">Save Templates</button></div>
+    </div>
+  </div>
+
+  <div class="st-pane hidden" id="st-rules">
+    <div class="card">
+      <h3>Purchase</h3>
+      <div class="grid g4">
+        <input type="hidden" id="d_margin"><div class="f span2 small muted">The minimum margin (for vendor POs, approvals and exceptions) is set once, under Approvals below.</div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Billing</h3>
+      <div class="grid g4">
+        <label class="f">Payment Due after (Days) <input type="number" id="d_paydays" min="0"><span class="hint small">Used when the sales order has no payment days.</span></label>
+        <label class="f">RA Bill Retention (%) <input type="number" id="d_ret" min="0" max="100" step="0.5"></label>
+        <label class="f">Mobilisation Advance Recovery (%) <input type="number" id="d_mob" min="0" max="100" step="0.5"></label>
+        <div class="f span2 small muted">Who may cancel an issued bill follows the user roles: Owner, Admin and Accountant (Settings › Users). An Accountant's cancellation of a tax invoice or RA bill is approved by the Owner or an Admin.<input type="hidden" id="d_cancel"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Approvals</h3>
+      <p class="small muted" style="margin-top:0">Documents above these limits require approval by a user with the approval right (Settings › Users). No user can approve their own document.</p>
+      <div class="grid g4">
+        <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="d_appr_on"> Approvals on</label>
+        <label class="f">Minimum margin (%) <input type="number" id="d_appr_margin" min="0" max="100" step="0.5"><span class="hint small">Quotations below it, and vendor POs with a lower margin, require approval.</span></label>
+        <label class="f">Sales orders from (₹) <input type="number" id="d_appr_so" min="0" step="1000"></label>
+        <label class="f">Vendor POs from (₹) <input type="number" id="d_appr_po" min="0" step="1000"></label>
+        <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="d_appr_cn"> Every credit note</label>
+        <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="d_appr_vbill"> Vendor bills that do not match their PO and delivery</label>
+        <label class="f">Allowed difference on vendor bills (%) <input type="number" id="d_appr_vbtol" min="0" max="10" step="0.5"><span class="hint small">At least ₹ 100.</span></label>
+        <label class="f">Payments to vendors from (₹) <input type="number" id="d_appr_vpay" min="0" step="1000"></label>
+        <label class="f">Site expenses of employees from (₹) <input type="number" id="d_appr_expense" min="0" step="1000"><span class="hint small">Approved by the Owner or an Admin only. 0: a Project Manager can approve any amount.</span></label>
+        <label class="f">Default vendor credit days, where the PO does not specify <input type="number" id="d_ap_days" min="0" max="365" step="1"></label>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Exceptions and Process Owners</h3>
+      <p class="small muted" style="margin-top:0">Home and Open Exceptions flag items outside these limits. Margin uses the minimum margin under Purchase.</p>
+      <div class="grid g4">
+        <label class="f">Bill not issued after (days) <input type="number" id="d_exc_tally" min="0"><input type="hidden" id="d_tally_tol"></label>
+        <label class="f">Delivered but not billed after (days) <input type="number" id="d_exc_unbilled" min="0"></label>
+        <label class="f">Order-to-Cash owner <select id="d_owner_o2c"></select><span class="hint small">Answers for quotation → order → bill → payment.</span></label>
+        <label class="f">Procure-to-Pay owner <select id="d_owner_p2p"></select><span class="hint small">Answers for RFQ → vendor PO → receipt.</span></label>
+      </div>
+    </div>
+    <div class="row end"><button class="btn primary" id="d_save2">Save</button></div>
+  </div>
+
+  <div class="st-pane hidden" id="st-defaults">
+    <div class="card">
+      <h3>New Quotations Start with</h3>
+      <div class="grid g4">
+        <label class="f">Validity (Days) <input type="number" id="d_validity"></label>
+        <label class="f">GST % for New Items <input type="number" id="d_gst"></label>
+        <label class="f span2">GST Rates Offered (%, Comma Separated) <input type="text" id="d_gstrates" placeholder="0, 0.25, 3, 5, 18, 40"><span class="hint small">Line items offer these rates and question any other.</span></label>
+        <label class="f">Unit for New Items <input type="text" id="d_unit"></label>
+        <label class="f spanall">Units List (Comma Separated) <input type="text" id="d_units"></label>
+        <label class="f spanall">Default Opening Paragraph <textarea id="d_intro" rows="3"></textarea></label>
+        <label class="small spanall" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="d_round"> Round Off Grand Total by Default</label>
+        <label class="small spanall" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="d_rupee"> Show ₹ before Rates and Amounts in the PDF by Default</label>
+      </div>
+    </div>
+    <div class="card">
+      <h3>PDF Appearance (Every Document)</h3>
+      <div class="grid g4">
+        <div class="spanall"><div class="small muted" style="font-weight:700;margin:6px 0">Font sizes (pt; empty = built-in size shown in grey). Each document can still change its own.</div>
+          <div class="grid g4" id="d_fonts"></div></div>
+      </div>
+      <div class="row end" style="margin-top:10px"><button class="btn primary" id="d_save">Save</button></div>
+    </div>
+    <div class="card">
+      <h3>Default Table Columns <span class="grow"></span><button class="btn sm" id="dc_add">＋ Add Column</button></h3>
+      <p class="small muted" style="margin-top:0">Used by <b>every new document</b>: quotations, sales orders, vendor RFQs &amp; quotes, vendor POs, proformas, tax invoices and credit notes. Each document gets its own copy, so it can still rename, hide or add columns. Documents already saved do not change.<br>Tip: set up the columns in any document, then click <b>☆ Use as Default</b> above its items table to copy them here.</p>
+      <table class="tbl dctbl" id="dc_table"><thead><tr><th style="top:0">Column</th><th style="top:0">Title Printed in the PDF</th><th style="top:0">In New Documents</th><th style="top:0"></th></tr></thead><tbody></tbody></table>
+      <div class="row end" style="margin-top:10px"><button class="btn" id="dc_reset">Reset to Built-in Columns</button><button class="btn primary" id="dc_save">Save Columns</button></div>
+    </div>
+    <div class="card" id="pp_card">
+      <h3>Optional Parts of Each Document</h3>
+      <p class="small muted" style="margin-top:0">The standard for every document and letter. A single document can differ: use Print Options on that document. What the law asks for (name, address, CIN and GSTIN, and the particulars of a GST invoice) is always printed.</p>
+      <div class="ppgrid" id="pp_docs"></div>
+      <h3 style="margin-top:14px">Text of New Letters</h3>
+      <div class="ppgrid" id="pp_letters"></div>
+      <div class="row end" style="margin-top:10px"><button class="btn primary" id="pp_save">Save Optional Parts</button></div>
+    </div>
+  </div>
+
+  <div class="st-pane hidden" id="st-series">
+    <div class="card">
+      <h3>Document Numbering <span class="grow"></span><button class="btn sm" id="ns_add">＋ Add Series</button></h3>
+      <p class="small muted" style="margin-top:0">One row per numbering series: quotations, sales orders, vendor RFQs &amp; quotes, vendor POs, proformas, tax invoices, credit notes and payment receipts. Build the pattern from your own text and these blocks (click to insert):
+        <span id="ns_tokens"></span><br>Changes apply to new documents only; numbers already given never change, and numbers already used on the main PC are always skipped. <b>Tax invoices and RA bills share one series</b>, as GST asks for one running number.</p>
+      <div style="overflow-x:auto"><table class="tbl nstbl" id="ns_table"><thead><tr><th style="top:0">Name</th><th style="top:0">Documents</th><th style="top:0">Company</th><th style="top:0">Pattern</th><th style="top:0">Digits</th><th style="top:0">Start</th><th style="top:0">Restart</th><th style="top:0">FY Style</th><th style="top:0">Revision</th><th style="top:0">Next Numbers</th><th style="top:0"></th></tr></thead><tbody></tbody></table></div>
+      <div class="row end" style="margin-top:10px"><button class="btn primary" id="ns_save">Save Numbering</button></div>
+    </div>
+  </div>
+
+
+  <div class="st-pane hidden" id="st-users">
+    <div class="card">
+      <h3>Users <span class="grow"></span><span class="small muted" id="uCount"></span><button class="btn primary sm" id="uAdd">＋ Add User</button></h3>
+      <p class="small muted" style="margin-top:0">Each user signs in with their own name and PIN. A person who leaves is made <b>inactive</b>, never deleted, so their name stays on old documents. Keep at least two Admins to avoid loss of access.</p>
+      <div style="overflow-x:auto"><table class="tbl" id="uTable"><thead><tr><th>Name</th><th>Username</th><th>Roles</th><th>Email</th><th>Remembered On</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="card">
+      <h3>Role Permissions</h3>
+      <div id="uRoles" class="small"></div>
+    </div>
+    <div class="card">
+      <h3>Activity Log <span class="grow"></span>
+        <select id="aUser" style="width:auto"></select><input type="date" id="aFrom" style="width:auto"><input type="date" id="aTo" style="width:auto">
+        <button class="btn sm" id="aRun">Show</button></h3>
+      <p class="small muted" style="margin-top:0">Every sign-in, save, issue, and cancel, with the user, time and PC. Kept on the main PC (_System › audit), one file per person per month.</p>
+      <div style="overflow-x:auto;max-height:520px"><table class="tbl" id="aTable"><thead><tr><th>When</th><th>Who</th><th>What</th><th>Document</th><th>PC</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </div>
+  <div class="st-pane hidden" id="st-folder">
+    <div class="card">
+      <h3>Shared Data Folder</h3>
+      <p class="small muted" style="margin-top:0">Point every colleague's app to the <b>same</b> folder (LAN share, the office network or Google Drive). Quotations, sales orders, masters, numbering, settings, logos and PDFs are stored there, each category in its own folder (list below). Every document is its own file and every save is atomic, with lock files for numbering, so nothing is corrupted by sync.</p>
+      <div class="row">
+        <input type="text" id="f_folder" style="flex:1;min-width:360px">
+        <button class="btn" id="f_browse">Browse</button>
+        <button class="btn" id="f_open">Open Folder</button>
+      </div>
+      <input type="hidden" id="f_user"><p class="small muted" style="margin:12px 0 0">Your name on documents comes from your user profile (top right).</p>
+      <div class="row end" style="margin-top:12px"><button class="btn primary" id="f_save">Apply</button></div>
+      <div class="alert info" style="margin-top:12px">
+        <b>Cloud folders (the office network / Google Drive):</b> keep the folder set to “Always keep on this device / Available offline”. If two people create a quotation within the same few seconds before sync catches up, the register flags a <b>duplicate number</b>; click <b>Renumber</b> on one of them. A LAN share avoids this completely.<br><b>Every PC must use v2.1 or later.</b> v2.1 re-arranges the folder once and leaves a small file called “settings” at the top, which stops older versions from opening it.
+      </div>
+      <div class="small muted" id="f_ver"></div>
+    </div>
+    <div class="card">
+      <h3>Storage Locations <span class="grow"></span><span class="small muted">Each category has one fixed folder on the main PC. A guide file “READ ME - Folder guide.txt” is kept there too.</span></h3>
+      <div id="f_guide"></div>
+    </div>
+  </div>
+  <div class="st-pane hidden" id="st-atlas">
+    <div class="card">
+      <h3>Atlas Link</h3>
+      <p class="small muted" style="margin-top:0">Atlas (projects, assets and expenses) reads Apex's folder and never writes to it. Site requests from Atlas and Apex's answers travel through the Atlas link folder below: Atlas writes <code>atlas_out.json</code>, Apex writes <code>compass_out.json</code>. Each PC can point to the folder where the office network keeps it.</p>
+      <div id="atStatus"></div>
+      <div class="grid g6">
+        <label class="f span6">Atlas link folder on this PC <input type="text" id="at_dir"><span class="hint small" id="at_hint"></span></label>
+      </div>
+      <div class="row end" style="margin-top:12px;gap:8px"><button class="btn ghost" id="at_open">Open folder</button><button class="btn" id="at_default">Use the default</button><button class="btn primary" id="at_save">Save</button></div>
+    </div>
+  </div>
+  <div class="st-pane hidden" id="st-controls">
+    <div class="card" id="x43Release"></div>
+    <div class="card" id="x43Readonly"></div>
+    <div class="card" id="x43Access"></div>
+    <div class="card" id="x43Exports"></div>
+    <div class="card" id="x43Errors"></div>
+    <div class="card" id="x43Owners"></div>
+    <div class="card" id="x43Privacy"></div>
+  </div>
+  <div class="st-pane hidden" id="st-backup">
+    <div class="card">
+      <h3>Backup</h3>
+      <p class="small muted" style="margin-top:0">A backup is one zip file of all the records: every document, PDF, attachment, setting and number counter. Keep backups on this PC or on a separate drive, not on the main PC.</p>
+      <div id="bkStatus"></div>
+      <div class="grid g6">
+        <label class="f span4">Save backups in <input type="text" id="bk_dir"></label>
+        <div class="f span2" style="justify-content:flex-end"><div class="row" style="gap:6px"><button class="btn" id="bk_browse">Browse</button><button class="btn ghost" id="bk_open">Open folder</button></div></div>
+        <label class="f span2">Back up automatically <select id="bk_sched"><option value="off">Off (only when I click)</option><option value="daily">Every day</option><option value="weekly">Every week</option></select><span class="hint small">Made by this PC while Apex is open; it checks every half hour.</span></label>
+        <label class="f span2">Keep the newest <input type="number" id="bk_keep" min="1" max="365" step="1"><span class="hint small">Older backups are deleted.</span></label>
+      </div>
+      <div class="row end" style="margin-top:12px;gap:8px"><button class="btn" id="bk_save">Save settings</button><button class="btn primary" id="bk_now">Back up now</button></div>
+    </div>
+    <div class="card">
+      <h3>Backups in This Folder</h3>
+      <div id="bkList"></div>
+    </div>
+    <div class="card">
+      <h3>Restore</h3>
+      <p class="small muted" style="margin-top:0">Restoring never overwrites the live shared folder. The backup is unpacked into a new folder next to the backups. Check it, then switch this PC to it (Settings › Shared Folder). Inform the team before they switch.</p>
+      <div class="small muted" id="bkLog"></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- ============================== IMPORT MODAL ============================== -->
+<div class="modal-bg hidden" id="impModal">
+  <div class="modal" role="dialog" aria-modal="true">
+    <header><h2>Import Items – from a File or by Pasting</h2><button class="iconbtn" data-close>✕</button></header>
+    <div class="body">
+      <div id="impSource">
+        <div class="dropzone" id="impDrop">Drop an <b>Excel</b> (.xlsx), <b>CSV</b> or <b>PDF</b> file here, or <u>click to choose</u><div class="small muted" style="margin-top:6px">PDFs must contain text (made by an ERP, Excel or Word). Scanned images cannot be read.</div></div>
+        <input type="file" id="impFile" accept=".xlsx,.xlsm,.csv,.txt,.pdf" class="hidden">
+        <div class="small muted" style="margin:12px 0 6px"><b>or paste</b> rows copied from Excel / Word (include the header row if you have one):</div>
+        <textarea id="impPaste" rows="6" placeholder="Paste here (Ctrl+V)"></textarea>
+        <div class="row end" style="margin-top:8px"><button class="btn" id="impPasteGo">Read Pasted Table</button></div>
+      </div>
+      <div id="impMap" class="hidden">
+        <div class="row" style="margin-bottom:8px">
+          <label class="f" id="impSheetWrap">Sheet <select id="impSheet" style="width:auto"></select></label>
+          <label class="f">Header Row <select id="impHeader" style="width:auto"></select></label>
+          <label class="f">Rows with Text but No Qty/Rate <select id="impNoQty" style="width:auto">
+            <option value="section">→ Section headings</option><option value="append">→ Add to previous item's description</option></select></label>
+          <label class="f">GST % if Column Missing <input type="number" id="impGst" style="width:90px"></label>
+          <label class="f">HSN/SAC <span style="display:flex;gap:5px;align-items:center;font-weight:400;color:var(--ink);padding-top:7px"><input type="checkbox" id="impHsn" checked> Auto-Fill Blank Codes</span></label>
+          <div style="flex:1"></div>
+          <button class="btn sm" id="impBack">← Choose Another File</button>
+        </div>
+        <div id="impDoc"></div>
+        <div id="impClean"></div>
+        <div class="small muted" style="margin-bottom:6px">Map each column (click a row number to make it the header row). Select rows to delete them, make them a section or sub-section, or merge several into one line when one price covers them. Amount columns are only used to <b>check</b> the sheet — the app always calculates Qty × Rate.</div>
+        <div class="impsel" id="impSel" hidden role="toolbar" aria-label="Selected rows"><b id="impSelN"></b>
+          <button class="btn sm danger" data-imps="del">Delete</button><button class="btn sm" data-imps="section">Section</button><button class="btn sm" data-imps="sub">Sub-section</button>
+          <button class="btn sm" data-imps="item">Item</button><button class="btn sm" id="impSelMerge" data-imps="merge" title="One price covers these rows: they become one line, 1 Lot, with the rows listed in its description">Merge into one line</button>
+          <button class="btn sm ghost" data-imps="reset">Restore the imported data</button><span style="flex:1"></span><button class="btn sm ghost" id="impSelClear">Clear selection</button></div>
+        <div class="map-wrap"><table class="map" id="impTable"></table></div>
+        <div id="impResult" style="margin-top:12px"></div>
+      </div>
+    </div>
+    <footer>
+      <span class="small" style="flex:1;display:flex;flex-direction:column;gap:2px"><span class="muted" id="impStatus"></span><span id="impWhy" role="status" style="color:var(--err);font-weight:600" hidden></span></span>
+      <button class="btn" data-close>Cancel</button>
+      <button class="btn" id="impCheck" disabled>Check</button>
+      <button class="btn" id="impAppend" disabled>Append to Items</button>
+      <button class="btn primary" id="impReplace" disabled>Replace Items</button>
+    </footer>
+  </div>
+</div>
+
+<!-- print preview -->
+<div class="modal-bg hidden" id="pvModal">
+  <div class="modal preview" role="dialog" aria-modal="true" aria-labelledby="pvTitle">
+    <header><h2 id="pvTitle">Print Preview &amp; Layout</h2>
+      <label class="small muted">Paper <select id="pvPaper" style="width:auto"><option value="A4">A4</option><option value="A3">A3</option></select></label>
+      <label class="small muted">Zoom <select id="pvZoom" style="width:auto"><option value="fit">Fit width</option><option value="0.75">75%</option><option value="1" selected>100%</option><option value="1.25">125%</option><option value="1.5">150%</option></select></label>
+      <label class="small muted">Layout <select id="pvOrient" style="width:auto"><option value="auto">Auto</option><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
+      <button class="btn sm pvsidebtn" id="pvSideBtn" aria-controls="pvSide" aria-expanded="true" title="Show or hide the font size and column width settings">Layout settings</button>
+      <button class="iconbtn" data-pvclose aria-label="Close">✕</button></header>
+    <div class="pvwrap"><div class="body pvbody"><div id="pvPages"></div><iframe id="pvFrame" title="PDF preview" class="hidden"></iframe></div><aside class="pvside hidden" id="pvSide" aria-label="Layout"></aside></div>
+    <footer><span class="small muted" id="pvStatus" style="flex:1"></span>
+      <button class="btn" data-pvclose>← Back to Editing</button>
+      <span class="pvdraft hidden" id="pvDraftNote">Draft preview · issue the bill to save the final tax invoice</span>
+      <button class="btn primary" id="pvSave" data-need="@:I" data-lockok title="Saving the PDF does not change the document, so it works while a colleague has it open">⬇ Save PDF</button></footer>
+  </div>
+</div>
+
+<!-- HSN pick modal -->
+<div class="modal-bg hidden" id="hsnModal">
+  <div class="modal" role="dialog" aria-modal="true">
+    <header><h2 id="hm_title">Choose HSN / SAC code</h2><button class="iconbtn" data-hclose>✕</button></header>
+    <div class="body"><div class="hsnsearch" id="hs_pick"></div></div>
+    <footer><span class="small muted" style="flex:1">Codes from earlier quotations are those already used by the team. Import the official list in the HSN / SAC tab to search all codes offline.</span><button class="btn" data-hclose>Close</button></footer>
+  </div>
+</div>
+
+<!-- product pick modal -->
+<div class="modal-bg hidden" id="prodModal">
+  <div class="modal" role="dialog" aria-modal="true">
+    <header><h2 id="pm_title">Fill From Products</h2><button class="iconbtn" data-pclose>✕</button></header>
+    <div class="body"><div class="row" style="margin-bottom:10px"><input type="text" id="pm_q" placeholder="Type description, make, model or HSN" style="flex:1"></div><div id="pm_res"></div></div>
+    <footer><span class="small muted" style="flex:1">Fills description, make, model, HSN, unit, GST % and the latest rate (last selling rate for sales documents, last purchase rate for purchase documents).</span><button class="btn" data-pclose>Close</button></footer>
+  </div>
+</div>
+
+<!-- generic dialog -->
+<div class="modal-bg hidden" id="dlg">
+  <div class="modal small" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+    <header><h2 id="dlgTitle"></h2></header>
+    <div class="body" id="dlgBody"></div>
+    <footer id="dlgFoot"></footer>
+  </div>
+</div>
+<input type="file" id="assetFile" accept=".png,.jpg,.jpeg,.bmp,.gif,.webp" class="hidden">
+<script src="scrollbars.js?v=__V__"></script>
+<script src="app.js?v=__V__"></script>
+<script src="docs.js?v=__V__"></script>
+<script src="purchase.js?v=__V__"></script>
+<script src="billing.js?v=__V__"></script>
+<script src="home.js?v=__V__"></script>
+<script src="nav.js?v=__V__"></script>
+<script src="kit.js?v=__V__"></script>
+<script src="grid.js?v=__V__"></script>
+<script src="registers.js?v=__V__"></script>
+<script src="cmdk.js?v=__V__"></script>
+<script src="studio.js?v=__V__"></script>
+<script src="tally.js?v=__V__"></script>
+<script src="a11y.js?v=__V__"></script>
+<script src="concur.js?v=__V__"></script>
+<script src="ux211.js?v=__V__"></script>
+<script src="v213.js?v=__V__"></script>
+<script src="v214.js?v=__V__"></script>
+<script src="vz.js?v=__V__"></script>
+<script src="v215.js?v=__V__"></script>
+<script src="v216.js?v=__V__"></script>
+<script src="v217.js?v=__V__"></script>
+<script src="v4.js?v=__V__"></script>
+<script src="mir.js?v=__V__"></script>
+<script src="v43.js?v=__V__"></script>
+<script src="v44.js?v=__V__"></script>
+<script src="v5.js?v=__V__"></script>
+<script src="auth.js?v=__V__"></script>
+<script src="v52.js?v=__V__"></script>
+<script src="names.js?v=__V__"></script>
+<script src="map.js?v=__V__"></script>
+<script src="apex.js?v=__V__"></script>
+<script src="projects.js?v=__V__"></script>
+<script src="subcon.js?v=__V__"></script>
+<script src="printparts.js?v=__V__"></script>
+<script src="leads.js?v=__V__"></script>
+<script src="modules.js?v=__V__"></script>
+</body>
+</html>

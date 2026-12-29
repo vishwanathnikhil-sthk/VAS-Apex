@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block title %}Search{% endblock %}
+{% block page %}<div class="top"><div>{{ m.crumbs() }}<h1>{% if rows %}{{ rows|length }} found for “{{ q }}”{% elif q %}No results for “{{ q }}”{% else %}Search{% endif %}</h1></div></div>
+{% if rows %}<section class="panel"><div class="scroll"><table><thead><tr><th>Record</th><th>Details</th><th>Kind</th><th>Status</th></tr></thead><tbody>{% for r in rows %}<tr class="go"><th scope="row"><a href="{{ r.url }}">{{ r.a }}</a></th><td>{{ r.b }}</td><td>{{ r.kind }}</td><td>{% if r.s %}{{ m.status(r.kind, r.s) }}{% endif %}</td></tr>{% endfor %}</tbody></table></div></section>
+{% else %}<section class="panel empty"><h3>Try a shorter search term</h3><p>Search by customer, number, work, order number or item code. Enter at least two letters.</p></section>{% endif %}{% endblock %}

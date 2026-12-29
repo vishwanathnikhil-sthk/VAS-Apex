@@ -1,0 +1,3 @@
+{% extends "base.html" %}{% block title %}Vendor bills{% endblock %}
+{% block page %}<div class="top"><div>{{ m.crumbs() }}<h1>Vendor bills</h1><p>Each bill is verified against its order and goods receipt.</p></div><div class="acts">{% if can(user, 'vbills.edit') %}<a class="btn main" href="/vendor-bills/new">Enter Bill</a>{% endif %}</div></div>
+<div class="tools"><div class="chips">{% for x in statuses %}<a href="?status={{ x|urlencode }}{{ '&q=' ~ q|urlencode if q }}"{% if x == s %} aria-current="true"{% endif %}>{{ x|official }}</a>{% endfor %}</div>{{ m.find(q, 'Find a bill', {'status': s}) }}</div>{{ m.grid(cols, rows, empty=('No bills found', 'Enter a vendor\'s bill from its order, and Apex fills in what was received.')) }}{{ m.pager(pg) }}{% endblock %}

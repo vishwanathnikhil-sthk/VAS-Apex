@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block title %}Set up this PC{% endblock %}
+{% block page %}<h1>How will this PC be used?</h1><p class="quiet">One PC in the office keeps the records. Every other PC joins it. No data is placed on the internet.</p>
+<form method="post" action="{{ at }}main" class="choice"><h2>Main PC</h2><p class="quiet">This PC keeps the records. Choose a PC that remains on during working hours.{% if now.use == 'join' %} This PC now belongs to {{ now.main.name }}, and this makes it a separate Apex.{% endif %}</p><button class="btn{{ ' main' if now.use != 'join' }}">Keep The Records Here</button></form>
+<div class="choice"><h2>Another PC</h2><p class="quiet">Apex already runs on the main PC, and an Admin has a join code for you.</p><a class="btn" href="{{ at }}join">Join The Office</a></div>
+<div class="acts"><form method="post" action="{{ at }}practice"><button class="link">Open practice data</button></form><a class="link" href="{{ at }}restore">Restore a backup</a></div>{% endblock %}

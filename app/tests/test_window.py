@@ -1,0 +1,316 @@
+"""The whole window in a real browser: the sidebar, the documents, Projects and Accounts in their frame, over the real server."""
+import json
+import os
+import re
+from datetime import date
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+import pytest
+from conftest import PORTS, ROOT
+
+pw = pytest.importorskip("playwright.sync_api")
+from apex import practice  # noqa: E402
+
+CHROME = os.environ.get("APEX_CHROME") or next(iter(sorted(Path("/opt/pw-browsers").glob("chromium-*/chrome-linux64/chrome"))), None)
+PORT = 8973 + PORTS
+BASE = f"http://127.0.0.1:{PORT}"
+
+
+@pytest.fixture(scope="module")
+def server(tmp_path_factory):
+    d = tmp_path_factory.mktemp("window")
+    practice.build(d)
+    p = subprocess.Popen([sys.executable, str(ROOT / "run.py"), "--port", str(PORT)], env={**os.environ, "APEX_DATA": str(d)}, stdout=subprocess.DEVNULL)
+    for _ in range(100):
+        try:
+            urllib.request.urlopen(BASE + "/health", timeout=1).close()
+            break
+        except OSError:
+            time.sleep(.1)
+    yield d
+    p.terminate()
+    p.wait(10)
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with pw.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=str(CHROME) if CHROME else None)
+        yield b
+        b.close()
+
+
+def enter(browser, who="owner", wide=1366, high=768):
+    g = browser.new_context(viewport={"width": wide, "height": high}).new_page()
+    g.faults = []
+    g.on("console", lambda m: m.type == "error" and g.faults.append(m.text))
+    g.on("pageerror", lambda e: g.faults.append((e.stack or str(e))[:500]))
+    g.on("response", lambda r: r.status >= 400 and g.faults.append(f"{r.status} {r.url}"))
+
+    def said_no(r):
+        if "/api/" in r.url and r.status == 200:
+            j = json.loads(r.text())
+            if not j["ok"]:
+                g.faults.append(f"{r.url}: {j['error']}")
+    g.on("requestfinished", lambda q: said_no(q.response()))
+    g.goto(BASE + "/sign-in")
+    g.fill("[name=username]", who)
+    g.fill("[name=password]", practice.WORDS)
+    g.keyboard.press("Enter")
+    g.wait_for_url("**/app/")
+    g.wait_for_selector("#v5home .v5hello h1")
+    g.wait_for_timeout(500)
+    g.evaluate("tourEnd()")
+    return g
+
+
+def pages(g):
+    return g.evaluate("v5Tree().flatMap(x => x.groups.flatMap(y => y.pages))")
+
+
+def show(g, tab):
+    g.evaluate("t => { goPage(t); }", tab)
+    if tab.startswith("apex:"):
+        g.wait_for_function("p => { const d = document.querySelector('#apexFrame').contentDocument, l = d && d.location; return l && l.pathname === p && d.readyState === 'complete' && d.querySelector('h1'); }", arg=tab[5:])
+    g.wait_for_timeout(250)
+
+
+@pytest.mark.parametrize(("who", "least"), [("owner", 60), ("admin", 60), ("sales", 20), ("manager", 25), ("site", 3), ("accounts", 40)])
+def test_every_page_of_every_role(server, browser, who, least):
+    g = enter(browser, who)
+    if who != "site":                                             # the sidebar starts with the daily pages of the role (1.2.0)
+        daily = pages(g)
+        assert 10 <= len(daily) <= 25, (len(daily), daily)
+        g.evaluate("goPage('masters:product')")                   # a page outside the daily ones, opened from search, still shows where it is
+        g.wait_for_timeout(500)
+        assert g.evaluate("(document.querySelector('#v5side [aria-current=page]') || {dataset: {}}).dataset.v5go") == "masters:product" or who == "site"
+        g.click("#v5All")
+        assert set(daily) <= set(pages(g))
+    tabs, bad = pages(g), []
+    assert len(tabs) >= least and len(set(tabs)) == len(tabs), (len(tabs), tabs)
+    for t in tabs:
+        show(g, t)
+        r = g.evaluate("""() => { const v = document.querySelector('.view.active'), f = document.querySelector('#apexFrame');
+          const d = S.view === 'apex' ? f.contentDocument : document;
+          return { over: document.documentElement.scrollWidth - innerWidth, inner: S.view === 'apex' ? d.documentElement.scrollWidth - f.clientWidth : 0, h1: [...document.querySelectorAll('h1'), ...(S.view === 'apex' ? d.querySelectorAll('h1') : [])].filter(e => e.offsetParent).length,
+                   on: !!document.querySelector('#v5side [aria-current=page]'), blank: !v || v.innerText.trim().length + (S.view === 'apex' ? 99 : 0) < 5 }; }""")
+        text = g.evaluate("(S.view === 'apex' ? document.querySelector('#apexFrame').contentDocument.body : document.querySelector('.view.active')).innerText")
+        for w in re.findall(r"(?i)\b(?:tally|atlas|compass|uday|shared folder|your PIN)\b.{0,40}", text):
+            bad.append((t, "words from Compass", w))
+        if r["over"] > 0 or r["inner"] > 0 or r["h1"] != 1 or not r["on"] or r["blank"]:
+            bad.append((t, r))
+    assert not bad and not g.faults, (bad, g.faults)
+    g.context.close()
+
+
+def test_a_subcontractor_from_work_order_to_released_retention_by_hand(server, browser):
+    g = enter(browser, "admin")
+    so = g.evaluate("call('list_orders').then(d => d.rows.find(r => r.status === 'Open').id)")
+    g.evaluate("id => { newWorkOrder(id); }", so)
+    g.wait_for_selector("#poRetention:not(.hidden)")
+    assert g.inner_text("#edKind") == "WORK ORDER" and g.input_value("#p_retention_pct") == "5"
+    g.evaluate("() => { S.q.customer.name = 'Window Fitters'; S.q.customer.state_code = '36'; S.q.items = [{type: 'item', desc: 'Partition', unit: 'Sqm', qty: '10', rate: '100', gst_pct: '18', hsn: '995478'}]; bindFields(); }")
+    pid = g.evaluate("saveVendor().then(d => d.id)")
+    g.evaluate("id => call('set_vendor_status', 'vendor_po', id, 'Issued', {}).then(() => openVendor('po', id))", pid)
+    g.click("[data-wo=measure]")
+    g.fill("[data-gl='0'][data-k=qty]", "4")
+    assert g.inner_text("#grRecord") == "Record measurement"
+    g.click("#grRecord")                                          # it asks for the line of the sales order that the work belongs to (1.2.9)
+    g.click("#dlg button:has-text('Cancel')")
+    g.select_option("[data-gl='0'][data-k=for_line]", index=1)
+    g.fill("[data-gl='0'][data-k=location]", "Grid A")
+    g.click("#grRecord")
+    g.wait_for_selector("#grChip >> text=Recorded")
+    assert "ordered, 0 measured before" in g.inner_text("#grLines tbody")
+    g.evaluate("id => { newVB(id); }", pid)
+    g.wait_for_selector("#vbRetention:not(.hidden)")
+    assert g.input_value("[data-vb=taxable]").startswith("400")
+    g.fill("[data-vb=inv_no]", "WF/1")
+    g.fill("[data-vb=inv_date]", date.today().isoformat())
+    g.click("[data-vbb=book]")
+    g.click("[data-ret=release]")
+    g.click("#dlg button.primary")
+    g.wait_for_selector("[data-ret=cancel]")
+    assert g.evaluate("AP.vb._pay.balance") == "472.00" and not g.faults, g.faults
+    g.context.close()
+
+
+def test_print_options_and_an_inspection_request_by_hand(server, browser):
+    g = enter(browser, "owner")
+    dc = g.evaluate("""call('list_orders').then(async d => { const o = d.rows.find(r => r.status === 'Open'), c = await call('new_dc', o.id); c.eway_bill = '123456789012';
+        const x = await call('save_dc', c); await call('set_dc_status', x.id, 'Issued', null); return x.id; })""")
+    show(g, "mirs")
+    g.click(f"[data-minew='{dc}']")
+    g.fill("[data-mi=inspect_on]", date.today().isoformat())
+    g.click("#miSave")
+    g.wait_for_function("() => MI.d.id && !MI.dirty")
+    g.click("#miMore")
+    g.click("text=Print options… >> visible=true")
+    g.uncheck("#dlgBody [data-ppk=documents]")
+    g.click("#dlgFoot .btn.primary")
+    g.wait_for_timeout(500)
+    assert g.evaluate("call('get_mir', MI.d.id).then(d => d.parts)") == {"documents": False}
+    g.evaluate("call('set_mir_status', MI.d.id, 'Issued', null).then(() => openMir(MI.d.id))")
+    g.click("#miResult")
+    g.click("#miAll")
+    g.fill("#miBy", "Client engineer")
+    g.click("#dlgFoot .btn.primary")
+    g.wait_for_selector("#miChip >> text=Inspected")
+    assert "Accepted" in g.inner_text("#miOverall") and not g.faults, g.faults
+    show(g, "settings:defaults")
+    g.check("[data-pps=proforma][data-ppk=advance_box]")
+    g.click("#pp_save")
+    g.wait_for_timeout(500)
+    assert g.evaluate("call('init').then(d => d.app.print_parts.proforma.advance_box)") is True and not g.faults, g.faults
+    g.context.close()
+
+
+@pytest.mark.parametrize(("wide", "high"), [(1280, 720), (1920, 1080)])
+def test_documents_and_pages_fit(server, browser, wide, high):
+    g = enter(browser, "owner", wide, high)
+    bad = []
+    opens = ["list_quotes|quote", "list_orders|order", "list_vendor_docs:vendor_po|vendor_po", "list_bills:invoice|invoice", "list_bills:ra_bill|ra_bill", "list_bills:receipt|receipt", "list_vendor_bills|vendor_bill", "list_vendor_payments|vendor_payment"]
+    for o in opens:
+        fn, kind = o.split("|")
+        fn, _, arg = fn.partition(":")
+        g.evaluate("""async ([fn, arg, kind]) => { const r = await (arg ? call(fn, arg) : call(fn)), x = (r.rows || r)[0]; openAny(kind, x.id); }""", [fn, arg, kind])
+        g.wait_for_timeout(700)
+        over = g.evaluate("document.documentElement.scrollWidth - innerWidth")
+        cut = g.evaluate("[...document.querySelectorAll('.view.active input.dfield')].filter(e => e.offsetParent && e.value && e.scrollWidth > e.clientWidth + 1).map(e => e.id || e.outerHTML.slice(0, 80))")
+        if over > 0 or cut:
+            bad.append((kind, over, cut))
+    assert not bad and not g.faults, (bad, g.faults)
+    g.context.close()
+
+
+def test_dark_only_on_the_desk(server, browser):
+    g = enter(browser)
+    shade = "() => { const c = getComputedStyle(document.body.classList.contains('v5home-on') ? document.body : document.querySelector('main')).backgroundColor.match(/\\d+/g).map(Number); return c.length > 3 && c[3] === 0 ? 255 : c[0]; }"
+    assert g.evaluate(shade) < 60
+    assert not g.locator("#v5side").is_visible(), "the dashboard view fills the window"
+    side = lambda: [int(x) for x in g.evaluate("getComputedStyle(document.querySelector('#v5side')).backgroundColor")[4:-1].split(",")[:3]]  # noqa: E731
+    g.click(".axtolist")
+    g.wait_for_timeout(300)
+    assert g.evaluate(shade) > 230 and min(side()) > 240 and g.locator("#v5side").is_visible(), "the list view is light, with the sidebar"
+    for t in ("register", "bills:invoice", "apex:/projects", "settings:company"):
+        show(g, t)
+        assert g.evaluate(shade) > 230 and min(side()) > 240, t
+    g.context.close()
+
+
+def test_a_whole_job_by_hand(server, browser):
+    """Quotation, order, project, progress, running bill, payment, books: typed and pressed as a person would."""
+    g = enter(browser, "admin")
+    show(g, "register")
+    g.click("#btnNew")
+    g.wait_for_selector("#view-editor.active")
+    g.fill("#c_name", "Window Test Hotels")
+    g.fill("#c_address", "Road 5, Hyderabad")
+    g.select_option("#c_state", "36")
+    g.fill("#q_subject", "Lobby cameras")
+    g.select_option("#q_sline", "it")
+    row = "#itemsTable tbody tr:not(.sec)[data-i] "
+    if not g.query_selector(row + "[data-k=qty]"):
+        g.click("#itemsTable .ghostadd[data-add=item]")
+    for k, v in (("desc", "Dome camera"), ("qty", "10"), ("rate", "9000")):
+        g.locator(f"{row}[data-k={k}]").first.fill(v)
+        g.keyboard.press("Tab")
+    g.wait_for_timeout(500)
+    g.click("#edSave")
+    g.wait_for_function("() => S.q && S.q.quote_no && !S.dirty")
+    q = g.evaluate("S.q.id")
+    assert g.evaluate("S.q.sline") == "it"
+    g.evaluate("async q => { await call('set_status', q, 'Sent', {}); const r = await call('order_from_quote', q); r.order.cust_po_no = 'WT/1'; r.order.items.forEach(x => { if (x.type !== 'section') x.hsn = '85258900'; }); const o = await call('save_order', r.order); window.__so = o.id; await openAny('order', o.id); }", q)
+    g.wait_for_timeout(600)
+    show(g, "apex:/projects")
+    f = g.frame_locator("#apexFrame")
+    f.get_by_role("link", name="Lobby cameras").click()
+    f.locator("nav.tabs, .tabs").get_by_text("Progress").click()
+    f.locator("input[name=qty]").first.fill("4")
+    f.locator(".top .btn.main").click()
+    f.locator(".note.ok").wait_for()
+    f.locator(".tabs").get_by_text("Financials").click()
+    f.locator(".top .btn.main").click()
+    g.wait_for_selector("#view-raedit.active")
+    assert g.evaluate("BL.ra.items.find(x => x.type !== 'section').qty") == "4", "the measured quantity came along"
+    g.click("#raIssue")
+    g.wait_for_selector("#tl_date")
+    assert "tally" not in g.inner_text("body").lower()
+    g.click("#dlg .btn.primary")
+    g.wait_for_function("() => BL.ra && BL.ra.status === 'Issued'")
+    no = g.evaluate("BL.ra.doc_no")
+    g.evaluate("() => { document.querySelector('#raPay').click(); }")         # under More
+    g.wait_for_selector("#view-rcedit.active")
+    g.wait_for_timeout(400)
+    g.fill("[data-rc=amount]", "20000")
+    g.fill("[data-rc=ref]", "UTR777")
+    g.wait_for_timeout(300)
+    if g.query_selector("#rcAuto:not([disabled])"):
+        g.click("#rcAuto")
+    g.click("#rcSave")
+    g.wait_for_function("() => BL.rc && BL.rc.doc_no && !BL.rcDirty")
+    show(g, "apex:/accounts/entries")
+    t = g.frame_locator("#apexFrame").locator("main").inner_text()
+    assert no in t and "Window Test Hotels" in t
+    assert not g.faults, g.faults
+    g.context.close()
+
+
+def test_a_finished_pdf_opens_over_the_page(server, browser):
+    g = enter(browser, "accounts")
+    g.evaluate("async () => { const r = await call('list_bills', 'invoice'); const x = r.rows.find(y => y.doc_no); await call('export_bill_pdf', 'invoice', x.id); }")
+    g.wait_for_selector("#axPaper[open]")
+    assert ".pdf" in g.inner_text("#axPaperH")
+    g.click("#axShut")
+    assert not g.query_selector("#axPaper[open]")
+    g.context.close()
+
+
+def test_leaving_a_half_typed_project_form_asks_first(server, browser):
+    g = enter(browser, "manager")
+    show(g, "apex:/projects")
+    f = g.frame_locator("#apexFrame")
+    f.get_by_role("link", name="Rooftop solar").click()
+    f.locator(".tabs").get_by_text("Progress").click()
+    f.locator("input[name=qty]").first.fill("3")
+    g.evaluate("() => { goPage('register'); }")
+    g.wait_for_selector("#dlg:not(.hidden)")
+    assert "not saved" in g.inner_text("#dlg")
+    g.keyboard.press("Escape")
+    g.wait_for_timeout(300)
+    assert g.evaluate("S.view") == "apex" and f.locator("input[name=qty]").first.input_value() == "3"
+    g.context.close()
+
+
+def test_back_from_a_project_to_its_documents(server, browser):
+    g = enter(browser)
+    show(g, "apex:/projects/2/money")
+    f = g.frame_locator("#apexFrame")
+    f.get_by_role("link", name="VA/PO/").first.click()
+    g.wait_for_function("() => S.view === 'editor' && S.kind === 'po'")
+    show(g, "apex:/projects/2/money")
+    f.get_by_role("link", name="VA/26-27/0001").first.click() if f.get_by_role("link", name="VA/26-27/0001").count() else f.locator("section a[href^='/invoices/']").first.click()
+    g.wait_for_function("() => (S.view === 'editor' && S.kind === 'inv') || S.view === 'raedit'")
+    assert not g.faults, g.faults
+    g.context.close()
+
+
+def test_the_title_bar_belongs_to_the_program_only(server, browser):
+    g = enter(browser)
+    assert g.locator("#v5Win").count() == 0
+    g = browser.new_context(viewport={"width": 1280, "height": 720}, user_agent="Mozilla/5.0 ApexWindow/guest (SITE PC)", storage_state=g.context.storage_state()).new_page()
+    g.add_init_script("window.told = []; window.chrome = { webview: { postMessage: m => window.told.push(JSON.parse(m[1])) } }")
+    g.goto(BASE + "/app/")
+    g.wait_for_selector("#v5Win")
+    for n in ("Minimise", "Full size or smaller", "Close"):
+        g.click(f"#v5Win [aria-label='{n}']")
+    g.wait_for_timeout(200)
+    assert [x[0] for x in g.evaluate("told")] == ["min", "max", "close"]
+    box = g.locator("#v5Win").bounding_box()
+    assert box["x"] + box["width"] == 1280 and g.evaluate("getComputedStyle(document.querySelector('.topbar')).appRegion") in ("drag", None)
+    who = g.locator(".topbar .who").bounding_box()
+    assert who["x"] + who["width"] <= box["x"], "the name is not under the buttons"

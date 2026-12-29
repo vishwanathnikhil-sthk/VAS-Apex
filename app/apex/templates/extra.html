@@ -1,0 +1,3 @@
+{% extends "base.html" %}{% block title %}Variation order, {{ p.title }}{% endblock %}
+{% block page %}{% set go %}{% if can(user, 'changes.edit') and p.status == 'Live' %}<a class="btn main" href="/projects/{{ p.id }}/extra/new">New Variation Order</a>{% endif %}{% endset %}{{ m.proj_head(p, cust, tabs, go) }}
+{{ m.grid([('Variation order', 'roomy'), ('Why', ''), ('Status', ''), ('Extension of time', 'nowrap'), ('Excluding GST', 'num')], rows, empty=('No variation order', 'When the customer asks for more, price it here first. It joins the order only after their written yes.')) }}{% endblock %}

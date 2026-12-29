@@ -1,0 +1,219 @@
+# Corrected in 1.2.10
+
+These come from two reviews of 1.2.9. The tests are in `tests/test_review_1210.py`, and the answer to each point is in `docs/REVIEW-1.2.10.md`.
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 1 | Cash Flow Forecast, link between PCs, build notes | The corrections of the 1.2.8 of 28-Dec-2026 with the forecast were missing, as 1.2.9 was built on another 1.2.8 | They are back, with their tests in `tests/test_review_128.py` |
+| 2 | Letters, Delivery Challan | A character that the heading font does not have, such as the rupee sign, printed as a grey box | It is taken from the body font |
+| 3 | Delivery Challan | No state, no place of supply, and no address of the customer when delivered elsewhere | All three are printed |
+| 4 | Work Measurement | Of two lines of a work order for the same line of the sales order, only the larger was counted, also when they were two floors | They add up when they are together not more than the sales order has |
+| 5 | Delivery Challan | It could be cancelled while its inspection request was live | Refused, with the number of the request. Allowed when all of it was rejected |
+| 6 | Challans pending inspection | A rejected challan never left the list. One covered in part left it at once | Listed while a quantity is not covered |
+| 7 | Tax Invoice, RA Bill, Quotation, Proforma Invoice, Credit Note, Debit Note, Statement | A large amount broke over two lines | The column is made wider, or the figure smaller |
+| 8 | Print options of letters about people | A user without the right to these letters could read and change them | The same right as for the letter |
+| 9 | Letters of a second company | The registered office of the first company was printed. Saving the Letterhead page removed the second office | The office of the company of the letter. The other offices stay |
+| 10 | Credit Note | "because of a goods returned" | "because of: goods returned" |
+| 11 | Sales Order, Work Order, Delivery Challan, Statement | Long texts ran out of their place | The place grows. At the foot of the Statement the name is shortened |
+| 12 | Inspection request | It could be dated before its challan | Refused |
+| 13 | Tax Invoice, RA Bill, older measurements | Two headings "Terms". No name of the customer on older sheets | One heading. The name is printed |
+| 14 | Inspection result | A corrected result could accept material that a second request had offered again, so it was accepted twice | Refused |
+| 15 | Inspection result | "Accepted with comments" was taken when every item was rejected | Refused |
+| 16 | Print Options | A page opened before the options changed brought the old ones back when it was saved | The options change in their own step only |
+
+# Corrected in 1.2.9
+
+The tests are in `tests/test_print_129.py`.
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 1 | Letters | "Bank details are given in the invoice", "terms are as given in the offer" and "as per the terms of the order" sent the reader to another document | Each letter states its own terms and bank account |
+| 2 | Six letters | They named VijethaArc Synergies, not the full legal name | The legal name from Settings |
+| 3 | Letters | An emptied greeting or closing came back after saving | It stays empty |
+| 4 | Request for refund of EMD | The bank account had to be typed | It comes from Settings |
+| 5 | Bank details | "Print on Quotation" also removed the bank account from tax invoices | Each document has its own option |
+| 6 | Proforma Invoice | The box and the payment term could show different advances | One figure |
+| 7 | Sales Order, retention | "Released as per the customer PO" | "Released after completion and the defect liability period" |
+| 8 | Work Measurement | It listed the lines of the work order only, so the balance of the sales order could not be seen | It lists the lines of the sales order |
+
+# Corrected in 1.2.8
+
+The tests are in `tests/test_print_128.py`.
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 1 | All printed documents and letters | The CIN was not printed | Printed. It has a box in Settings |
+| 2 | Work Order | It kept the words of a purchase order, and printed the delay penalty twice | The words of a subcontract. The penalty once |
+| 3 | Letterhead | The registered office was headed "Telangana" | Registered office |
+| 4 | Work Measurement | A long site name was cut off. The quantity was headed "Accepted" | The name in full. The heading is Measured |
+| 5 | Debit Note | The HSN code broke onto two lines | One line |
+
+# Corrected in 1.2.7
+
+These come from an outside review of 1.2.6. The tests are in `tests/test_review_127.py`, and the answer to each point is in `docs/REVIEW-1.2.7.md`.
+
+| No. | Where | What went wrong | Now |
+|---|---|---|---|
+| 1 | Settings, Rules & Limits | A lowest margin of 150% was accepted. The second margin setting, for vendor POs and exceptions, also took -5 when it was sent without the page | Both must be from 0 to 100 |
+| 2 | Site expenses paid by the Company | A purpose of 274 characters could be refused with "Note is too long. The limit is 300 characters", though the page has no Note | Names Purpose and the characters that fit |
+| 3 | Analytics | With a lowest margin of 0, the line was drawn at 15% | Drawn at 0 |
+
+# Changed in 1.2.6
+
+These make Apex faster and change no result. The tests are in `tests/test_review_126.py`.
+
+| No. | Where | What was slow | Now |
+|---|---|---|---|
+| 1 | My Desk, search, purchase overview | One screen asked for the same documents many times, and each time all of them were copied | The steps that only read copy each kind once (`READS` in `trade/host.py`). A test checks that none of them changes what it read |
+| 2 | My Desk, search | A folder listed for the first time under another name counted as a change, so what was worked out a moment before was thrown away | Counts as a change only when the files differ |
+| 3 | Main PC | Each signed-in person had a copy of all documents in memory | One copy for each folder. It goes when the last window is closed |
+
+# Changed in 1.2.5
+
+These make Apex faster and change no result. The tests are in `tests/test_review_125.py`.
+
+| No. | Where | What was slow | Now |
+|---|---|---|---|
+| 1 | Opening the desk | About 3 MB of program files were sent at each opening. The instruction to keep them for a day was replaced by a later step | Kept by the browser. The address has the version, so an update is fetched at once |
+| 2 | Home page | All posted bills were read again for each vendor with tax details to verify | Read once |
+| 3 | Home page | Every line of every quotation was read | Only the lines of the quotations that count |
+| 4 | Forecast, lists of work to bill | The same quantities and rates were worked out from text thousands of times | The last 8,192 are remembered |
+| 5 | Tests | Tests with a server used one port, so they failed when run side by side | A port for each test process |
+
+# Changed in 1.2.4
+
+These come from an outside review of 1.2.3. The tests are in `tests/test_review_124.py`, and the answer to each of its 16 points is in `REVIEW-1.2.4.md`.
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 1 | Settings, Rules & Limits | An approval limit that was cleared, or typed as text or below 0, was saved as 0, which means no limit | Refused. The limit stays |
+| 2 | Site Expenses | One bill could be entered twice with a dot or a space more in the payee or bill number | Refused |
+| 3 | Cash Flow Forecast, project page | A credit note for a rate difference was shown as work still to bill | Not shown |
+| 4 | Cash Flow Forecast | A deduction reversed this month moved the tax due from last month to the next month | It stays in this month |
+| 5 | Users | A username could have letters of another script that look the same | Only A to Z, numbers, dots and underscores for a new one |
+| 6 | Sales order, editor | A percentage or paper size that held page code would have been shown as code | Shown as text |
+| 7 | Subcontractors | "Billed" was after debit notes and did not say so. Links to projects were shown with Projects disabled, and were refused | The heading says so. The name is shown without a link |
+| 8 | Users | The note on the Admin role said that it holds all rights | It names what it cannot do |
+| 9 | Release of retention | An entry for more than is held would have stopped with a technical message | Refused with the amounts |
+
+# Changed in 1.2.3
+
+Decided by the Owner after the review of 1.2.0. The tests are in `tests/test_review_123.py`.
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 1 | Site Expenses | A Project Manager could approve an expense of any amount | From the limit in Rules & Limits, only the Owner or an Admin approves it |
+
+# Changed in 1.2.2
+
+Decided by the Owner after the review of 1.2.0. The tests are in `tests/test_review_122.py`.
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 1 | Work Measurement | A measurement could be cancelled after its work was billed, so an RA bill stayed payable without measured work | Refused until the RA bill is cancelled |
+
+# Bugs found and fixed while making 1.2.1
+
+These come from a review of the whole of 1.2.0 on 28 December 2026. Each has a test in `tests/test_review_121.py`, which fails on 1.2.0. The review is in `REVIEW-1.2.1.md`.
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 1 | Work Orders, Vendor Bills | An amendment could change an issued work order to Purchase of Material. The next save of a booked RA bill then dropped its retention, and the amount became payable | Refused once the order was issued |
+| 2 | Subcontractors | A PO amended into a work order did not show on the Subcontractors page or in the project figures | It shows |
+| 3 | Work Measurement | Installation of a product marked Serial numbers: Yes could not be measured. It asked for serial numbers | Serial numbers are asked for material only |
+| 4 | Work Orders | Retention typed as text, such as "five", was saved as 0% | Refused. 5 and 5% are accepted |
+| 5 | Vendor Bills | An RA bill could hold less retention than its work order without approval | It needs approval, and the reason is shown |
+| 6 | Vendor Bills | Selecting another work order on a draft kept the retention of the first | It is worked out again |
+| 7 | Site Expenses | With more than 30 files an error was shown, but the expense was saved or posted. A second attempt entered it twice | Refused before anything is saved |
+| 8 | Site Expenses | One bill could be entered twice when the Company paid it, or once by the Company and once by an employee | Refused when payee, bill number and amount are the same |
+| 9 | Site Expenses, Payments | An Admin could approve the payment that reimburses their own expenses | Another person must approve it |
+| 10 | Site Expenses | Project Managers and Site Engineers saw links to payments they may not open | Plain text for them |
+| 11 | Payables | The report on an earlier date counted retention released after that date | Only releases up to that date |
+| 12 | Accounts | A release after a change of the subcontractor's class went to the earlier payable account. A vendor that became a subcontractor kept its open bills under vendors | All open amounts are under the present class |
+| 13 | Subcontractors | Unadjusted advances of a project was always 0 | The advances of its subcontractors |
+| 14 | Cash Flow Forecast | Opening balances of customers and vendors were left out | In the first week |
+| 15 | Subcontractors, Projects | A few paise of rounding showed as measured work not billed. Closing a project did not name its pending expenses | Up to one rupee is ignored. They are named |
+| 16 | Papers, entries, messages | A work order was printed with Terms Of Purchase, a measurement with GRN in the footer, and the email said Purchase Order. The entry of a release or an expense had no link to its document | The words of a work order. The link is there |
+
+# Found and corrected while making 1.2.0
+
+These were found by the tests and the review of the new work before it was released. The tests are in `tests/test_subcon.py`, `tests/test_expense.py` and `tests/test_window.py`.
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 1 | Debit notes on a subcontractor's bill | A debit note above the amount payable, issued while retention was held, would leave the bill and the accounts with different balances after the release | The retention is released first |
+| 2 | Work orders | Installation given to a subcontractor would count as material bought, so the material seemed ordered | It is kept apart from the material |
+| 3 | Subcontractor bills | A new draft could carry its own release of retention | Only Release Retention adds one |
+| 4 | Subcontractor bills | Two drafts of one work order took the same RA bill number. A changed taxable value kept the earlier retention | The number is given when the bill is booked. The retention is worked out again |
+| 5 | Cash Flow Forecast | It took 5 seconds with the records of several years. An advance already received or paid was counted again | Under 1 second. Advances are deducted |
+| 6 | Subcontractors | Work orders from before 0.4 showed buttons that do not apply to them | The buttons are left out |
+
+# Changed in 1.1.2
+
+Decided by the Owner after the review of 1.1.0. The tests are in `tests/test_review_112.py`.
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 1 | RA Bills | An earlier RA bill could be cancelled while a later one still counted its quantities, recovery and retention | Only the latest issued RA bill of an order can be cancelled |
+| 2 | Invoices, RA Bills, Credit Notes | The IRN, acknowledgement and QR code were refused after the month was closed | They are accepted. The entry posted in the closed month stays as it is |
+
+# Bugs found and fixed while making 1.1.1
+
+These come from a review of the whole of 1.1.0 on 28 December 2026. Each has a test in `tests/test_review_111.py`, which fails on 1.1.0. The review is in `REVIEW-1.1.1.md`.
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 1 | Accounts | A cancellation is saved first and posted next. If the PC stopped between the two, the entry stayed in the accounts. The next start, Try Again and Month-End Closing did not find it. The same applied to an IRN entered at that moment | Every change to a document is seen at the next start, and posted. One that was missed earlier is posted at the first start of 1.1.1 |
+| 2 | RA Bills | The PDF of an issued RA bill was calculated again at each print, with the later RA bills of the order counted as previous ones | It prints as it was issued |
+| 3 | Search, Home | Projects and tasks still showed when the Projects or Team Work module was disabled | They are left out |
+| 4 | Receipts, Vendor Payments, Vendor Bills, Debit Notes, GRNs, Delivery Challans | Future dates were accepted. Receipts and vendor payments with no date were posted with a blank date, so no period report had them | A full date, not after today. A debit note is not dated before the vendor's invoice, or a delivery before its challan |
+| 5 | Vendor Bills | A request could change the account head or service line of a booked bill. It was posted again and the bill went back for approval | Refused, like the other figures of a booked bill |
+| 6 | Quotations, Sales Orders, Proformas, Invoices, Receipts, Vendor Bills, Vendor Payments, quotations from a lead or tender | Choosing a customer by name left the state as our own, so one in another state got CGST and SGST in place of IGST. Choosing a second name kept the address, GSTIN and link of the first, and a receipt could be posted to that party. A receipt for one customer was accepted on the sales order of another | The name brings the details of its own record, and nothing of the one before stays. The order must be of the same customer |
+| 7 | Quotations, Orders, Bills, RA Bills | A slow answer could replace the totals of a later change, or of another document, on the screen. The saved figures were correct | A late answer is left out |
+| 8 | Bank Reconciliation, Ledger | Matches were looked for among the oldest 300 entries only, and the counts stopped at 200 and 300. The Excel of a ledger cut at 5,000 lines did not say so | All entries are looked at, nearest date first. The page and the Excel say what is left out |
+| 9 | Tools, tests, upgrade | `tools/package.py` made a zip without the .bat files when run from an unzipped source, and one test failed there. `tools/layout.py` had the version typed in. An upgrade stopped by a full disk could show another error | The files are found in both places, or no zip is made. The version is read. The real error is shown |
+
+# Bugs found and fixed while making 1.0.11
+
+These come from a deep review of 1.0.10 on 27 December 2026. Each has a test in `tests/test_review_1010.py`, `tests/test_deep_forms.py` or `tests/test_deep_inputs.py`.
+
+## Accounts and GST
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 1 | GST Sales Register, HSN Summary | For an RA bill of an order with an overall discount, the discount was deducted twice. The register showed less taxable value and GST than was billed. The accounts and the RA bill total were correct | The three agree with the bill and the accounts |
+| 2 | All documents | A quantity or rate typed as "Rs. 500" or with a rupee sign counted on the document but as nil in the project and the accounts | Read in the same way in both |
+| 3 | Receipts, Vendor Payments | An older page could reverse a receipt or payment in the accounts while its document stayed Received or Paid. It could also record a receipt against an invoice without a receipt document | Refused, with the page to use |
+| 4 | Refund of advance | The refund was recorded against the oldest advance, even one already used on an invoice. The refunded advance still showed as available | Apex records which advance each invoice, RA bill and refund uses |
+| 5 | Refund of advance | GST was reversed on all advances in proportion, not on the refunded one | GST is reversed on the refunded advance only |
+| 6 | Refund of advance | For up to one second after a refund, another PC could use the same advance | The balance is read again after each refund |
+| 7 | Receipts | Cancelling a receipt with a GST voucher changed the GST figures of its earlier month | The earlier month stays. The reversal is in the month of cancellation |
+| 8 | Receipts | A mobilisation receipt could be cancelled after an RA bill had recovered part of it | Refused until the RA bill is cancelled |
+| 9 | RA Bills | An RA bill could be cancelled after a final RA bill had claimed its retention, so the retention in the accounts went below nil | Refused, with the number of the final bill |
+| 10 | RA Bills | The final RA bill claimed retention that a credit note had already covered | Only the retention still held is claimed |
+| 11 | Tax Invoice | The same advance listed twice on an invoice used the first amount twice | Each amount is used once |
+| 12 | Vendor Payments, Receipts | Up to 50 paise more than the balance could be allocated to a bill, so the ledger differed from the bill | Allocation stops at the balance |
+| 13 | Payables | A balance below 50 paise showed as nil, but the ledger still had it | The balance shows. The bill still counts as Paid |
+| 14 | Vendor Bills | A bill without a PO could be saved with no service line and was posted to IT & ELV | The service line must be selected, unless the head belongs to the whole company |
+| 15 | Vendor Bills | A bill with an account head that is not in the chart of accounts was saved but not posted | Refused when saving |
+| 16 | Retention & Advance Ledger | Retention covered by a credit note still showed as held | It agrees with the accounts |
+| 17 | Order Book, order lines | With an overall discount, Billed and Balance To Bill were too high | The discount is shared by the lines |
+| 18 | Order Book | Cancelled and closed orders showed a balance to bill, and cancelled orders were in the totals | No balance to bill. Cancelled orders are not in the totals |
+
+## Records and settings
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 19 | All documents | A damaged request could change the name of the person who created a document or its status history, or mark it as made by a newer Apex so that it disappeared from the lists | Apex keeps these itself and ignores what is sent |
+| 20 | Sales Orders | A new order made from a copy could share its line numbers with the first order, and was then not posted | Each order has its own line numbers |
+| 21 | Company & Branding | The company could be saved without a name or code, with an invalid GSTIN, or removed while it had documents | Refused, with the reason |
+| 22 | Terms, Settings | A damaged list of terms or an empty number stopped every new quotation from opening | Refused, or the default is used |
+| 23 | All forms | About 25 kinds of damaged or incomplete request gave "An error occurred" | A plain message, and nothing is changed |
+
+## Screens
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 24 | PDF window | The bar with the file name, Save a copy and Close was squeezed to a thin strip | It shows in full |
+| 25 | PDF | A very long address gave "An error occurred" | The message names the cause |
+| 26 | Billing | The message on billing above the order could show a negative balance | It shows 0 |

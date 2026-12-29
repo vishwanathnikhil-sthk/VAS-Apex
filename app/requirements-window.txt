@@ -1,0 +1,12 @@
+# What the Windows program needs besides requirements.txt. Only to build it: the finished program carries everything.
+-r requirements.txt
+pywebview==5.4
+pythonnet==3.2.1
+clr_loader==0.3.1
+cffi==2.1.1
+pycparser==3.12
+proxy_tools==0.1.0
+bottle==0.13.5
+typing_extensions==4.16.0
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.11

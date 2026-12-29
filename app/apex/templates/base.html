@@ -1,0 +1,54 @@
+{% import "_m.html" as m with context %}
+<!doctype html>
+<html lang="en-IN"{% if framed %} class="framed"{% elif own_bar %} class="own-bar"{% endif %}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Apex{% endblock %}</title>
+<link rel="icon" href="{{ url_for('static', filename='icon.svg') }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ url_for('static', filename='tokens.css', v=version) }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css', v=version) }}">
+<script src="{{ url_for('static', filename='dates.js', v=version) }}" defer></script><script src="{{ url_for('static', filename='app.js', v=version) }}" defer></script>
+{% if not user and not plain %}<script src="{{ url_for('static', filename='rooms.js', v=version) }}" defer></script><script src="{{ url_for('static', filename='gate.js', v=version) }}" defer></script>
+{% endif %}{% block head %}{% endblock %}
+</head>
+<body{% if not user %} class="dark"{% if not keep_drafts %} data-signed-out="1"{% endif %}{% endif %}>
+{% if user and framed %}
+<div class="frame">
+<main id="main">
+{% for kind, t in get_flashed_messages(with_categories=True) %}<div class="note {{ kind }}" role="status">{{ t|official }}</div>{% endfor %}
+{% if err %}<div class="note bad" role="alert">{{ err }}</div>{% endif %}
+<div class="bar-saved">{{ self.saved() }}</div>
+{{ self.page() }}
+</main></div>
+{% elif user %}
+<a class="skip" href="#main">Skip to the page</a>
+<div class="frame">
+<div class="side-bar" id="side-bar">
+<a class="brand" href="/" aria-label="Apex, go to the dashboard">{{ m.mark(28) }}<span>Apex<small>VijethaArc Synergies</small></span></a>
+<nav class="menu" aria-label="Main">
+<a class="mod" href="/"{% if request.path == '/' %} aria-current="page"{% endif %}>{{ m.icon('home') }}<span>Dashboard</span></a>
+<p class="cap">Modules</p>
+{% for x in nav %}<button type="button" class="mod{% if x.on %} here{% endif %}" aria-expanded="{{ 'true' if x.on else 'false' }}" aria-controls="m-{{ x.key }}">{{ m.icon(x.key) }}<span>{{ x.name }}</span>{{ m.icon('open') }}</button>
+<div class="subs" id="m-{{ x.key }}"{% if not x.on %} hidden{% endif %}>{% for s in x.subs %}{% set open = s.on or (loop.first and not x.on) %}<button type="button" class="sub{% if s.on %} here{% endif %}" aria-expanded="{{ 'true' if open else 'false' }}" aria-controls="s-{{ x.key }}-{{ loop.index }}"><span>{{ s.name }}</span>{{ m.icon('open') }}</button>
+<div class="pages" id="s-{{ x.key }}-{{ loop.index }}"{% if not open %} hidden{% endif %}>{% for p in s.pages %}<a href="{{ p.url }}"{% if p.on %} aria-current="page"{% endif %}>{{ p.name }}</a>{% endfor %}</div>{% endfor %}</div>
+{% endfor %}</nav></div>
+<div class="scrim" data-menu-shut></div>
+<header class="bar{% if dark %} dark{% endif %}">
+<button type="button" class="round menu-open" id="menu-open" aria-expanded="false" aria-controls="side-bar" aria-label="Menu">{{ m.icon('menu') }}</button><button type="button" class="round" data-back aria-label="Go back">{{ m.icon('back') }}</button>
+<form class="find" action="/search" role="search"><input id="find" name="q" type="search" value="{{ request.args.get('q', '') if request.endpoint == 'search' else '' }}" placeholder="Search everything" aria-label="Search everything"><kbd aria-hidden="true">Ctrl K</kbd></form>
+<div class="bar-end">{% block saved %}{% endblock %}<a id="help-link" href="/help">Help</a><a class="me" href="/password"><span class="face" aria-hidden="true">{{ user.name[:1]|upper }}</span><span><b title="{{ user.name }}">{{ user.name }}</b><small>{{ user.role }}</small></span></a><form method="post" action="/sign-out">{{ m.token() }}<button>Sign out</button></form></div>
+</header>
+<main id="main"{% if dark %} class="dark"{% endif %}>
+{% for kind, t in get_flashed_messages(with_categories=True) %}<div class="note {{ kind }}" role="status">{{ t|official }}</div>{% endfor %}
+{% if err %}<div class="note bad" role="alert">{{ err }}</div>{% endif %}
+{% block page %}{% endblock %}
+</main>
+</div>
+{% else %}
+<div class="gate" id="gate"><canvas aria-hidden="true"></canvas><div class="drag"></div>
+<main id="main" class="lit"><div class="gate-brand">{{ m.mark(66) }}<div class="word">Apex</div><p>VijethaArc Synergies</p></div>{% for kind, t in get_flashed_messages(with_categories=True) %}<div class="note {{ kind }}" role="status">{{ t|official }}</div>{% endfor %}{% if err %}<div class="note bad" role="alert">{{ err }}</div>{% endif %}{% block gate %}{{ self.page() }}{% endblock %}</main><p class="gate-foot">Apex {{ version }}</p></div>
+{% endif %}
+{% if not framed %}{{ m.window() }}{% endif %}
+</body>
+</html>

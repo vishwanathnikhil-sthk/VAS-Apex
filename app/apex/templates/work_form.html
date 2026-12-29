@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% import "_work.html" as k with context %}{% block title %}Assign task{% endblock %}
+{% block page %}<div class="top"><div>{{ m.crumbs() }}<h1>{{ 'New follow-up' if v.kind == 'Follow-Up' else 'Assign task' }}</h1><p>You close the task after the assignee submits it.</p></div><div class="acts"><button class="btn main" form="f">Assign</button></div></div>
+<form id="f" method="post" class="panel pad" data-guard>{{ m.token() }}<input type="hidden" name="ref" value="{{ v.ref or '' }}"><input type="hidden" name="ref_name" value="{{ v.ref_name or '' }}"><fieldset class="form">{% if v.ref %}<p class="wide quiet">Linked to <b class="strong">{{ v.ref_name or 'a record' }}</b></p>{% endif %}
+{{ k.fields(m, v, people, kinds, prios) }}{{ m.field('due', 'Due date', v.due, 'date', True) }}
+{{ k.who('owner_id', 'Assigned to', people, v.owner_id, 'If more than one user is selected, each receives a separate task.') }}
+{{ m.area('note', 'Details', v.note, 3) }}{{ m.area('checklist', 'Checklist, one step on each line', v.checklist, 4, 6000) }}{{ k.who('watch', 'Keep informed (optional)', people, v.watch) }}</fieldset></form>
+<p class="quiet small">Documents and comments can be added after the task is assigned. For a task that repeats, use <a href="/workspace/recurring/new">New Recurring Task</a>.</p>{% endblock %}

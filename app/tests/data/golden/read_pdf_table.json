@@ -1,0 +1,711 @@
+[
+ {
+  "args": {
+   "__tuple__": [
+    [
+     {
+      "__file__": "quote.pdf"
+     }
+    ],
+    {}
+   ]
+  },
+  "out": {
+   "__tuple__": [
+    [
+     [
+      "S.No",
+      "Description",
+      "Make",
+      "Model",
+      "HSN/SAC",
+      "Qty",
+      "Unit",
+      "Rate (₹)",
+      "Disc %",
+      "GST %",
+      "before GST"
+     ],
+     [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "(₹)"
+     ],
+     [
+      "A.",
+      "NETWORK",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ],
+     [
+      "1",
+      "24-port PoE switch",
+      "MakeOne",
+      "SW-24P",
+      "85176290",
+      "6",
+      "Nos",
+      "₹ 48,250.50",
+      "7.5%",
+      "18%",
+      "₹ 2,67,790.27"
+     ],
+     [
+      "2",
+      "Patch cord 1 m",
+      "",
+      "",
+      "85444999",
+      "240",
+      "Nos",
+      "₹ 92.40",
+      "₹ 500.00",
+      "18%",
+      "₹ 21,676.00"
+     ],
+     [
+      "B.",
+      "POWER AND CIVIL",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ],
+     [
+      "3",
+      "Online UPS 3 kVA",
+      "",
+      "",
+      "85044010",
+      "2",
+      "Nos",
+      "₹ 61,500.00",
+      "",
+      "28%",
+      "₹ 1,23,000.00"
+     ],
+     [
+      "4",
+      "Solar street light",
+      "",
+      "",
+      "94054900",
+      "10",
+      "Nos",
+      "₹ 18,999.00",
+      "",
+      "12%",
+      "₹ 1,89,990.00"
+     ],
+     [
+      "5",
+      "Printed manuals",
+      "",
+      "",
+      "49011010",
+      "5",
+      "Set",
+      "₹ 750.00",
+      "",
+      "0%",
+      "₹ 3,750.00"
+     ],
+     [
+      "6",
+      "Fire-retardant cable tray",
+      "",
+      "",
+      "73089090",
+      "35.5",
+      "Mtr",
+      "₹ 433.33",
+      "",
+      "5%",
+      "₹ 15,383.22"
+     ],
+     [
+      "7",
+      "Installation and commissioning",
+      "",
+      "",
+      "998739",
+      "1",
+      "LS",
+      "₹ 85,000.00",
+      "",
+      "18%",
+      "₹ 85,000.00"
+     ]
+    ],
+    {
+     "columns": 11,
+     "header": "S.No | Description | Make | Model | HSN/SAC | Qty | Unit | Rate (₹) | Disc % | GST % | before GST",
+     "pages": 2,
+     "po": {
+      "gstins": [
+       "37AABFU7579B1ZY",
+       "29AAATG0003C1ZI"
+      ],
+      "po_date": "2026-12-21",
+      "po_no": "",
+      "po_value": "811201.00"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "args": {
+   "__tuple__": [
+    [
+     {
+      "__file__": "po.pdf"
+     }
+    ],
+    {}
+   ]
+  },
+  "out": {
+   "__tuple__": [
+    [
+     [
+      "Sl",
+      "Description",
+      "HSN",
+      "Qty",
+      "",
+      "Unit",
+      "Rate",
+      "Amount"
+     ],
+     [
+      "1",
+      "Access control reader",
+      "84719000",
+      "",
+      "12",
+      "Nos",
+      "6,450.00",
+      "77,400.00"
+     ]
+    ],
+    {
+     "columns": 8,
+     "header": "Sl | Description | HSN | Qty | Unit | Rate | Amount",
+     "pages": 2,
+     "po": {
+      "gstins": [
+       "36AABCB0002B1ZT",
+       "37AAACU0005E1Z0"
+      ],
+      "po_date": "2026-11-14",
+      "po_no": "SYN/PO/2026/0042",
+      "po_value": "188682.00"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "args": {
+   "__tuple__": [
+    [
+     {
+      "__file__": "boq.pdf"
+     }
+    ],
+    {}
+   ]
+  },
+  "out": {
+   "__tuple__": [
+    [
+     [
+      "S.No",
+      "Item description",
+      "Qty",
+      "UOM",
+      "Unit rate",
+      "GST %",
+      "Total"
+     ],
+     [
+      "1",
+      "Synthetic line 1",
+      "2",
+      "Nos",
+      "125.50",
+      "12",
+      "251.00"
+     ],
+     [
+      "2",
+      "Synthetic line 2",
+      "3",
+      "Nos",
+      "250.50",
+      "18",
+      "751.50"
+     ],
+     [
+      "3",
+      "Synthetic line 3",
+      "4",
+      "Mtr",
+      "375.50",
+      "28",
+      "1,502.00"
+     ],
+     [
+      "4",
+      "Synthetic line 4",
+      "5",
+      "Nos",
+      "500.50",
+      "5",
+      "2,502.50"
+     ],
+     [
+      "5",
+      "Synthetic line 5 with a long description that wraps\n(second line of the description)",
+      "6",
+      "Nos",
+      "625.50",
+      "12",
+      "3,753.00"
+     ],
+     [
+      "6",
+      "Synthetic line 6",
+      "7",
+      "Mtr",
+      "750.50",
+      "18",
+      "5,253.50"
+     ],
+     [
+      "7",
+      "Synthetic line 7",
+      "1",
+      "Nos",
+      "875.50",
+      "28",
+      "875.50"
+     ],
+     [
+      "8",
+      "Synthetic line 8",
+      "2",
+      "Nos",
+      "1,000.50",
+      "5",
+      "2,001.00"
+     ],
+     [
+      "9",
+      "Synthetic line 9",
+      "3",
+      "Mtr",
+      "1,125.50",
+      "12",
+      "3,376.50"
+     ],
+     [
+      "10",
+      "Synthetic line 10 with a long description that wraps\n(second line of the description)",
+      "4",
+      "Nos",
+      "1,250.50",
+      "18",
+      "5,002.00"
+     ],
+     [
+      "11",
+      "Synthetic line 11",
+      "5",
+      "Nos",
+      "1,375.50",
+      "28",
+      "6,877.50"
+     ],
+     [
+      "12",
+      "Synthetic line 12",
+      "6",
+      "Mtr",
+      "1,500.50",
+      "5",
+      "9,003.00"
+     ],
+     [
+      "13",
+      "Synthetic line 13",
+      "7",
+      "Nos",
+      "1,625.50",
+      "12",
+      "11,378.50"
+     ],
+     [
+      "14",
+      "Synthetic line 14",
+      "1",
+      "Nos",
+      "1,750.50",
+      "18",
+      "1,750.50"
+     ],
+     [
+      "15",
+      "Synthetic line 15 with a long description that wraps\n(second line of the description)",
+      "2",
+      "Mtr",
+      "1,875.50",
+      "28",
+      "3,751.00"
+     ],
+     [
+      "16",
+      "Synthetic line 16",
+      "3",
+      "Nos",
+      "2,000.50",
+      "5",
+      "6,001.50"
+     ],
+     [
+      "17",
+      "Synthetic line 17",
+      "4",
+      "Nos",
+      "2,125.50",
+      "12",
+      "8,502.00"
+     ],
+     [
+      "18",
+      "Synthetic line 18",
+      "5",
+      "Mtr",
+      "2,250.50",
+      "18",
+      "11,252.50"
+     ],
+     [
+      "19",
+      "Synthetic line 19",
+      "6",
+      "Nos",
+      "2,375.50",
+      "28",
+      "14,253.00"
+     ],
+     [
+      "20",
+      "Synthetic line 20 with a long description that wraps\n(second line of the description)",
+      "7",
+      "Nos",
+      "2,500.50",
+      "5",
+      "17,503.50"
+     ],
+     [
+      "21",
+      "Synthetic line 21",
+      "1",
+      "Mtr",
+      "2,625.50",
+      "12",
+      "2,625.50"
+     ],
+     [
+      "22",
+      "Synthetic line 22",
+      "2",
+      "Nos",
+      "2,750.50",
+      "18",
+      "5,501.00"
+     ],
+     [
+      "23",
+      "Synthetic line 23",
+      "3",
+      "Nos",
+      "2,875.50",
+      "28",
+      "8,626.50"
+     ],
+     [
+      "24",
+      "Synthetic line 24",
+      "4",
+      "Mtr",
+      "3,000.50",
+      "5",
+      "12,002.00"
+     ],
+     [
+      "25",
+      "Synthetic line 25 with a long description that wraps\n(second line of the description)",
+      "5",
+      "Nos",
+      "3,125.50",
+      "12",
+      "15,627.50"
+     ],
+     [
+      "26",
+      "Synthetic line 26",
+      "6",
+      "Nos",
+      "3,250.50",
+      "18",
+      "19,503.00"
+     ],
+     [
+      "27",
+      "Synthetic line 27",
+      "7",
+      "Mtr",
+      "3,375.50",
+      "28",
+      "23,628.50"
+     ],
+     [
+      "28",
+      "Synthetic line 28",
+      "1",
+      "Nos",
+      "3,500.50",
+      "5",
+      "3,500.50"
+     ],
+     [
+      "29",
+      "Synthetic line 29",
+      "2",
+      "Nos",
+      "3,625.50",
+      "12",
+      "7,251.00"
+     ],
+     [
+      "30",
+      "Synthetic line 30 with a long description that wraps\n(second line of the description)",
+      "3",
+      "Mtr",
+      "3,750.50",
+      "18",
+      "11,251.50"
+     ],
+     [
+      "31",
+      "Synthetic line 31",
+      "4",
+      "Nos",
+      "3,875.50",
+      "28",
+      "15,502.00"
+     ],
+     [
+      "32",
+      "Synthetic line 32",
+      "5",
+      "Nos",
+      "4,000.50",
+      "5",
+      "20,002.50"
+     ],
+     [
+      "33",
+      "Synthetic line 33",
+      "6",
+      "Mtr",
+      "4,125.50",
+      "12",
+      "24,753.00"
+     ],
+     [
+      "34",
+      "Synthetic line 34",
+      "7",
+      "Nos",
+      "4,250.50",
+      "18",
+      "29,753.50"
+     ],
+     [
+      "Synthetic",
+      "BOQ for tender SYN/T/9 - page 2",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ],
+     [
+      "35",
+      "Synthetic line 35 with a long description that wraps\n(second line of the description)",
+      "1",
+      "Nos",
+      "4,375.50",
+      "28",
+      "4,375.50"
+     ],
+     [
+      "36",
+      "Synthetic line 36",
+      "2",
+      "Mtr",
+      "4,500.50",
+      "5",
+      "9,001.00"
+     ],
+     [
+      "37",
+      "Synthetic line 37",
+      "3",
+      "Nos",
+      "4,625.50",
+      "12",
+      "13,876.50"
+     ],
+     [
+      "38",
+      "Synthetic line 38",
+      "4",
+      "Nos",
+      "4,750.50",
+      "18",
+      "19,002.00"
+     ],
+     [
+      "39",
+      "Synthetic line 39",
+      "5",
+      "Mtr",
+      "4,875.50",
+      "28",
+      "24,377.50"
+     ],
+     [
+      "40",
+      "Synthetic line 40 with a long description that wraps\n(second line of the description)",
+      "6",
+      "Nos",
+      "5,000.50",
+      "5",
+      "30,003.00"
+     ],
+     [
+      "41",
+      "Synthetic line 41",
+      "7",
+      "Nos",
+      "5,125.50",
+      "12",
+      "35,878.50"
+     ],
+     [
+      "42",
+      "Synthetic line 42",
+      "1",
+      "Mtr",
+      "5,250.50",
+      "18",
+      "5,250.50"
+     ],
+     [
+      "43",
+      "Synthetic line 43",
+      "2",
+      "Nos",
+      "5,375.50",
+      "28",
+      "10,751.00"
+     ]
+    ],
+    {
+     "columns": 7,
+     "header": "S.No | Item description | Qty | UOM | Unit rate | GST % | Total",
+     "pages": 2,
+     "po": {
+      "gstins": [],
+      "po_date": "",
+      "po_no": "",
+      "po_value": ""
+     }
+    }
+   ]
+  }
+ },
+ {
+  "args": {
+   "__tuple__": [
+    [
+     {
+      "__file__": "not_a_table.pdf"
+     }
+    ],
+    {}
+   ]
+  },
+  "raises": [
+   "PdfImportError",
+   "No item table was found in this PDF (no header row with Description / Qty / Rate). Use the Excel file if you have it, or paste the rows."
+  ]
+ },
+ {
+  "args": {
+   "__tuple__": [
+    [
+     {
+      "__file__": "scanned.pdf"
+     }
+    ],
+    {}
+   ]
+  },
+  "raises": [
+   "PdfImportError",
+   "This PDF has no text in it - it is a scanned image. Ask for the Excel file or a digital PDF, or type the lines. You can still keep the scan as the PO document."
+  ]
+ },
+ {
+  "args": {
+   "__tuple__": [
+    [
+     {
+      "__file__": "broken.pdf"
+     }
+    ],
+    {}
+   ]
+  },
+  "raises": [
+   "PdfImportError",
+   "This PDF could not be opened (Failed to load document (PDFium: Data format error).). If it is password-protected, save an unprotected copy first."
+  ]
+ }
+]

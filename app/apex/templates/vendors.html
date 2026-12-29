@@ -1,0 +1,3 @@
+{% extends "base.html" %}{% block title %}Vendors{% endblock %}
+{% block page %}<div class="top"><div>{{ m.crumbs() }}<h1>Vendors</h1><p>Suppliers and contractors.</p></div><div class="acts">{% if can(user, 'vendors.edit') %}<a class="btn main" href="/vendors/new">New Vendor</a>{% endif %}</div></div>
+<div class="tools"><div class="chips"><a href="?"{% if not off %} aria-current="true"{% endif %}>In use</a><a href="?off=1"{% if off %} aria-current="true"{% endif %}>Inactive</a></div>{{ m.find(q, 'Find a vendor', {'off': '1'} if off else {}) }}</div>{{ m.grid(cols, rows, empty=('No vendors found', 'Add regular vendors, with their GSTIN and Udyam status.')) }}{{ m.pager(pg) }}{% endblock %}
