@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block title %}Records in OneDrive{% endblock %}
+{% block page %}<h1>Records in OneDrive</h1><p class="quiet">OneDrive must be running and signed in on this PC. Everyone who can open the folder can read all records, so share it only with people who may. Windows may ask whether Apex may be reached on the office network: select Yes.</p>
+{% if there or now.use %}{% if have and now.use != 'join' and now.use != 'shared' %}<div class="note warn">This PC has records of its own. Opening the records of another folder replaces them here. A backup of them is kept on this PC.</div>{% endif %}
+<form method="post" class="choice"><input type="hidden" name="do" value="open"><h2>Another PC put the records there</h2>
+{% if there %}<label><span>Folder</span><select name="folder">{% for x in there %}<option value="{{ x }}"{% if x == now.folder %} selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>{% endif %}
+{{ m.field('other', 'Or another folder' if there else 'Folder', v.other if v.do == 'open', need=not there, hint='The full path of the folder that holds Apex Office.json. If it is not there yet, wait until OneDrive has brought it', extra='autocomplete="off"', max=300) }}
+<button class="btn{{ ' main' if there }}">Open The Records There</button></form>{% endif %}
+{% if now.use not in ('join', 'shared') %}<form method="post" class="choice"><input type="hidden" name="do" value="start"><h2>{{ 'Move the records of this PC there' if have else 'Start new records there' }}</h2><p class="quiet">{% if have %}Do this on the main PC only, once. Back up first. The records stay on this PC as well, and are sent to the folder.{% else %}Only when the office has no Apex yet.{% endif %}</p>
+{{ m.field('other', 'New folder in OneDrive', v.other if v.do == 'start' else suggest, need=True, hint='An empty folder, or one that does not exist yet', extra='autocomplete="off"', max=300) }}
+<button class="btn{{ ' main' if not there }}">{{ 'Move The Records To OneDrive' if have else 'Start In OneDrive' }}</button></form>{% endif %}
+<p><a href="{{ at }}">Go back</a></p>{% endblock %}

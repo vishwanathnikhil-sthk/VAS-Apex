@@ -6,6 +6,8 @@ the pages over this link. Each PC has a key of its own, given once with a join c
 and nobody on the network can read or change what passes.
 """
 import contextlib
+import hashlib
+import hmac
 import json
 import logging
 import re
@@ -33,6 +35,13 @@ ASK = b"APEX1?"
 
 class LinkError(Exception):
     """Words for the person at the PC."""
+
+    refused = False                                    # the other side is there and does not know this PC
+
+
+def pc_key(secret, pc):
+    """The key of a PC that has the OneDrive folder of the office. Both sides work it out, so it is never sent."""
+    return hmac.new(bytes.fromhex(secret), pc.encode(), hashlib.sha256).hexdigest()
 
 
 # ------------------------------------------------------------------ one line of JSON each way, before the pages
@@ -208,9 +217,9 @@ def _pump(near, far, first=b"", cut=None):
 
 
 # ------------------------------------------------------------------ on the main PC
-def office(con):
+def office(con, make=True):
     v = db.get_setting(con, "office")
-    if not v.get("id"):
+    if make and not v.get("id"):
         v = {"id": secrets.token_hex(8), "code": "", "until": "", "by": None}
         with db.tx(con):
             db.put_quiet(con, "office", v)
@@ -251,7 +260,8 @@ def clean_code(typed):
 class Host:
     """The main PC's side: hears new PCs, checks keys, and carries pages from Apex, which itself listens to this PC only."""
 
-    def __init__(self, path, page_port, name, version, port=PORT, find_port=FIND_PORT, address=""):
+    def __init__(self, path, page_port, name, version, port=PORT, find_port=FIND_PORT, address="", turn=None):
+        self.turn, self.heard = turn, {}                       # turn: [number, PC] when the records are in OneDrive. heard: when each PC last said that it is there
         self.path, self.page_port, self.name, self.version = path, page_port, name[:60], version
         self.live, self.guard, self.wrong, self.seen, self.knocking = {}, threading.Lock(), {}, {}, threading.BoundedSemaphore(100)
         self.cuts, self.gone, self.inside = {}, set(), 0        # how to end each link, PCs removed since the start, and links past their first message
@@ -274,6 +284,8 @@ class Host:
             with contextlib.closing(db.connect(self.path)) as con:
                 if who == "join":
                     return code_now(con).encode()
+                if who == "office":                              # a PC that has the OneDrive folder
+                    return bytes.fromhex(db.get_setting(con, "office").get("secret", "")) if self.turn else b""
                 kind, _, n = (who or "").partition(":")
                 r = con.execute("SELECT key FROM pcs WHERE id = ? AND removed_at IS NULL", (int(n),)).fetchone() if kind == "pc" and n.isascii() and n.isdigit() and len(n) < 10 else None
                 return bytes.fromhex(r[0]) if r else b""
@@ -349,9 +361,12 @@ class Host:
         try:
             if who["id"] == "join":
                 self._join(s, m, where, who["code"])
+            elif who["id"] == "office":
+                self._enter(s, m)
             elif m.get("do") == "pages":
                 self._pages(s, who["id"])
             else:
+                self.heard[int(who["id"].split(":")[1])] = -1e9 if m.get("do") == "bye" else time.monotonic()
                 _say(s, ok=True, name=self.name, version=self.version)
         except (OSError, ValueError):
             pass
@@ -400,8 +415,30 @@ class Host:
             self.wrong.pop(where, None)
         _say(s, ok=True, id=n, key=key, office=self.office, name=self.name)
 
+    def _enter(self, s, m):
+        """A PC of the OneDrive folder. It is added by itself the first time. One that was removed stays out."""
+        name, pc = "".join(c for c in str(m.get("name") or "PC") if c.isprintable())[:60].strip() or "PC", str(m.get("pc") or "")
+        with contextlib.closing(db.connect(self.path)) as con, db.tx(con):
+            v = office(con, make=False)
+            key = pc_key(v["secret"], pc)
+            r = con.execute("SELECT id FROM pcs WHERE key = ? AND removed_at IS NULL", (key,)).fetchone()
+            by = con.execute("SELECT * FROM users WHERE active = 1 AND role = 'Owner' ORDER BY id LIMIT 1").fetchone()
+            why = "" if r else "removed" if key in v.get("out", {}).values() or not re.fullmatch(r"[0-9a-f]{16}", pc) else "" if by else "empty"
+            n = r["id"] if r else None
+            if not r and not why:
+                n = con.execute("INSERT INTO pcs (name, key, added_by, created_at) VALUES (?,?,?,?)", (name, key, by["id"], db.now())).lastrowid
+                db.log(con, None, "pc", n, "Joined", f"{name}, through the OneDrive folder")
+        _say(s, ok=not why, why=why, id=n, office=self.office, name=self.name)
+
+    def in_use(self, seconds=90):
+        """Another PC has Apex open."""
+        with self.guard:
+            live = bool(self.live)
+        return live or any(time.monotonic() - t < seconds for t in list(self.heard.values()))
+
     def _pages(self, s, who):
         n = int(who.split(":")[1])
+        self.heard[n] = time.monotonic()
         self._seen(n)
         up = socket.create_connection(("127.0.0.1", self.page_port), timeout=10)
         cut = _Cut()
@@ -442,7 +479,7 @@ class Host:
             try:
                 m, where = self.find.recvfrom(64)
                 if m == ASK:
-                    self.find.sendto(json.dumps({"apex": 1, "name": self.name, "office": self.office, "port": self.port}).encode(), where)
+                    self.find.sendto(json.dumps({"apex": 1, "name": self.name, "office": self.office, "port": self.port, **({"turn": self.turn} if self.turn else {})}).encode(), where)
             except ConnectionError:                              # Windows says so when a PC that asked has gone
                 continue
             except OSError:
@@ -497,6 +534,8 @@ def look_round(seconds=1.5, find_port=FIND_PORT, to=None):
                 m = json.loads(d)
                 if m.get("apex") == 1:
                     at = {"name": str(m["name"])[:60], "office": str(m["office"])[:64], "address": where[0], "port": int(m["port"])}
+                    if m.get("turn"):
+                        at["turn"] = [int(m["turn"][0]), str(m["turn"][1])[:32]]
                     if 0 < at["port"] < 65536 and len(out) < 50:
                         out[at["office"], at["address"], at["port"]] = at
             except (OSError, ValueError, KeyError, TypeError, AttributeError):
@@ -539,6 +578,20 @@ def join(address, code, name, port=PORT):
             return {"id": int(m["id"]), "key": str(m["key"]), "office": str(m["office"]), "name": str(m["name"]), "address": address, "port": port}
         except (OSError, ValueError, KeyError) as e:
             raise LinkError("The main PC did not finish. Try again.") from e
+
+
+def enter(address, port, secret, pc, name):
+    """This PC has the OneDrive folder of the office, so the PC that has the records open lets it in. Returns what `Guest` needs."""
+    try:
+        s = _open(address, port, "office", bytes.fromhex(secret))
+        with contextlib.closing(s):
+            _say(s, do="enter", pc=pc, name=name)
+            m = _hear(s)
+            if not m.get("ok"):
+                raise LinkError(f"First create the Owner in Apex on {str(m.get('name'))[:60]}." if m.get("why") == "empty" else "This PC was removed from Apex. Ask the Owner or an Admin.")
+            return {"id": int(m["id"]), "key": pc_key(secret, pc), "office": str(m["office"]), "name": str(m["name"]), "address": address, "port": port}
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise LinkError("The PC that has the records open did not answer. Try again.") from e
 
 
 class Guest:
@@ -585,8 +638,17 @@ class Guest:
             except OSError:
                 pass
         if refused:
-            raise LinkError("This PC is no longer authorised. Ask the Owner or an Admin for a new join code.") from refused
+            no = LinkError("This PC is no longer authorised. Ask the Owner or an Admin for a new join code.")
+            no.refused = True
+            raise no from refused
         raise LinkError(f"The main PC, {m['name']}, cannot be reached. It may be off, asleep, or on another network.")
+
+    def here(self, leaving=False):
+        """Tells the main PC that Apex is open on this one, or that it closes."""
+        s = self.reach()
+        with contextlib.closing(s):
+            _say(s, do="bye" if leaving else "here")
+            return bool(_hear(s).get("ok"))
 
     def _accept(self):
         while True:
