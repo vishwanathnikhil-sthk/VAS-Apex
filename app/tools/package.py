@@ -1,5 +1,6 @@
 """Makes the zip of the source, for a reviewer or developer. The office gets the one from build_windows.py. Run it only after every test has passed."""
 import sys
+import time
 import zipfile
 from pathlib import Path
 
@@ -8,7 +9,7 @@ sys.path.insert(0, str(ROOT))
 
 from apex import __version__  # noqa: E402
 
-TOP = ("BUILD.bat", "BUILD-TEST.bat", "RUN-PRACTICE.bat", "sign-EXAMPLE.bat", "HOW TO BUILD.txt")      # at the top of the zip, the rest in the folder app, as in Compass
+TOP = ("BUILD.bat", "BUILD-TEST.bat", "RUN-PRACTICE.bat", "sign-EXAMPLE.bat", "HOW TO BUILD.txt", "BUILD-MAC.command")      # at the top of the zip, the rest in the folder app, as in Compass
 PACK = ROOT / "pack" if (ROOT / "pack").is_dir() else ROOT.parent                                      # in an unzipped source they are above app already
 LEAVE = {"pack", ".git", ".venv", "__pycache__", ".pytest_cache", ".ruff_cache", "dist"}
 
@@ -20,7 +21,10 @@ def main(folder=ROOT / "dist"):
     out.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for n in TOP:
-            z.writestr(f"Apex-v{__version__}-Source/{n}", (PACK / n).read_text(encoding="utf-8").replace("\r\n", "\n").replace("\n", "\r\n"))
+            words, to = (PACK / n).read_text(encoding="utf-8").replace("\r\n", "\n"), zipfile.ZipInfo(f"Apex-v{__version__}-Source/{n}", time.localtime()[:6])
+            mac = n.endswith(".command")                       # a Mac wants its own line ends, and the mark that it may be run
+            to.external_attr, to.compress_type, to.create_system = (0o100755 if mac else 0o100644) << 16, zipfile.ZIP_DEFLATED, 3
+            z.writestr(to, words if mac else words.replace("\n", "\r\n"))
         for f in sorted(ROOT.rglob("*")):
             if f.is_file() and not LEAVE & set(f.relative_to(ROOT).parts) and not f.name.startswith(".env") and not f.name.endswith((".db", ".db-wal", ".db-shm", ".key", ".pem", ".pfx", ".pyc", ".log", ".part")):
                 z.write(f, Path(f"Apex-v{__version__}-Source") / "app" / f.relative_to(ROOT))

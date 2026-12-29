@@ -13,9 +13,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { on: windows-2025, kind: Windows, needs: window, tool: build_windows, file: "*.zip" }
-          - { on: macos-15, kind: Mac-Apple-Silicon, needs: mac, tool: build_mac, file: "*.dmg" }
-          - { on: macos-15-intel, kind: Mac-Intel, needs: mac, tool: build_mac, file: "*.dmg" }
+          - { on: windows-2025, kind: Windows, needs: window, make: python tools/build_windows.py, file: "app/dist/*.zip" }
+          - { on: macos-15, kind: Mac-Apple-Silicon, needs: mac, make: bash ../BUILD-MAC.command, file: "*.dmg" }
+          - { on: macos-15-intel, kind: Mac-Intel, needs: mac, make: bash ../BUILD-MAC.command, file: "*.dmg" }
     defaults:
       run:
         working-directory: app
@@ -26,10 +26,10 @@ jobs:
           python-version: "3.13"
       - run: pip install -q -r requirements-${{ matrix.needs }}.txt -r requirements-dev.txt
       - run: python -m pytest -q tests/test_mac.py tests/test_program.py tests/test_link.py tests/test_print_129.py
-      - run: python tools/${{ matrix.tool }}.py
+      - run: ${{ matrix.make }}
       - uses: actions/upload-artifact@v7
         with:
           name: Apex-${{ matrix.kind }}
-          path: app/dist/${{ matrix.file }}
+          path: ${{ matrix.file }}
           retention-days: 30
           if-no-files-found: error

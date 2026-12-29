@@ -9,7 +9,7 @@ For a developer taking over Apex. Python 3.13 or 3.14, because the link between 
     playwright install chromium
     python run.py
 
-To build the program, double-click `BUILD-TEST.bat` or `BUILD.bat` in the folder above `app`. `.github/workflows/build.yml` builds the Windows program and both Mac versions on GitHub.
+To build the program, double-click `BUILD-TEST.bat` or `BUILD.bat` in the folder above `app`, or `BUILD-MAC.command` on a Mac. `.github/workflows/build.yml` builds the Windows program and both Mac versions on GitHub.
 
 ## Where things are
 | File | Holds |

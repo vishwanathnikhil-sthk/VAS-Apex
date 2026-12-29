@@ -1,5 +1,11 @@
 # What's new in Apex
 
+## 1.3.2, 29-Dec-2026: build on Windows or on a Mac
+
+**One package, both kinds of computer.** BUILD.bat makes the Windows program on a Windows PC. The new BUILD-MAC.command makes the Mac program on a Mac, for Apple silicon or Intel, whichever that Mac has. HOW TO BUILD.txt has the steps for each.
+**On GitHub.** Actions, Build Apex builds all three at once. It takes the place of Mac Versions.
+**The program itself** is as in 1.3.1.
+
 ## 1.3.1, 29-Dec-2026: corrections on a Mac
 
 **Saving a file.** When the older file could not be replaced, Apex closed by itself. Now it says so and remains open. It also says when a file cannot be saved for another reason, such as a full disk.

@@ -1,14 +1,23 @@
 APEX - HOW TO BUILD AND TEST IT
 ===============================
 
-ONCE, ON THE PC WHERE YOU BUILD
+WHICH FILE TO USE
+ On a Windows PC, for Windows        BUILD.bat            makes Apex.zip
+ On a Mac, for that kind of Mac      BUILD-MAC.command    makes Apex-...-Mac-Apple-Silicon.dmg or Apex-...-Mac-Intel.dmg
+ On GitHub, all three at once        Actions, Build Apex
+
+ A Windows program can only be built on Windows, and a Mac program only on a Mac. For both kinds of Mac you need
+ one of each, or GitHub.
+
+
+ON WINDOWS, ONCE
  Apex needs Python 3.13 or 3.14. Compass uses 3.12, and both can be on the same PC.
  If both 3.13 and 3.14 are missing, the .bat file says so and offers to install it. Then run the .bat file again.
 
  Extract this zip to a short path, such as  C:\ApexSource
 
 
-THREE FILES TO DOUBLE-CLICK
+ON WINDOWS, THREE FILES TO DOUBLE-CLICK
 
  1. RUN-PRACTICE.bat     Look at a new version quickly. Nothing is built. Made-up records.
                          Usernames: owner, admin, sales, manager, site, accounts
@@ -25,8 +34,21 @@ THREE FILES TO DOUBLE-CLICK
  Before it says DONE, each build tests the finished program: records, link between PCs, PDFs and Excel.
 
 
+ON A MAC
+ The Mac needs macOS 13.3 or newer, about 3 GB of free space, and internet the first time.
+ 1. Install Python 3.13 from https://www.python.org/downloads/macos/. The Python of Homebrew or of Apple is not enough.
+ 2. Extract this zip. Open Terminal: press Command and Space, type  Terminal  and press Return.
+ 3. Type  bash  and a space. Drag BUILD-MAC.command from Finder into the Terminal window, and press Return.
+    (A double-click works too, but the Mac stops a file from the internet once. See Privacy & Security, Open Anyway.)
+ 4. If the Mac offers to install the Command Line Tools, press Install. When that is finished, do step 3 again.
+ 5. When it says DONE, the .dmg file is next to BUILD-MAC.command. Give it to people with that kind of Mac.
+
+ The first run takes about 10 minutes. After that it is quicker. The finished program is tested before the .dmg is made.
+ There is no TEST build for a Mac. To try Apex there, use Tools, Apex Practice in the program.
+
+
 FOR A NEWER VERSION
- Extract the new zip to a new folder and run the .bat file there. Records are not kept in this folder.
+ Extract the new zip to a new folder and run the same file there. Records are not kept in this folder.
 
 
 ALL VERSIONS AT ONCE, ON GITHUB
@@ -40,14 +62,10 @@ ALL VERSIONS AT ONCE, ON GITHUB
  The programs are not signed. To sign the Windows one, use BUILD.bat on your own PC with a sign.bat.
  In a private repository, GitHub counts the minutes on a Mac at a higher rate than others. See Settings, Billing on GitHub.
 
- On a Mac of your own, in Terminal, from the folder app. It builds for that kind of Mac only:
-   python3.13 -m venv .venv
-   .venv/bin/pip install -r requirements-mac.txt
-   .venv/bin/python tools/build_mac.py
-
 
 IF A BUILD FAILS
- Send me the last 20 lines of the black window, or a photo of it.
+ Send me the last 20 lines of the black window or of Terminal, or a photo of it.
  If Apex opens but something goes wrong in it, send the code it shows and this file:
    test copy:   Documents\Apex TEST Data\apex.log
    real Apex:   %LOCALAPPDATA%\VijethaArc\Apex\apex.log
+   on a Mac:    in your home folder, Library/Application Support/VijethaArc/Apex/apex.log

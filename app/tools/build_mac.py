@@ -1,6 +1,7 @@
 """Builds the Mac program: dist/Apex-<version>-Mac-Apple-Silicon.dmg or dist/Apex-<version>-Mac-Intel.dmg, for the kind of Mac it runs on.
-.github/workflows/build.yml runs it on both kinds. On a Mac of your own: Python 3.13 or 3.14 with requirements-mac.txt installed.
+.github/workflows/build.yml runs it on both kinds. On a Mac of your own, BUILD-MAC.command runs it, and with --work everything stays in that folder.
 The finished program tests itself before the disk image is made, and there is no image if a test fails."""
+import argparse
 import platform
 import plistlib
 import shutil
@@ -21,8 +22,13 @@ def run(*args, **more):
 
 
 def main():
+    global WORK
     if sys.platform != "darwin":
         sys.exit("The Mac program can only be built on a Mac. BUILD.bat builds the one for Windows.")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--work", type=Path, help="a folder for what is made, the disk image too")
+    a = ap.parse_args()
+    WORK, made = a.work or WORK, a.work or ROOT / "dist"
     shutil.rmtree(WORK, ignore_errors=True)
     WORK.mkdir(parents=True)
     tile().save(WORK / "apex.png")
@@ -44,7 +50,7 @@ def main():
     shutil.move(app, disk / "Apex.app")
     (disk / "Applications").symlink_to("/Applications")
     shutil.copy(ROOT / "README-MAC.txt", disk / "READ ME FIRST.txt")
-    out = ROOT / "dist" / f"Apex-{__version__}-Mac-{KINDS[platform.machine()]}.dmg"
+    out = made / f"Apex-{__version__}-Mac-{KINDS[platform.machine()]}.dmg"
     run("hdiutil", "create", "-volname", f"Apex {__version__}", "-srcfolder", disk, "-format", "UDZO", "-ov", out)
     print(out, out.stat().st_size // 1024, "KB")
 
