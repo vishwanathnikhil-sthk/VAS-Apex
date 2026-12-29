@@ -1,4 +1,4 @@
-"""Ends with 0 when every library of a requirements file is installed in the wanted version. Used by the .bat files, so that a build works without internet."""
+"""Ends with 0 when every library of a requirements file is installed in the wanted version. Used by the .bat files and BUILD-MAC.command, so that a build works without internet."""
 import re
 import sys
 from importlib.metadata import PackageNotFoundError, version
@@ -9,6 +9,8 @@ def missing(path):
     with open(path, encoding="utf-8") as f:
         for ln in f:
             ln = ln.split("#")[0].strip()
+            if ln.endswith('platform_system == "Windows"') and sys.platform != "win32":
+                continue
             if ln.startswith("-r"):
                 import os
                 out += missing(os.path.join(os.path.dirname(path), ln[2:].strip()))

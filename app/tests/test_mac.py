@@ -1,9 +1,11 @@
 """Apex on a Mac: what is asked of macOS, and the window. The parts that need a Mac run on one, in .github/workflows/build.yml."""
 import os
 import plistlib
+import shutil
 import subprocess
 import sys
 import textwrap
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -12,6 +14,7 @@ from conftest import ROOT
 from apex import link, pages_trade
 from apexwin import app as program
 from apexwin import pc
+from tools import build_mac, have_libraries, package
 
 on_mac = pytest.mark.skipif(sys.platform != "darwin", reason="needs a Mac")
 
@@ -131,6 +134,85 @@ def test_close_apex_on_this_mac(mac, monkeypatch, yes, stops, closed):
     desk.close_down()
     assert desk.window.closed is closed and starts.exists() is not closed and desk.over.is_set() is closed
     assert bool(watched) is bool(said) is (yes and not stops), "a record keeper that goes on is watched again"
+
+
+FAKE = """#!/bin/bash
+echo "$(basename "$0") $*" >> "$LOG"
+case "$*" in
+  "-m venv "*) mkdir -p "$3/bin"; cp "$0" "$3/bin/python" ;;
+  *have_libraries.py*) exit "$LIBS" ;;
+  *build_mac.py*) [ -z "$BROKEN" ] || exit 1; mkdir -p "$3"; echo image > "$3/Apex-9.9.9-Mac-Intel.dmg" ;;
+  -p) exit "$TOOLS" ;;
+  "") echo Darwin ;;
+  -m) echo x86_64 ;;
+esac
+"""
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs bash")
+@pytest.mark.parametrize(("lacks", "more", "says"), [
+    (None, {}, "DONE"), (None, {"LIBS": "1"}, "DONE"), ("python", {}, "python.org"), (None, {"TOOLS": "2"}, "Command Line Tools"), (None, {"BROKEN": "1"}, "BUILD FAILED"), ("file", {}, "incomplete")])
+def test_build_mac_command(tmp_path, lacks, more, says):
+    """Every way through the file, with stand-ins for Python and for the tools of the Mac. The real ones run in the workflow."""
+    top, tools, log = tmp_path / "Apex source", tmp_path / "tools", tmp_path / "log.txt"
+    tools.mkdir()
+    for f in ("apex_window.py", "requirements-mac.txt", "README-MAC.txt", "tools/build_mac.py", "tools/have_libraries.py"):
+        (top / "app" / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / f, top / "app" / f)
+    if lacks == "file":
+        (top / "app" / "README-MAC.txt").unlink()
+    for n in ("uname", "xcode-select", "open", *(["python3.13"] if lacks != "python" else [])):
+        (tools / n).write_text(FAKE)
+        (tools / n).chmod(0o755)
+    words = (package.PACK / "BUILD-MAC.command").read_text(encoding="utf-8")
+    place = "/Library/Frameworks/Python.framework/Versions/$v/bin"
+    assert words.count(place) == 1
+    (top / "BUILD-MAC.command").write_text(words.replace(place, str(tools)))
+    env = {**os.environ, "PATH": f"{tools}:{os.environ['PATH']}", "HOME": str(tmp_path / "my home"), "LOG": str(log), "LIBS": "0", "TOOLS": "0", **more}
+    p = subprocess.run(["bash", str(top / "BUILD-MAC.command")], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+    done, did = says == "DONE", log.read_text()
+    assert says in p.stdout and (p.returncode == 0) is done, (p.stdout, p.stderr)
+    assert (top / "Apex-9.9.9-Mac-Intel.dmg").exists() is done and ("open -R" in did) is done
+    assert ("pip install" in did) is (more.get("LIBS") == "1")
+    assert not list(tmp_path.rglob("work"))
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows does not let everyone make a link")
+def test_the_disk_image_is_made_in_the_folder_that_is_asked_for(tmp_path, monkeypatch):
+    work, ran = tmp_path / "work", []
+
+    def run(*args, **_more):
+        ran.append(args[0])
+        if "PyInstaller" in args:
+            info = work / "out" / "Apex.app" / "Contents" / "Info.plist"
+            info.parent.mkdir(parents=True)
+            info.write_bytes(plistlib.dumps({}))
+        if args[0] == "hdiutil":
+            args[-1].write_text("image")
+    monkeypatch.setattr(build_mac, "run", run)
+    monkeypatch.setattr(build_mac, "WORK", tmp_path / "not here")
+    monkeypatch.setattr(build_mac.sys, "platform", "darwin")
+    monkeypatch.setattr(build_mac.sys, "argv", ["build_mac.py", "--work", str(work)])
+    monkeypatch.setattr(build_mac.platform, "machine", lambda: "arm64")
+    monkeypatch.setattr(build_mac.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0))
+    build_mac.main()
+    assert [f.name for f in work.glob("*.dmg")] == [f"Apex-{build_mac.__version__}-Mac-Apple-Silicon.dmg"] and ran[-1] == "hdiutil"
+    assert not (tmp_path / "not here").exists()
+
+
+def test_the_package_can_be_built_from_on_a_mac(tmp_path):
+    package.main(tmp_path)
+    with zipfile.ZipFile(next(tmp_path.glob("*.zip"))) as z:
+        f = next(x for x in z.infolist() if x.filename.endswith("/BUILD-MAC.command"))
+        assert f.external_attr >> 16 & 0o111 == 0o111 and b"\r" not in z.read(f) and z.read(f).startswith(b"#!/bin/bash\n")
+
+
+def test_a_library_for_windows_is_not_missed_on_a_mac(tmp_path, monkeypatch):
+    (tmp_path / "r.txt").write_text('not-there==1.0; platform_system == "Windows"\n')
+    monkeypatch.setattr(have_libraries.sys, "platform", "darwin")
+    assert have_libraries.missing(str(tmp_path / "r.txt")) == []
+    monkeypatch.setattr(have_libraries.sys, "platform", "win32")
+    assert have_libraries.missing(str(tmp_path / "r.txt")) == ["not-there"]
 
 
 @on_mac
