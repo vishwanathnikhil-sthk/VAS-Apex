@@ -1,4 +1,4 @@
-"""Apex on a Mac: what is asked of macOS, and the window. The parts that need a Mac run on one, in .github/workflows/mac.yml."""
+"""Apex on a Mac: what is asked of macOS, and the window. The parts that need a Mac run on one, in .github/workflows/build.yml."""
 import os
 import plistlib
 import subprocess
