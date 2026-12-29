@@ -14,7 +14,7 @@ stop() {
   exit 1
 }
 fail() {
-  stop "*** BUILD FAILED - scroll up to see the error, and send me a photo or a copy of it. ***" "Check the internet connection, then run this file again."
+  stop "*** BUILD FAILED - scroll up to see the error, and send me a photo or a copy of it. ***" "$@"
 }
 
 echo "=============================================================="
@@ -44,6 +44,18 @@ if ! xcode-select -p >/dev/null 2>&1; then
   xcode-select --install >/dev/null 2>&1
   stop "Apple's Command Line Tools are needed, and the Mac now offers to install them. Press Install." "When that is finished, run this file again."
 fi
+# An Xcode that is damaged or half updated has them, but they do not run. Apple's smaller set of tools is enough, and is used for this build only
+if ! lipo -info /bin/ls >/dev/null 2>&1; then
+  export DEVELOPER_DIR="/Library/Developer/CommandLineTools"
+  if ! lipo -info /bin/ls >/dev/null 2>&1; then
+    xcode-select --install >/dev/null 2>&1
+    stop "Apple's developer tools on this Mac do not work. This is often an Xcode that is not fully updated." \
+      " 1. If the Mac offers to install the Command Line Tools, press Install and wait until that is finished." \
+      " 2. If it offers nothing, open Xcode once and accept what it wants to install, or update it in the App Store." \
+      " 3. Run this file again."
+  fi
+  echo "Xcode on this Mac does not work, so the Command Line Tools are used for this build."
+fi
 echo "Using: $("$PY" --version)"
 
 # The libraries are kept for the next version too, so only the first run is slow
@@ -54,7 +66,7 @@ if ! "$VENV/bin/python" -c "$PSK; import pip" 2>/dev/null; then
 fi
 if ! "$VENV/bin/python" "$HERE/app/tools/have_libraries.py" "$HERE/app/requirements-mac.txt"; then
   echo "Installing libraries - needs internet the first time..."
-  "$VENV/bin/python" -m pip install --disable-pip-version-check -q -r "$HERE/app/requirements-mac.txt" || fail
+  "$VENV/bin/python" -m pip install --disable-pip-version-check -q -r "$HERE/app/requirements-mac.txt" || fail "Check the internet connection, then run this file again."
 fi
 
 echo

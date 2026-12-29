@@ -4,12 +4,15 @@ import contextlib
 import json
 import random
 import shutil
+import sqlite3
+import sys
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
+import zlib
 
 import pytest
 from conftest import PW
@@ -710,3 +713,82 @@ def test_two_lists_in_the_same_second_are_both_kept(two, monkeypatch):
         a.open()
         bring(a.drive, b.drive)
     assert len(list((a.drive / "Set Aside").glob("*.txt"))) == 2 and "One" in a.aside() and "Two" in a.aside()
+
+
+def test_a_damaged_document_is_listed_and_does_not_stop_the_list(tmp_path):
+    a, b, none = (tmp_path / f"{n}.db" for n in "abc")
+    for p in (a, b, none):
+        with contextlib.closing(sqlite3.connect(p)) as con:
+            con.execute("CREATE TABLE history (at, who, kind, action, detail)")
+            if p != none:
+                con.execute("CREATE TABLE business_files (path, data)")
+                con.execute("INSERT INTO business_files VALUES ('same.json', ?)", (zlib.compress(b'{"doc_no": "Same"}'),))
+            if p == a:
+                con.execute("INSERT INTO business_files VALUES ('bad.json', x'00ff')")
+                con.execute("INSERT INTO business_files VALUES ('new.json', ?)", (zlib.compress(b'{"doc_no": "New"}'),))
+            con.commit()
+    words = shared.only_in(a, b, none)
+    assert len(words) == 2 and "bad.json" in words[0] and "Document New" in words[1]
+    assert len(shared.only_in(a, none)) == 3 and shared.only_in(none, a) == []
+
+
+@pytest.mark.parametrize("wrong", ["large", "not a zip", "no records", "no list"])
+def test_a_file_of_records_that_cannot_be_right_is_refused(two, monkeypatch, wrong):
+    a, b = two
+    a.close()
+    bring(a.drive, b.drive)
+    b.join()
+    turn = next((b.drive / "Turns").glob("*.json"))
+    t = json.loads(turn.read_text(encoding="utf-8"))
+    pack = b.drive / "Records" / t["files"][0]["name"]
+    if wrong == "large":
+        monkeypatch.setattr(backup, "ALL", 1000)
+    elif wrong == "not a zip":
+        pack.write_bytes(b"no zip")
+    else:
+        with zipfile.ZipFile(pack, "w") as z:
+            z.writestr("apex.db" if wrong == "no list" else "papers.json", "[]")
+    t["files"][0].update(sha=shared._sha(pack), size=pack.stat().st_size)
+    turn.write_text(json.dumps(t), encoding="utf-8")
+    with pytest.raises(Elsewhere):
+        b.open()
+    assert not list((b.data / "coming").iterdir()) and not (b.data / "apex.db").exists()
+
+
+def test_a_write_protected_paper_is_sent_and_can_be_replaced(two):
+    a, _ = two
+    a.paper("a photo")
+    f = next(p for p in (a.data / "files").rglob("*") if p.is_file())
+    f.chmod(0o444)
+    a.s.send()
+    there = a.drive / f.relative_to(a.data)
+    assert there.stat().st_mode & 0o200 and abs(there.stat().st_mtime - f.stat().st_mtime) < .01
+    f.chmod(0o644)
+
+
+def test_nothing_is_sent_or_fetched_after_the_end(two, monkeypatch):
+    a, _ = two
+    s = a.s
+    a.close()
+    monkeypatch.setattr(s, "_exchange", lambda papers: pytest.fail("papers were exchanged"))
+    assert s.send() is False
+
+
+def test_the_office_file_is_read_once_at_the_start(two, monkeypatch):
+    a, b = two
+    a.close()
+    bring(a.drive, b.drive)
+    b.join()
+    card, reads = shared.card, []
+    monkeypatch.setattr(shared, "card", lambda folder: reads.append(1) or card(folder))
+    b.open()
+    assert len(reads) == 1
+
+
+def test_a_folder_with_its_own_icon_is_empty(tmp_path):
+    a = PC(tmp_path, "FRONT")
+    a.drive.mkdir()
+    for n in ("desktop.ini", ".DS_Store", *(["Icon\r"] if sys.platform != "win32" else [])):
+        (a.drive / n).write_text("")
+    a.start()
+    assert (a.drive / CARD).exists()

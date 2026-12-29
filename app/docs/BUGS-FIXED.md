@@ -1,3 +1,17 @@
+# Corrected in 1.4.1
+
+These come from a review of 1.4.0, the first version with records in OneDrive, and from a build that failed on a Mac. The tests are in `tests/test_shared.py` and `tests/test_mac.py`.
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 1 | List for Set Aside (SH-01) | A document that could not be unpacked, or a copy without documents, ended the list, so the turn could not end | It is listed by its path. Unpacking has the limit of Restore |
+| 2 | Records from the folder (SH-02) | No limit for the unpacked size, and a file that is not a proper zip was not caught | 4 GB, as in Restore. It is refused, and what was half unpacked is removed |
+| 3 | Sending (SH-03) | Papers were exchanged before looking whether the turn had ended | It looks first |
+| 4 | Records from the folder (SH-04) | `Apex Office.json` was read a second time, so a moment without it could stop the start | What was read at the start is used |
+| 5 | Photos, papers and PDFs (SH-05) | Write protection was copied too. Such a file could not be sent or replaced | Only the time is copied |
+| 6 | An empty folder (SH-06) | The icon file of a Mac counted as content | It does not count |
+| 7 | BUILD-MAC.command | It only looked whether Apple's tools are there, so a damaged Xcode ended the build late, with advice about the internet | It tries them first, and uses the Command Line Tools when Xcode does not work |
+
 # Corrected in 1.3.1
 
 These come from a review of 1.3.0, the first version for the Mac, and from checking it. The tests are in `tests/test_mac.py`.

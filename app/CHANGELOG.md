@@ -1,5 +1,11 @@
 # What's new in Apex
 
+## 1.4.1, 30-Dec-2026: corrections of records in OneDrive
+
+**Records in OneDrive.** A write-protected photo or paper no longer stops being sent. A damaged document no longer stops the list for Set Aside: it is named in it. A damaged or far too large file of records is refused before it fills the disk. A folder with its own icon on a Mac counts as empty.
+**Building on a Mac.** When Xcode on that Mac does not work, the build uses Apple's Command Line Tools instead, or says what to do. A failed build speaks of the internet only when that can be the reason.
+**Everything else** is as in 1.4.0, and the layout of the records is not changed. docs/BUGS-FIXED.md has the list.
+
 ## 1.4.0, 29-Dec-2026: records in OneDrive, without a main PC
 
 **Records In OneDrive.** The records can now be in a OneDrive folder that every PC has, so no PC has to stay on. One PC at a time has them open, and the others on the office network work through it. When it closes Apex, the next one goes on by itself. README.txt has the steps under Records in OneDrive.

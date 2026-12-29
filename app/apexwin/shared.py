@@ -75,7 +75,8 @@ def _put(path, a=None, words=None):
             part.write_text(words, encoding="utf-8")
         else:
             shutil.copyfile(a, part)
-            shutil.copystat(a, part)
+            s = os.stat(a)
+            os.utime(part, ns=(s.st_atime_ns, s.st_mtime_ns))      # the time only: a file that is write-protected could not be replaced later
         with open(part, "rb+") as f:
             os.fsync(f.fileno())
         _again(lambda: part.replace(path))
@@ -181,7 +182,15 @@ def only_in(a, *others):
     """In words, for the person who must enter it again: what is in copy `a` and in none of the others."""
     def documents(p):
         with contextlib.closing(sqlite3.connect(p)) as con:
-            return {path: zlib.decompress(data) for path, data in con.execute("SELECT path, data FROM business_files") if not path.startswith("_System/")}
+            if not con.execute("SELECT 1 FROM sqlite_master WHERE name = 'business_files'").fetchone():
+                return {}
+            return {path: opened(data) for path, data in con.execute("SELECT path, data FROM business_files") if not path.startswith("_System/")}
+
+    def opened(blob):
+        try:
+            return backup._open_up(blob)
+        except OSError:                                        # it stays as it is, and is listed by its path
+            return blob
 
     def history(p):
         with contextlib.closing(sqlite3.connect(p)) as con:
@@ -242,7 +251,7 @@ def ended(folder):
 def start(folder, data, name):
     """Puts the records of this PC, or new ones, in an empty folder. They are sent when Apex opens them. Returns what this PC must remember."""
     folder = fit(folder, data)
-    if any(f.name != "desktop.ini" and not f.name.startswith(".") for f in folder.iterdir()):
+    if any(f.name not in ("desktop.ini", "Icon\r") and not f.name.startswith(".") for f in folder.iterdir()):
         raise Problem("That folder is not empty. If it holds the Apex records already, choose Open The Records There. Otherwise choose a new folder.")
     path, office = Path(data) / "apex.db", secrets.token_hex(8)
     if path.exists():
@@ -474,11 +483,14 @@ class Shared:
             if _sha(pack) != f["sha"]:
                 return None                                    # OneDrive is still writing it
             with zipfile.ZipFile(pack) as z:
+                if z.getinfo("apex.db").file_size > backup.ALL or z.getinfo("papers.json").file_size > backup.MOST:
+                    raise zipfile.BadZipFile("larger than any records")      # nothing longer than this is read either
                 papers = json.loads(z.read("papers.json"))
                 with z.open("apex.db") as a, open(out, "wb") as b:
                     shutil.copyfileobj(a, b)
-        except OSError:
+        except (OSError, KeyError, ValueError, zipfile.BadZipFile, zlib.error):
             LOG.exception("%s could not be read", f["name"])
+            out.unlink(missing_ok=True)
             return None
         finally:
             pack.unlink(missing_ok=True)
@@ -488,7 +500,7 @@ class Shared:
         with contextlib.closing(sqlite3.connect(out)) as con:
             v = int(con.execute("SELECT value FROM meta WHERE key = 'schema'").fetchone()[0])
             office = con.execute("SELECT value FROM settings WHERE key = 'office'").fetchone()
-        if v > db.SCHEMA_VERSION or link.pc_key(card(self.folder)["secret"], self.me) in (json.loads(office[0]) if office else {}).get("out", {}).values():
+        if v > db.SCHEMA_VERSION or link.pc_key(self.card["secret"], self.me) in (json.loads(office[0]) if office else {}).get("out", {}).values():
             out.unlink()
             raise Problem(f"These records were saved by a newer version of Apex (layout {v}). Install the newer version on this PC." if v > db.SCHEMA_VERSION else "This PC was removed from Apex. Ask the Owner or an Admin.")
         return out, [[str(p[0]), int(p[1]), float(p[2])] for p in papers if _inside(p[0])]
@@ -570,13 +582,13 @@ class Shared:
     def send(self):
         """One whole file with the records as they are now. False when nothing is new."""
         with self.gate:
+            if self.closed:
+                return False
             t = time.monotonic()
             papers = self._exchange(self._papers())
             copy = backup.make(self.db, self.data / "sending", "turn")
             pack = copy.with_suffix(".zip")
             try:
-                if self.closed:
-                    return False
                 if self.mine["files"] and papers == self.mine["papers"] and self.sent.exists() and not differ(copy, self.sent):
                     return False
                 with zipfile.ZipFile(pack, "w", zipfile.ZIP_DEFLATED) as z:
