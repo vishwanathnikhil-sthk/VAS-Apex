@@ -694,3 +694,19 @@ def test_an_office_without_an_owner_lets_nobody_in(tmp_path):
             link.enter("127.0.0.1", h.port, "ab" * 32, "0" * 16, "BACK")
     finally:
         h.close()
+
+
+def test_two_lists_in_the_same_second_are_both_kept(two, monkeypatch):
+    a, b = two
+    a.s.send()
+    bring(a.drive, b.drive)
+    b.join()
+    for n in ("One", "Two"):
+        a.save(n)
+        a.crash()
+        b.open(force=True)
+        b.close()
+        bring(b.drive, a.drive)
+        a.open()
+        bring(a.drive, b.drive)
+    assert len(list((a.drive / "Set Aside").glob("*.txt"))) == 2 and "One" in a.aside() and "Two" in a.aside()

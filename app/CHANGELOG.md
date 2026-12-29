@@ -1,5 +1,13 @@
 # What's new in Apex
 
+## 1.4.0, 29-Dec-2026: records in OneDrive, without a main PC
+
+**Records In OneDrive.** The records can now be in a OneDrive folder that every PC has, so no PC has to stay on. One PC at a time has them open, and the others on the office network work through it. When it closes Apex, the next one goes on by itself. README.txt has the steps under Records in OneDrive.
+**How they are kept safe.** The database is never worked in inside OneDrive, because that would damage it. Whole, checked copies are sent about every 3 minutes and at the end. A copy that has not fully arrived is not used. No PC takes the records from another by itself: a person decides. Work that could not go into the records is put in the folder Set Aside, with a list.
+**PCs.** A PC that has the folder needs no join code. A PC that was removed stays out until an Admin selects Allow again.
+**After a power cut** Apex no longer mistakes another Apex on the same port for its own record keeper.
+**With a main PC** everything works as before, and that remains the choice for an office that wants it. The layout of the records is not changed.
+
 ## 1.3.2, 29-Dec-2026: build on Windows or on a Mac
 
 **One package, both kinds of computer.** BUILD.bat makes the Windows program on a Windows PC. The new BUILD-MAC.command makes the Mac program on a Mac, for Apple silicon or Intel, whichever that Mac has. HOW TO BUILD.txt has the steps for each.

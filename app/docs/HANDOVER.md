@@ -16,6 +16,7 @@ To build the program, double-click `BUILD-TEST.bat` or `BUILD.bat` in the folder
 |---|---|
 | `apex_window.py`, `apexwin/app.py` | The program. `--serve` keeps the records without a window, `--practice`, `--setup`, `--quit`, `--check REPORT` |
 | `apexwin/server.py` | The one process that opens the records, on the main PC. Pages answer to that PC only |
+| `apexwin/shared.py` | Records in a OneDrive folder: whose turn it is, sending, fetching, and what is set aside |
 | `apex/link.py`, `apex/pages_pcs.py` | The private link between PCs, join codes, the PCs page |
 | `apexwin/window.py`, `apexwin/start.py`, `apexwin/pc.py` | The window and its title bar, the first pages, and what is asked of Windows or the Mac |
 | `apexwin/macwindow.py` | The window on a Mac. It takes the place of `window.py` there |
@@ -81,6 +82,9 @@ To build the program, double-click `BUILD-TEST.bat` or `BUILD.bat` in the folder
 
 ## How the link works
 The main PC listens on TCP 8061 and answers a search on UDP 8062. Its pages listen on 127.0.0.1:8060 only. Each joined PC holds a 256-bit key and opens a TLS 1.2 connection with it (ECDHE-PSK, ChaCha20-Poly1305), then its own window is served through that connection. There is no certificate and no web address. A join code is a key that works for 30 minutes, and 20 wrong tries end it.
+
+## How records in OneDrive work
+SQLite in a synced folder gets damaged, so each PC works in its own data folder and `apexwin/shared.py` carries whole copies. A PC takes a turn: the next number, in `Turns/<its key>.json`, which only it writes. `Records/` holds the packed copies with their fingerprints. The highest turn counts, and of two equal ones the smaller key, so every PC finds the same winner without a server. `line` in a turn lists the copies it goes on from, which tells whether a PC's last work is in the present records. If not, it goes to `Set Aside`. Nothing is merged. A turn ends about a minute after no window needs it. PCs on the network use the link, with a key worked out from the secret in `Apex Office.json`. Real OneDrive is not in the tests: `bring()` in `test_shared` takes its place, late, out of order or not at all. `test_no_entry_is_ever_lost` is the one to run with more seeds after a change. `test_shared_pcs` runs the real programs.
 
 ## To close G4
 A second person builds a release from this page alone, and signs here with the date: ____________

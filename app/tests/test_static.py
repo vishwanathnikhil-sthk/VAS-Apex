@@ -63,7 +63,7 @@ def test_templates_hold_no_style_or_script(page):
         assert "src=" in s or 'type="application/json"' in s, s
     assert "http://" not in t and "https://" not in t, "nothing is fetched from the internet"
     for form in re.findall(r"<form[^>]*method=\"post\"[^>]*>(.{0,60})", t, flags=re.S):
-        assert "token()" in form or page.name in ("sign_in.html", "setup.html", "first.html", "join.html", "restore.html"), form
+        assert "token()" in form or page.name in ("sign_in.html", "setup.html", "first.html", "join.html", "restore.html", "shared.html", "take.html"), form
 
 
 def test_no_code_left_over():

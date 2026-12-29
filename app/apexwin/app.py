@@ -80,7 +80,7 @@ class Desk:
 
     def close_down(self):
         """From the Tools menu on a Mac, as Close Apex On This PC does on Windows."""
-        if not self.window.ask("Close Apex on this Mac?", "It remains closed until it is opened here again, and until then other PCs cannot use it."):
+        if not self.window.ask("Close Apex on this Mac?", "Another PC can open the records then." if self.conf.get("use") == "shared" else "It remains closed until it is opened here again, and until then other PCs cannot use it."):
             return
         self.watching.set()                                    # or it would start the record keeper again
         if stop_keeper():
@@ -147,6 +147,7 @@ class Desk:
                 if not server.stop(pc.data_folder()):
                     if was["use"] == "main":
                         self._watch_on(pc.data_folder())
+                        raise Trouble("Apex on this PC did not close, so this PC is still the main PC. Restart it and try again.")
                     raise Trouble("Apex on this PC did not close, so nothing was changed. Restart it and try again.")
                 pc.with_windows(False)
             url = self._join(conf["main"])
@@ -497,7 +498,7 @@ def main(argv=None):
             return 1
         if not stop_keeper():
             return 1
-        pc.say("Apex is closed on this PC. It remains closed until it is opened here again, and until then other PCs cannot use it.")
+        pc.say("Apex is closed on this PC. " + ("The records are in OneDrive. Wait until OneDrive is up to date before you shut this PC down." if pc.load().get("use") == "shared" else "It remains closed until it is opened here again, and until then other PCs cannot use it."))
         return 0
     if pc.not_installed():
         pc.say("Drag Apex to the Applications folder first. Then open it from there.")

@@ -5,7 +5,6 @@ import logging
 import re
 import secrets
 import sqlite3
-import time
 import traceback
 from decimal import Decimal
 from datetime import datetime
@@ -274,8 +273,7 @@ def like(s):
 def _pages(app):  # noqa: C901 - one flat list of routes
     @app.get("/health")
     def health():
-        app.config["ASKED"] = time.monotonic()                   # the window on this PC asks every few seconds
-        return jsonify(app="apex", version=__version__, run=app.config.get("RUN"))
+        return jsonify(app="apex", version=__version__, run=app.config.get("WINDOW", bool)(True))      # the window on this PC asks every few seconds, and hears which start of Apex answers
 
     @app.post("/stop")
     def stop():
@@ -283,11 +281,7 @@ def _pages(app):  # noqa: C901 - one flat list of routes
         want = app.config.get("STOP_TOKEN") or ""
         if not want or not hmac.compare_digest(request.headers.get("X-Stop", "").encode(), want.encode()):
             abort(404)
-        if request.headers.get("X-Leave"):                       # only this window closes: the record keeper goes on while another PC needs it
-            app.config["ASKED"] = -1e9
-            app.config["WAKE"].set()
-        else:
-            app.config["STOP"].set()
+        app.config["WINDOW"](False) if request.headers.get("X-Leave") else app.config["STOP"].set()      # X-Leave: only the window closes, and the records stay open while another PC needs them
         return jsonify(ok=True)
 
     # ---------------- first run, sign-in

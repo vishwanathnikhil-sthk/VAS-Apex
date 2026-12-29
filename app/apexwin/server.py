@@ -151,8 +151,15 @@ def run(data, port=PORTS["pages"], office=True, ready=None, stop_event=None, lin
         return 1
     (data / "cannot-start.txt").unlink(missing_ok=True)
     over = stop_event or threading.Event()
-    wake = threading.Event()
-    app.config.update(STOP_TOKEN=secrets.token_hex(24), RUN=secrets.token_hex(8), STOP=over, WAKE=wake, ASKED=time.monotonic())
+    wake, asked = threading.Event(), [time.monotonic()]
+
+    def window(there):
+        """The window on this PC has just asked for something, or closes. Returns which start of the record keeper this is."""
+        asked[0] = time.monotonic() if there else -1e9
+        if not there:
+            wake.set()
+        return app.config["RUN"]
+    app.config.update(STOP_TOKEN=secrets.token_hex(24), RUN=secrets.token_hex(8), STOP=over, WINDOW=window)
     if shared:
         app.config.update(TURN=shared.status, TURN_BACKUPS=str(shared.folder / "Backups"))
     port = _free(port)
@@ -170,7 +177,7 @@ def run(data, port=PORTS["pages"], office=True, ready=None, stop_event=None, lin
     threading.Thread(target=web.run, daemon=True).start()
     if shared:
         def in_use():
-            return time.monotonic() - app.config["ASKED"] < HELD or bool(host and host.in_use())
+            return time.monotonic() - asked[0] < HELD or bool(host and host.in_use())
         sender = threading.Thread(target=shared.work, args=(over, wake, in_use, lambda: [x for x in look_round(1, find_port) if x["office"] == shared.card["id"]] if office else []), daemon=True)
         sender.start()
     threading.Thread(target=daily_backup, args=(app, over), daemon=True).start()

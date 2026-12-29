@@ -520,7 +520,7 @@ class Shared:
                 return False
             base = self.began if forked else self.sent
             words = only_in(copy, *[p for p in (base, other) if p and p.exists()])
-            name = f"{datetime.now():%Y-%m-%d %H%M%S} {''.join(c for c in self.name if c.isalnum() or c in ' -_')[:40]}"
+            name = f"{datetime.now():%Y-%m-%d %H%M%S} {''.join(c for c in self.name if c.isalnum() or c in ' -_')[:40]} {secrets.token_hex(2)}"      # never the name of an earlier one
             _put(self.folder / "Set Aside" / f"{name}.db", copy)
             had = {x[0]: x for x in mine["papers"]}
             for rel, size, at in self._papers():
@@ -655,7 +655,7 @@ class Shared:
                     self.problem = str(e) if isinstance(e, Problem) else "The OneDrive folder cannot be reached, or is full. Check OneDrive on this PC."
                 idle = 0 if in_use() else idle + 1
                 if idle >= 3:
-                    LOG.info("Nobody uses Apex, so the turn ends")
+                    LOG.info("No PC uses Apex now, so the turn ends")
                     over.set()
                     return
                 wake.wait(5)
