@@ -50,11 +50,13 @@ def pc_name():
 
 
 def load():
-    """{"use": "main"} or {"use": "join", "main": {...}}, or nothing yet."""
+    """{"use": "main"} {"use": "join", "main": {...}} or {"use": "shared", "folder": ..., "pc": ...}, or nothing yet."""
     try:
         d = json.loads((local_folder() / "this-pc.json").read_text(encoding="utf-8"))
         if d.get("use") == "main" or (d.get("use") == "join" and len(bytes.fromhex(d["main"]["key"])) == 32 and int(d["main"]["id"]) and str(d["main"]["address"]).strip() and 0 < int(d["main"]["port"]) < 65536 and d["main"]["office"]):
             d.get("main", {}).setdefault("name", "the main PC") if d["use"] == "join" else None
+            return d
+        if d.get("use") == "shared" and Path(d["folder"]).is_absolute() and len(bytes.fromhex(d["pc"])) == 8:
             return d
     except FileNotFoundError:
         pass

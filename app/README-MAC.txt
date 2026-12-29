@@ -20,6 +20,8 @@ THEN
 
 To join the office: press Join The Office, select the main PC, enter the join code, and press Join.
 To keep the records on this Mac: press Keep The Records Here. Everything after that is the same as on Windows.
+To use records in OneDrive: press Records In OneDrive. On a Mac the folder is in Library/CloudStorage in your home folder, and Apex finds
+it by itself. If the Mac asks whether Apex may use files of OneDrive, press Allow.
 Read app/README.txt in the source for the order in which to set up the Company.
 
 A Mac that keeps the records must stay on, with its user signed in. Apex stops it going to sleep by itself while other PCs

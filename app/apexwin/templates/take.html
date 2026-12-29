@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block title %}Open the records here{% endblock %}
+{% block page %}<h1>Open the records on this PC?</h1>
+{% if err %}<p><a href="{{ at }}">Go back</a></p>{% else %}{% if look.why %}<p>{{ look.why }}</p>{% endif %}
+{% if look.saved %}<p>The records in OneDrive here were last saved at <b class="strong">{{ look.saved }}</b> on {{ look.who }}.</p>{% endif %}
+<div class="note warn">First check that nobody is working in Apex on {{ look.who }}, and that OneDrive shows no files waiting on either PC. Work that has not arrived here is not in the records. It is not lost: that PC puts it in the folder Set Aside, with a list, when Apex opens there again.</div>
+<form method="post"><div class="acts"><button class="btn main">Open The Records Here</button><a class="btn" href="{{ at }}wait">Wait</a></div></form>{% endif %}{% endblock %}

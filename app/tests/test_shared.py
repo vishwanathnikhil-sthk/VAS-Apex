@@ -1,0 +1,712 @@
+"""Layer 2f: the records in a OneDrive folder. Every PC here has its own copy of the folder, and `bring` does what OneDrive does between them:
+late, in any order, or not at all."""
+import contextlib
+import json
+import random
+import shutil
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+
+import pytest
+from conftest import PW
+
+from apex import access, backup, db, files, link
+from apex.db import Problem
+from apex.web import create_app
+from apexwin import pc, shared
+from apexwin.shared import CARD, Elsewhere, Shared
+from apexwin.start import StartPages
+
+
+@pytest.fixture(autouse=True)
+def quick(monkeypatch):
+    monkeypatch.setattr(shared, "ARRIVE", 0)
+    monkeypatch.setattr(shared, "_again", lambda do, tries=8: do())
+    for k in ("OneDriveCommercial", "OneDrive", "OneDriveConsumer"):
+        monkeypatch.delenv(k, raising=False)
+
+
+def bring(a, b, skip=lambda rel: False):
+    """What OneDrive does from one PC to another: a newer file replaces an older one."""
+    for f in sorted(p for p in a.rglob("*") if p.is_file()):
+        rel = f.relative_to(a)
+        to = b / rel
+        if f.suffix != ".tmp" and not skip(rel.as_posix()) and (not to.exists() or to.stat().st_mtime_ns < f.stat().st_mtime_ns):
+            to.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(f, to)
+
+
+class PC:
+    def __init__(self, root, name):
+        self.name, self.data, self.drive = name, root / name / "data", root / name / "OneDrive" / "Apex Records"
+        self.drive.parent.mkdir(parents=True)
+        self.conf, self.s = None, None
+
+    def start(self):
+        self.conf = shared.start(self.drive, self.data, self.name)
+
+    def join(self):
+        self.conf = shared.join(self.drive, self.data)
+
+    def look(self):
+        return Shared(self.conf, self.data, self.name).look()["state"]
+
+    def open(self, force=False):
+        s = Shared(self.conf, self.data, self.name, force)
+        s.take()
+        create_app(self.data)
+        s.settle(self.data / "apex.db")
+        self.s = s
+
+    def close(self):
+        said, self.s = self.s.close(), None
+        return said
+
+    def crash(self):
+        self.s = None
+
+    @contextlib.contextmanager
+    def con(self):
+        with contextlib.closing(db.connect(self.data / "apex.db")) as c:
+            yield c
+
+    def save(self, name):
+        """One entry in the database and one document."""
+        with self.con() as c, db.tx(c):
+            if not c.execute("SELECT 1 FROM users").fetchone():
+                access.add_user(c, None, "owner", "Owner", "Owner", PW, must_change=False)
+            c.execute("INSERT INTO customers (name, state_code, created_at) VALUES (?, '36', ?)", (name, db.now()))
+            db.log(c, None, "customer", 1, "Created", name)
+        f = self.data / "business" / "1 Quotations" / "_data" / f"{name}.json"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps({"doc_no": name}), encoding="utf-8")
+
+    def paper(self, words):
+        sha = files.check("a.txt", words.encode())[3]
+        p = files.where(self.data, sha)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(words.encode())
+        return sha
+
+    def has(self):
+        """Every entry in the records here, when both halves of it are."""
+        with self.con() as c:
+            names = {r[0] for r in c.execute("SELECT name FROM customers")}
+        docs = {f.stem for f in (self.data / "business" / "1 Quotations" / "_data").glob("*.json")} if (self.data / "business" / "1 Quotations" / "_data").is_dir() else set()
+        assert names == docs, "the database and the documents belong together"
+        return names
+
+    def aside(self):
+        """What the lists in Set Aside name."""
+        return "\n".join(f.read_text(encoding="utf-8") for f in (self.drive / "Set Aside").glob("*.txt"))
+
+
+@pytest.fixture
+def two(tmp_path):
+    a, b = PC(tmp_path, "FRONT"), PC(tmp_path, "BACK")
+    a.start()
+    a.open()
+    a.save("First")
+    return a, b
+
+
+def test_one_closes_and_the_other_goes_on(two):
+    a, b = two
+    sha = a.paper("a paper")
+    pdf = a.data / "business" / "pdf" / "2026-27" / "Q1.pdf"
+    pdf.parent.mkdir(parents=True)
+    pdf.write_bytes(b"%PDF-1")
+    assert a.close() == ""
+    bring(a.drive, b.drive)
+    b.join()
+    assert b.look() == "free"
+    b.open()
+    assert b.has() == {"First"}
+    b.save("Second")
+    b.s.send()
+    assert files.where(b.data, sha).read_bytes() == b"a paper" and (b.data / "business" / "pdf" / "2026-27" / "Q1.pdf").read_bytes() == b"%PDF-1"
+    assert b.close() == ""
+    bring(b.drive, a.drive)
+    a.open()
+    assert a.has() == {"First", "Second"} and not a.aside() and not list(a.data.glob("backups/*before_restore*")), "nothing was lost, so nothing extra is kept"
+    assert not list(a.drive.rglob("*.tmp")) and not (a.data / "sending").exists() or not any((a.data / "sending").iterdir())
+
+
+def test_the_same_pc_goes_on_without_fetching(two, monkeypatch):
+    a, _ = two
+    a.close()
+    monkeypatch.setattr(Shared, "_bring", lambda *x: pytest.fail("its own records are the latest"))
+    a.open()
+    assert a.s.send() is False, "nothing is new, so nothing is sent"
+    a.close()
+
+
+def test_after_a_power_cut_the_same_pc_has_everything(two):
+    a, b = two
+    a.s.send()
+    a.save("Not sent")
+    a.crash()
+    assert a.look() == "mine"
+    a.open()
+    assert a.has() == {"First", "Not sent"}
+    a.close()
+    bring(a.drive, b.drive)
+    b.join()
+    b.open()
+    assert b.has() == {"First", "Not sent"} and not a.aside()
+
+
+def test_a_file_that_is_still_on_its_way(two):
+    a, b = two
+    a.close()
+    bring(a.drive, b.drive, skip=lambda rel: rel.startswith("Records/"))
+    b.join()
+    assert b.look() == "coming"
+    with pytest.raises(Elsewhere, match="FRONT.*have not arrived"):
+        b.open()
+    pack = next((a.drive / "Records").glob("*.zip"))
+    (b.drive / "Records").mkdir(exist_ok=True)
+    (b.drive / "Records" / pack.name).write_bytes(b"\0" * pack.stat().st_size)      # as a file looks that is made first and filled later
+    with pytest.raises(Elsewhere):
+        b.open()
+    bring(a.drive, b.drive)
+    shutil.copy2(pack, b.drive / "Records" / pack.name)
+    b.open()
+    assert b.has() == {"First"}
+
+
+def test_nothing_there_yet(two):
+    a, b = two
+    with pytest.raises(Problem, match="wait until OneDrive"):
+        b.join()
+    b.drive.mkdir(exist_ok=True)
+    shutil.copy2(a.drive / CARD, b.drive / CARD)
+    b.join()
+    with pytest.raises(Elsewhere, match="not brought the records"):
+        b.look()
+
+
+def test_a_turn_seen_on_the_network_is_waited_for(two):
+    """B worked over the link with A. A closed, but OneDrive shows B only the turn before: that one must not be taken for the latest."""
+    a, b = two
+    a.close()
+    bring(a.drive, b.drive)
+    b.join()
+    a.open()
+    a.save("Second")
+    s = Shared(b.conf, b.data, b.name)
+    assert s.look()["state"] == "free"
+    s.saw([a.s.mine["epoch"], a.s.me])
+    a.close()
+    assert b.look() == "coming"
+    with pytest.raises(Elsewhere):
+        b.open()
+    bring(a.drive, b.drive)
+    b.open()
+    assert b.has() == {"First", "Second"}
+
+
+def test_going_on_without_a_pc_that_has_them_open(two):
+    a, b = two
+    a.s.send()
+    bring(a.drive, b.drive)
+    a.save("Sent too late")
+    a.s.send()                                                 # OneDrive of A has no network now
+    a.save("Never sent")
+    lost = a.paper("a lost paper")
+    b.join()
+    assert b.look() == "held"
+    with pytest.raises(Elsewhere, match="open on FRONT"):
+        b.open()
+    b.open(force=True)
+    b.save("Of B")
+    b.s.send()
+    bring(b.drive, a.drive)
+    assert a.s.beaten()
+    a.s.lost = True
+    assert a.close() == ""
+    listed = a.aside()
+    assert "Sent too late" in listed and "Never sent" in listed and "First" not in listed and "Of B" not in listed
+    whole = next((a.drive / "Set Aside").glob("*.db"))
+    assert backup.check(whole) and next((a.drive / "Set Aside").glob("* files/files/*/*")).name == lost
+    assert "Set Aside" in (a.data / "set-aside.txt").read_text(encoding="utf-8")
+    b.close()
+    bring(b.drive, a.drive)
+    bring(a.drive, b.drive)
+    a.open()
+    assert a.has() == {"First", "Of B"} and len(list((a.drive / "Set Aside").glob("*.txt"))) == 1, "set aside once"
+    assert not files.where(a.data, lost).exists()
+
+
+def test_the_same_when_apex_was_not_running_there(two):
+    a, b = two
+    a.s.send()
+    bring(a.drive, b.drive)
+    a.save("Not sent")
+    a.crash()
+    b.join()
+    b.open(force=True)
+    b.save("Of B")
+    b.close()
+    bring(b.drive, a.drive)
+    a.open()
+    assert a.has() == {"First", "Of B"} and "Not sent" in a.aside() and "First" not in a.aside()
+    assert list(a.data.glob("backups/*before_restore*"))
+
+
+def test_nothing_is_set_aside_when_nothing_is_lost(two):
+    a, b = two
+    a.s.send()
+    bring(a.drive, b.drive)
+    a.crash()                                                  # the PC was switched off with Apex open, after everything was sent
+    b.join()
+    b.open(force=True)
+    b.close()
+    bring(b.drive, a.drive)
+    a.open()
+    assert not a.aside() and not (a.data / "set-aside.txt").exists()
+
+
+def test_two_open_at_the_same_moment(two):
+    a, b = two
+    a.close()
+    bring(a.drive, b.drive)
+    b.join()
+    a.open(), b.open()                                         # neither knows of the other
+    assert a.s.mine["epoch"] == b.s.mine["epoch"]
+    a.save("Of A"), b.save("Of B")
+    a.s.send(), b.s.send()
+    bring(a.drive, b.drive), bring(b.drive, a.drive)
+    assert sorted([a.s.beaten(), b.s.beaten()]) == [False, True], "both find the same winner"
+    lose, win = (a, b) if a.s.beaten() else (b, a)
+    lose.s.lost = True
+    lose.close()
+    assert ("Of A" if lose is a else "Of B") in lose.aside() and ("Of B" if lose is a else "Of A") not in lose.aside()
+    win.close()
+    bring(win.drive, lose.drive)
+    lose.open()
+    assert lose.has() == win.has()
+
+
+def test_the_network_says_it_before_onedrive_does(two):
+    a, b = two
+    a.close()
+    bring(a.drive, b.drive)
+    b.join()
+    a.open(), b.open()
+    near = [{"turn": [x.s.mine["epoch"], x.s.me]} for x in (a, b)]
+    assert sorted([a.s.beaten(near), b.s.beaten(near)]) == [False, True]
+
+
+def test_onedrive_makes_a_second_copy_of_a_file(two):
+    """It does so when it is unsure. The latest one of the PC counts, whatever its name is."""
+    a, _ = two
+    f = next((a.drive / "Turns").glob("*.json"))
+    old = f.read_text(encoding="utf-8")
+    a.s.send()
+    f.with_name(f.stem + "-FRONT.json").write_text(old, encoding="utf-8")
+    a.crash()
+    seen = Shared(a.conf, a.data, a.name)
+    assert seen.look()["state"] == "mine" and seen._current()["n"] == 1
+    a.open()
+    assert a.has() == {"First"}
+
+
+def test_a_folder_that_cannot_be_used_for_a_while(two, monkeypatch):
+    a, _ = two
+    a.s.send()
+    a.save("Second")
+    with monkeypatch.context() as m:
+        m.setattr(shared, "_put", lambda *x, **k: (_ for _ in ()).throw(OSError("The disk is full")))
+        said = a.close()
+    assert "open Apex on this PC again, before any other" in said
+    a.open()
+    a.close()
+    assert "Second" in {f.stem for f in (a.data / "business" / "1 Quotations" / "_data").iterdir()} and a.look() == "mine"
+    s = Shared(a.conf, a.data, a.name)
+    s.look()
+    assert not s._current()["open"]
+
+
+def test_opened_by_nobody_with_onedrive_off(two, monkeypatch):
+    a, _ = two
+    a.close()
+    monkeypatch.setattr(shared, "running", lambda folder: False)
+    with pytest.raises(Problem, match="OneDrive is not running"):
+        a.open()
+
+
+def test_what_a_folder_must_be(tmp_path, monkeypatch):
+    a, b = PC(tmp_path, "FRONT"), PC(tmp_path, "BACK")
+    for bad in ("", "\0", "relative", str(tmp_path / "no" / "such"), "\\\\server\\x", str(a.data)):
+        with pytest.raises(Problem):
+            shared.start(bad, a.data, "FRONT")
+    a.start()
+    with pytest.raises(Problem, match="not empty"):
+        shared.start(a.drive, b.data, "BACK")
+    monkeypatch.setattr(shared, "TEST", True)
+    with pytest.raises(Problem, match="real records"):
+        shared.join(a.drive, b.data)
+
+
+def test_a_new_office_opens_empty(tmp_path):
+    a = PC(tmp_path, "FRONT")
+    a.start()
+    assert a.look() == "mine"
+    a.open()
+    a.save("First")
+    a.close()
+    a.open()
+    assert a.has() == {"First"}
+
+
+def test_a_pc_with_records_of_its_own_keeps_a_copy(two, tmp_path):
+    a, b = two
+    a.close()
+    bring(a.drive, b.drive)
+    create_app(b.data)
+    b.save("Own records")
+    b.join()
+    b.open()
+    assert b.has() == {"First"}
+    kept = next(b.data.glob("backups/*before_restore*"))
+    with contextlib.closing(db.connect(kept)) as c:
+        assert c.execute("SELECT name FROM customers").fetchone()[0] == "Own records"
+
+
+def test_a_removed_pc_stays_out_and_comes_back_when_allowed(two):
+    a, b = two
+    bring(a.drive, b.drive)
+    b.join()
+    key = link.pc_key(a.s.card["secret"], b.conf["pc"])
+
+    def out(v):
+        with a.con() as c, db.tx(c):
+            db.put_quiet(c, "office", {**db.get_setting(c, "office"), "out": v})
+    out({"1": key})
+    a.close()
+    bring(a.drive, b.drive)
+    for _ in range(2):                                         # also after it is set up again
+        with pytest.raises(Problem, match="was removed"):
+            b.open()
+        b.join()
+    a.open()
+    out({})
+    a.close()
+    bring(a.drive, b.drive)
+    b.open()
+    assert b.has() == {"First"}
+
+
+def test_records_of_a_newer_apex(two, monkeypatch):
+    a, b = two
+    a.close()
+    bring(a.drive, b.drive)
+    b.join()
+    monkeypatch.setattr(db, "SCHEMA_VERSION", 1)
+    with pytest.raises(Problem, match="newer version of Apex"):
+        b.open()
+
+
+def test_the_office_goes_back_to_a_main_pc(two):
+    a, b = two
+    a.close()
+    bring(a.drive, b.drive)
+    b.join()
+    a.open()
+    a.s.end("FRONT is the main PC now.")
+    a.close()
+    bring(a.drive, b.drive)
+    with pytest.raises(Problem, match="FRONT is the main PC now"):
+        b.look()
+    assert shared.ended(b.drive) and not shared.ended(b.data)
+
+
+def test_old_files_go_and_named_ones_stay(two):
+    a, b = two
+    a.s.send()
+    bring(a.drive, b.drive)
+    b.join()
+    for n in range(15):
+        a.save(f"Entry {n}")
+        assert a.s.send()
+    left = sorted(p.name for p in (a.drive / "Records").glob("*.zip"))
+    assert len(left) == shared.KEPT and left[-1] == a.s.mine["files"][0]["name"]
+
+
+def test_only_real_work_is_sent(two):
+    a, _ = two
+    assert a.s.send() and not a.s.send()
+    with a.con() as c:
+        c.execute("UPDATE users SET last_seen = '2026-01-01', fails = 2")
+        c.execute("INSERT INTO sessions (token, user_id, csrf, created_at, seen_at) VALUES ('x', 1, 'y', '', '')")
+    assert not a.s.send()
+    a.paper("new")
+    assert a.s.send() and not a.s.send()
+
+
+def test_a_pack_from_elsewhere_cannot_write_outside():
+    for bad in ("../x", "/etc/x", "files/../../x", "C:\\x", "files\\..\\x", "apex.db", "backups/x", "business/a:b"):
+        assert not shared._inside(bad), bad
+    assert shared._inside("files/ab/cd") and shared._inside("business/pdf/2026-27/Q 1.pdf")
+
+
+def test_the_worker_sends_yields_and_ends(two, monkeypatch):
+    a, b = two
+    monkeypatch.setattr(shared, "EVERY", 0)
+    over, wake, used = threading.Event(), threading.Event(), [True]
+    t = threading.Thread(target=a.s.work, args=(over, wake, lambda: used[0], lambda: []), daemon=True)
+    t.start()
+
+    def until(ask):
+        end = time.monotonic() + 20
+        while not ask() and time.monotonic() < end:
+            time.sleep(.1)
+        assert ask()
+    until(lambda: a.s.mine["n"] == 1)
+    a.save("Second")
+    until(lambda: a.s.mine["n"] == 2)
+    used[0] = False
+    wake.set()                                                 # the window closed
+    until(over.is_set)
+    t.join(10)
+    assert not a.s.lost and a.close() == "" and a.look() == "mine"
+    a.open()
+    bring(a.drive, b.drive)
+    b.join()
+    b.open(force=True)
+    bring(b.drive, a.drive)
+    over.clear()
+    used[0] = True
+    a.s.work(over, wake, lambda: True, lambda: [])
+    assert over.is_set() and a.s.lost
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_no_entry_is_ever_lost(tmp_path, seed, monkeypatch):
+    """Three PCs open, save, send, close, lose power, fill their disk and go on without each other in any order, while OneDrive brings what it likes when it likes.
+    In the end each entry is in the records, or named in a list in Set Aside."""
+    r, n, saved = random.Random(seed), 0, set()
+    keys = random.Random(seed)
+    monkeypatch.setattr(shared.secrets, "token_hex", lambda k: keys.randbytes(k).hex())      # which PC wins depends on them, so a failure can be repeated
+    pcs = [PC(tmp_path, x) for x in ("ONE", "TWO", "THREE")]
+    pcs[0].start()
+    for p in pcs[1:]:
+        bring(pcs[0].drive, p.drive)
+        p.join()
+
+    def yields(p):
+        if p.s and p.s.beaten():
+            p.s.lost = True
+            p.close()
+    put, full = shared._put, [False]
+
+    def sometimes(*a, **k):
+        if full[0] and r.random() < .5:
+            raise OSError("The disk is full")
+        put(*a, **k)
+    monkeypatch.setattr(shared, "_put", sometimes)
+    for _ in range(60):
+        p, full[0] = r.choice(pcs), r.random() < .2
+        do = r.choice(("open", "open", "save", "save", "send", "close", "crash", "bring", "bring", "bring", "force"))
+        if do == "bring":
+            q = r.choice([x for x in pcs if x is not p])
+            some = r.random() < .4
+            bring(p.drive, q.drive, skip=lambda rel, some=some: some and r.random() < .5)
+        elif do in ("open", "force"):
+            if not p.s:
+                with contextlib.suppress(Problem):
+                    p.open(force=do == "force" and r.random() < .5)
+        elif p.s:
+            yields(p)
+            if not p.s:
+                continue
+            if do == "save":
+                n += 1
+                p.save(f"E{n:03d}")
+                saved.add(f"E{n:03d}")
+            elif do == "send":
+                with contextlib.suppress(OSError):
+                    p.s.send()
+            elif do == "close":
+                assert p.close() == "" or full[0]
+            elif do == "crash":
+                p.crash()
+    full[0] = False
+    for _ in range(3):                                         # the network is good again, and every PC is opened once more
+        for p in pcs:
+            for q in pcs:
+                if p is not q:
+                    bring(p.drive, q.drive)
+        for p in pcs:
+            yields(p)
+            if p.s:
+                p.close()
+    for _ in range(2):
+        for p in pcs:
+            for q in pcs:
+                if p is not q:
+                    bring(q.drive, p.drive)
+            p.open(force=True)
+            p.close()
+            for q in pcs:
+                if p is not q:
+                    bring(p.drive, q.drive)
+    last = pcs[-1]
+    have, listed = last.has(), "\n".join(p.aside() for p in pcs)
+    assert not {e for e in saved if e not in have and e not in listed}, (seed, len(saved), len(have))
+    pcs[0].open()
+    assert pcs[0].has() == have
+
+
+def test_a_pack_holds_the_records_and_the_list(two):
+    a, _ = two
+    a.s.send()
+    with zipfile.ZipFile(next((a.drive / "Records").glob("*.zip"))) as z:
+        assert sorted(z.namelist()) == ["apex.db", "papers.json"]
+
+
+def ask(url, **data):
+    try:
+        with urllib.request.urlopen(url, urllib.parse.urlencode(data).encode() if data else None, timeout=20) as r:
+            return r.status, r.read().decode()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode()
+
+
+@pytest.fixture
+def pages(tmp_path, monkeypatch):
+    monkeypatch.setenv("APEX_DATA", str(tmp_path / "HERE" / "data"))
+    monkeypatch.setenv("APEX_LOCAL", str(tmp_path / "HERE" / "local"))
+    drive = tmp_path / "HERE" / "OneDrive"
+    drive.mkdir(parents=True)
+    monkeypatch.setenv("OneDrive", str(drive))
+    got = []
+    s = StartPages(got.append, lambda f, papers: "", find_port=9)
+    s.got, s.drive = got, drive
+    return s
+
+
+def chosen(s):
+    end = time.monotonic() + 5
+    while not s.got and time.monotonic() < end:
+        time.sleep(.05)
+    return s.got.pop()
+
+
+def test_the_pages_put_new_records_in_onedrive(pages):
+    s = pages
+    t = ask(s.url())[1]
+    assert "Records In OneDrive" in t and "Keep The Records Here" in t
+    t = ask(s.url("shared"))[1]
+    assert "Start In OneDrive" in t and str(s.drive / "Apex Records") in t and "Open The Records There" not in t
+    for bad in ("", "\0", "x", "\\\\pc\\share", "a" * 3000):
+        st, t = ask(s.url("shared"), do="start", other=bad)
+        assert st == 400 and 'class="note bad"' in t, bad
+    assert ask(s.url("shared"), do="start", other=str(s.drive / "Apex Records"))[0] == 200
+    conf = chosen(s)
+    pc.keep(conf)
+    assert pc.load() == conf and conf["use"] == "shared" and shared.found() == [str(s.drive / "Apex Records")]
+    t = ask(s.url())[1]
+    assert "The records are in OneDrive now" in t
+    st, t = ask(s.url("shared"), do="start", other=str(s.drive / "Other"))
+    assert st == 400 and "in OneDrive already" in t
+    assert ask(s.url("shared"), do="open", folder=str(s.drive / "Apex Records"))[0] == 200 and chosen(s) == conf, "chosen again, it is the same PC"
+
+
+def test_the_pages_open_records_that_are_there(pages, two):
+    a, _ = two
+    s = pages
+    pc.keep({"use": "join", "main": {"id": 1, "key": "00" * 32, "office": "x", "name": "FRONT", "address": "127.0.0.1", "port": 9}})
+    st, t = ask(s.url("shared"), do="start", other=str(s.drive / "New"))
+    assert st == 400 and "Do this on the main PC" in t and "Move The Records" not in t
+    a.s.send()
+    there = s.drive / "Shared with me" / "Office"
+    bring(a.drive, there)
+    t = ask(s.url("shared"))[1]
+    assert str(there) in t and "Open The Records There" in t
+    ask(s.url("shared"), do="open", folder=str(there))
+    conf = chosen(s)
+    assert ask(s.url("take"))[0] == 200 and not s.got, "asked, not done"
+    pc.keep(conf)
+    t = ask(s.url("take"))[1]
+    assert "open on FRONT" in t and "Set Aside" in t
+    ask(s.url("take"), yes="1")
+    assert chosen(s) == {**conf, "take": True}
+    s.problem, s.held = "The records are open on FRONT.", "take"
+    t = ask(s.url("wait"))[1]
+    assert "Awaiting the records" in t and "Open The Records Here" in t and 'http-equiv="refresh"' in t
+    assert "open the records on this PC" in s.cannot("Reason") and "open the records on this PC" not in s.cannot("Reason", saving=True)
+    assert "for every PC" in ask(s.url("restore"))[1]
+    shutil.rmtree(there)
+    assert "is not on this PC" in ask(s.url())[1] and "cannot be read" in ask(s.url("take"))[1] or "no Apex records" in ask(s.url("take"))[1]
+
+
+def test_the_folder_lets_a_pc_in_and_a_removal_keeps_it_out(w):
+    from test_link import HERE, free, sorry
+    secret = "ab" * 32
+    with db.tx(w.con):
+        db.put_quiet(w.con, "office", {**db.get_setting(w.con, "office"), "id": "o1", "secret": secret})
+    h = link.Host(w.path, 9, "FRONT", "9", port=0, find_port=free(), address="127.0.0.1", turn=[4, "aa"])
+    try:
+        w.app.config.update(HOST=h, TURN=lambda: {"pc": "f" * 16, "saved": "", "problem": "", "waiting": 0, "folder": "X"})
+        m = link.enter("127.0.0.1", h.port, secret, "0" * 16, "BACK")
+        assert link.enter("127.0.0.1", h.port, secret, "0" * 16, "BACK") == m, "added once"
+        g = link.Guest(m, 0, sorry, find_port=9, to=HERE)
+        assert g.here() and h.in_use() and g.here(leaving=True) and not h.in_use()
+        with pytest.raises(link.LinkError, match="did not answer"):
+            link.enter("127.0.0.1", h.port, "cd" * 32, "0" * 16, "BACK")
+        with pytest.raises(link.LinkError, match="was removed"):
+            link.enter("127.0.0.1", h.port, secret, "not a key", "BACK")
+        c = w.client("owner")
+        assert "BACK" in c.get("/pcs").text
+        w.post(c, f"/pcs/{m['id']}/remove")
+        with pytest.raises(link.LinkError, match="was removed"):
+            link.enter("127.0.0.1", h.port, secret, "0" * 16, "BACK")
+        with pytest.raises(link.LinkError):
+            g.here()
+        assert "Allow again" in c.get("/pcs").text
+        w.post(w.client("sales"), f"/pcs/{m['id']}/allow")
+        with pytest.raises(link.LinkError, match="was removed"):
+            link.enter("127.0.0.1", h.port, secret, "0" * 16, "BACK")
+        w.post(c, f"/pcs/{m['id']}/allow")
+        assert link.enter("127.0.0.1", h.port, secret, "0" * 16, "BACK")["id"] != m["id"]
+        g.close()
+        h.turn = None
+        with pytest.raises(link.LinkError):                    # a main PC lets nobody in this way
+            link.enter("127.0.0.1", h.port, secret, "1" * 16, "THIRD")
+    finally:
+        h.close()
+
+
+def test_an_office_without_an_owner_lets_nobody_in(tmp_path):
+    from test_link import free
+    create_app(tmp_path / "data")
+    with contextlib.closing(db.connect(tmp_path / "data" / "apex.db")) as c, db.tx(c):
+        db.put_quiet(c, "office", {**db.get_setting(c, "office"), "id": "o1", "secret": "ab" * 32})
+    h = link.Host(tmp_path / "data" / "apex.db", 9, "FRONT", "9", port=0, find_port=free(), address="127.0.0.1", turn=[1, "aa"])
+    try:
+        with pytest.raises(link.LinkError, match="create the Owner in Apex on FRONT"):
+            link.enter("127.0.0.1", h.port, "ab" * 32, "0" * 16, "BACK")
+    finally:
+        h.close()
+
+
+def test_two_lists_in_the_same_second_are_both_kept(two, monkeypatch):
+    a, b = two
+    a.s.send()
+    bring(a.drive, b.drive)
+    b.join()
+    for n in ("One", "Two"):
+        a.save(n)
+        a.crash()
+        b.open(force=True)
+        b.close()
+        bring(b.drive, a.drive)
+        a.open()
+        bring(a.drive, b.drive)
+    assert len(list((a.drive / "Set Aside").glob("*.txt"))) == 2 and "One" in a.aside() and "Two" in a.aside()

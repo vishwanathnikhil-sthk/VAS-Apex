@@ -2,4 +2,4 @@
 {% block page %}<h1>{% if sent %}Verify before saving again{% elif saving %}Not saved{% else %}Awaiting the main PC{% endif %}</h1><p>{{ why }}</p>
 {% if sent %}<p>The entry may or may not have been saved. Check for the record first to avoid a duplicate entry.</p><p class="acts"><a class="btn main" href="/">Go To The Dashboard</a><button type="button" class="btn" data-back>Close</button></p>
 {% elif saving %}<p>Nothing was saved. Return to the form, check that your entries are still there, and save again when the main PC responds.</p><p><button type="button" class="btn main" data-back>Close</button></p>
-{% else %}<p class="quiet">This page retries automatically.</p><p><a class="btn main" href="{{ back or '' }}">Try Again</a></p>{% endif %}{% endblock %}
+{% else %}<p class="quiet">This page retries automatically.</p><p><a class="btn main" href="{{ back or '' }}">Try Again</a></p>{% if shared %}<p class="quiet small">If that PC is off, or on another network, <a href="{{ at }}take">open the records on this PC</a>.</p>{% endif %}{% endif %}{% endblock %}

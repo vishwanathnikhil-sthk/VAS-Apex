@@ -221,14 +221,19 @@ def fit(folder, data):
 MARK = "Apex second copy.txt"                          # says that the folders beside a backup were put there by Apex
 
 
+def papers(folder):
+    """Photos, attachments and PDFs: the files that are not in a copy of the database."""
+    docs, root = {f for _, f in documents(folder)}, Path(folder).resolve()
+    for f in [x for k in ("files", "business") for x in (Path(folder) / k).rglob("*")]:
+        if not (f.is_symlink() or not f.is_file() or not f.resolve().is_relative_to(root) or f.suffix in (".part", ".tmp", ".lock") or f in docs or f.relative_to(folder).parts[:2] == ("business", "_System")):
+            yield f
+
+
 def copy_files(folder, second):
     """Photos and documents in the second place too. They never change, so only new ones are copied."""
-    n, docs, root = 0, {f for _, f in documents(folder)}, Path(folder).resolve()
-    for f in [x for k in ("files", "business") for x in (Path(folder) / k).rglob("*")]:
-        rel = f.relative_to(folder)
-        if f.is_symlink() or not f.is_file() or not f.resolve().is_relative_to(root) or f.suffix in (".part", ".tmp", ".lock") or f in docs or rel.parts[:2] == ("business", "_System"):
-            continue
-        to = Path(second) / rel
+    n = 0
+    for f in papers(folder):
+        to = Path(second) / f.relative_to(folder)
         if not (to.exists() and to.stat().st_size == f.stat().st_size and to.stat().st_mtime >= f.stat().st_mtime - 2):
             to.parent.mkdir(parents=True, exist_ok=True)
             part = to.with_name(to.name + ".part")
@@ -291,6 +296,8 @@ def daily_backup(app, stop: threading.Event, every=1800):
                 b = db.get_setting(c, "backup")
                 try:
                     daily(app.config["DB"], app.config["DATA"] / "backups", b["folder"], b["keep"])
+                    if app.config.get("TURN_BACKUPS") and not any(p.name.startswith(f"apex-{datetime.now():%Y%m%d}-") for p in listing(app.config["TURN_BACKUPS"])):                   # the OneDrive folder that holds the records has one a day too
+                        daily(app.config["DB"], app.config["DATA"] / "backups", app.config["TURN_BACKUPS"], b["keep"])
                     if b["folder"]:
                         copy_files(app.config["DATA"], b["folder"])
                         mark_second(b["folder"])

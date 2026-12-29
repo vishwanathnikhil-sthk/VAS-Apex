@@ -273,7 +273,7 @@ def like(s):
 def _pages(app):  # noqa: C901 - one flat list of routes
     @app.get("/health")
     def health():
-        return jsonify(app="apex", version=__version__)
+        return jsonify(app="apex", version=__version__, run=app.config.get("WINDOW", bool)(True))      # the window on this PC asks every few seconds, and hears which start of Apex answers
 
     @app.post("/stop")
     def stop():
@@ -281,7 +281,7 @@ def _pages(app):  # noqa: C901 - one flat list of routes
         want = app.config.get("STOP_TOKEN") or ""
         if not want or not hmac.compare_digest(request.headers.get("X-Stop", "").encode(), want.encode()):
             abort(404)
-        app.config["STOP"].set()
+        app.config["WINDOW"](False) if request.headers.get("X-Leave") else app.config["STOP"].set()      # X-Leave: only the window closes, and the records stay open while another PC needs them
         return jsonify(ok=True)
 
     # ---------------- first run, sign-in
@@ -880,7 +880,7 @@ def _pages(app):  # noqa: C901 - one flat list of routes
         folder = app.config["DATA"] / "backups"
         rows = [{"name": p.name, "at": datetime.fromtimestamp(s.st_mtime).isoformat(timespec="seconds"), "kb": s.st_size // 1024} for p, s in ((p, p.stat()) for p in backup.listing(folder)[:20])]
         people = con().execute("SELECT u.name, u.role, s.created_at, s.seen_at FROM sessions s JOIN users u ON u.id = s.user_id ORDER BY s.seen_at DESC").fetchall()
-        return render_template("system.html", waiting=bridge.waiting(con()), kept=bridge.older(con()), rows=rows, folder=folder, second=db.get_setting(con(), "backup")["folder"], errors=con().execute("SELECT * FROM errors ORDER BY id DESC LIMIT 30").fetchall(), people=people)
+        return render_template("system.html", turn=app.config["TURN"](), waiting=bridge.waiting(con()), kept=bridge.older(con()), rows=rows, folder=folder, second=db.get_setting(con(), "backup")["folder"], errors=con().execute("SELECT * FROM errors ORDER BY id DESC LIMIT 30").fetchall(), people=people)
 
     @app.post("/system/backup")
     @need("system.view")
