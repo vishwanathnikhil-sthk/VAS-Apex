@@ -23,7 +23,7 @@ from .words import official
 UI = Path(__file__).resolve().parent.parent / "trade" / "ui"
 APP_CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob:; "
            "worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'")
-SEEN = re.compile(OWN_BAR + r"/\w+ \(([^)#]{1,60})\)")
+SEEN = re.compile(rf"(?:{OWN_BAR}/\w+|ApexOnMac) \(([^)#]{{1,60}})\)")
 
 
 OPEN_QUOTES = ("Draft", "Sent", "Under Negotiation", "On Hold")

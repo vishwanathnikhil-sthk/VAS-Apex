@@ -13,6 +13,8 @@ import secrets
 import selectors
 import socket
 import ssl
+import subprocess
+import sys
 import threading
 import time
 from datetime import UTC, datetime, timedelta
@@ -462,6 +464,9 @@ class Host:
 # ------------------------------------------------------------------ on the other PCs
 def _everyone():
     """The broadcast address of each network card, because Windows sends the general one out of one card only."""
+    if sys.platform == "darwin":                                 # a Mac can take half a minute to look up its own name, but its cards say the address
+        got = subprocess.run(["/sbin/ifconfig"], capture_output=True, text=True).stdout      # noqa: S603 - the Mac's own list of its network cards
+        return ["255.255.255.255", *dict.fromkeys(re.findall(r"broadcast ([\d.]+)", got))]
     try:
         mine = socket.gethostbyname_ex(socket.gethostname())[2]
     except OSError:

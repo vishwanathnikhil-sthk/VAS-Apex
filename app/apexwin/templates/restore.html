@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block title %}Restore a backup{% endblock %}
 {% block page %}<h1>Restore a backup</h1><p class="quiet">{% if have %}The records on this PC are replaced by the backup. A copy of the present records is kept first, so this can be undone.{% else %}This PC becomes the main PC with the records from the backup. The other PCs connect to it automatically.{% endif %}</p>
 <form method="post">{% if rows %}<label><span>Backups on this PC</span><select name="file">{% for file, name in rows %}<option value="{{ file }}">{{ name }}</option>{% endfor %}</select></label>{% endif %}
-{{ m.field('other', 'Or a file from another place' if rows else 'Backup file', v.other, need=not rows, hint='Right-click the backup file, choose Copy as path, and paste it here', extra='autocomplete="off"', max=400) }}
+{{ m.field('other', 'Or a file from another place' if rows else 'Backup file', v.other, need=not rows, hint='Right-click the backup file, hold the Option key, choose Copy as Pathname, and paste it here' if on_mac else 'Right-click the backup file, choose Copy as path, and paste it here', extra='autocomplete="off"', max=400) }}
 <label class="tick"><input type="checkbox" name="papers" value="yes"{% if v.papers %} checked{% endif %}> Also restore the photos, documents and PDFs stored with that file. Select this only for a trusted folder. A second copy made by Apex restores them automatically.</label>
 <button class="btn main">Restore</button></form><p><a href="{{ at }}">Go back</a></p>{% endblock %}

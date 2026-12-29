@@ -18,14 +18,18 @@ WORK, SEP = ROOT / "dist" / "_build", ";" if sys.platform == "win32" else ":"
 BATS = {"Apex Practice.bat": "--practice", "Apex Setup.bat": "--setup", "Close Apex On This PC.bat": "--quit"}
 
 
-def icon(path):
+def tile():
     """The Apex logo on a white tile, so it shows on a dark taskbar as well as on a light desktop."""
     from PIL import Image, ImageDraw
     big = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
     ImageDraw.Draw(big).rounded_rectangle((0, 0, 1023, 1023), 200, fill="#FFFFFF")
     logo = Image.open(ROOT / "apex" / "static" / "apex-logo.png").resize((860, 860), Image.LANCZOS)
     big.alpha_composite(logo, (82, 66))
-    big.save(path, sizes=[(n, n) for n in (16, 20, 24, 32, 40, 48, 64, 128, 256)])
+    return big
+
+
+def icon(path):
+    tile().save(path, sizes=[(n, n) for n in (16, 20, 24, 32, 40, 48, 64, 128, 256)])
 
 
 def details(path, name="Apex"):
@@ -56,6 +60,12 @@ def trade_parts():
     return [*out, "--collect-all", "pypdfium2", "--collect-all", "pypdfium2_raw", "--collect-submodules", "openpyxl"]
 
 
+def parts():
+    """What goes into the program on every system."""
+    return ["--add-data", f"{ROOT / 'apex' / 'static'}{SEP}apex/static", "--add-data", f"{ROOT / 'apex' / 'templates'}{SEP}apex/templates", "--add-data", f"{ROOT / 'apex' / 'rules' / 'accounts.json'}{SEP}apex/rules", "--add-data", f"{ROOT / 'apex' / 'pdf'}{SEP}apex/pdf", "--add-data", f"{ROOT / 'apexwin' / 'templates'}{SEP}apexwin/templates",
+            "--collect-submodules", "apex", "--collect-submodules", "apexwin", "--collect-data", "reportlab", "--collect-submodules", "reportlab", "--collect-submodules", "waitress", "--exclude-module", "tkinter", "--exclude-module", "pytest", "--exclude-module", "numpy", *trade_parts()]
+
+
 def _is_module(name):
     try:
         return importlib.util.find_spec(name) is not None
@@ -74,9 +84,7 @@ def main():
     WORK.mkdir(parents=True)
     icon(WORK / "apex.ico")
     details(WORK / "version.txt", name)
-    args = ["--noconfirm", "--clean", "--windowed", "--onedir", "--name", name, "--icon", str(WORK / "apex.ico"), "--version-file", str(WORK / "version.txt"), "--distpath", str(WORK / "out"), "--workpath", str(WORK / "work"), "--specpath", str(WORK),
-            "--add-data", f"{ROOT / 'apex' / 'static'}{SEP}apex/static", "--add-data", f"{ROOT / 'apex' / 'templates'}{SEP}apex/templates", "--add-data", f"{ROOT / 'apex' / 'rules' / 'accounts.json'}{SEP}apex/rules", "--add-data", f"{ROOT / 'apex' / 'pdf'}{SEP}apex/pdf", "--add-data", f"{ROOT / 'apexwin' / 'templates'}{SEP}apexwin/templates",
-            "--collect-submodules", "apex", "--collect-submodules", "apexwin", "--collect-data", "reportlab", "--collect-submodules", "reportlab", "--collect-submodules", "waitress", "--exclude-module", "tkinter", "--exclude-module", "pytest", "--exclude-module", "numpy", *trade_parts()]
+    args = ["--noconfirm", "--clean", "--windowed", "--onedir", "--name", name, "--icon", str(WORK / "apex.ico"), "--version-file", str(WORK / "version.txt"), "--distpath", str(WORK / "out"), "--workpath", str(WORK / "work"), "--specpath", str(WORK), *parts()]
     if sys.platform == "win32":
         args += ["--collect-all", "webview", "--collect-all", "pythonnet", "--collect-all", "clr_loader", "--hidden-import", "clr"]
     subprocess.run([sys.executable, "-m", "PyInstaller", *args, str(ROOT / "apex_window.py")], check=True, cwd=WORK, stdin=subprocess.DEVNULL)      # noqa: S603

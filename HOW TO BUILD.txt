@@ -29,6 +29,21 @@ FOR A NEWER VERSION
  Extract the new zip to a new folder and run the .bat file there. Records are not kept in this folder.
 
 
+THE MAC VERSIONS
+ A Mac program can only be built on a Mac, so GitHub does it on its own Macs. No Mac is needed.
+ 1. Open the VAS-Apex repository on github.com and choose Actions, Mac Versions.
+ 2. Press Run workflow. It takes about 10 minutes and tests both finished programs.
+ 3. Open the finished run. At its foot, under Artifacts, are Apex-Mac-Apple-Silicon and Apex-Mac-Intel.
+    Each is a zip with one .dmg file in it. They stay there for 30 days, so keep a copy.
+ Give people the .dmg for their Mac. It has its own READ ME FIRST.
+ In a private repository, GitHub counts these minutes at a higher rate than others. See Settings, Billing on GitHub.
+
+ On a Mac of your own, in Terminal, from the folder app. It builds for that kind of Mac only:
+   python3.13 -m venv .venv
+   .venv/bin/pip install -r requirements-mac.txt
+   .venv/bin/python tools/build_mac.py
+
+
 IF A BUILD FAILS
  Send me the last 20 lines of the black window, or a photo of it.
  If Apex opens but something goes wrong in it, send the code it shows and this file:

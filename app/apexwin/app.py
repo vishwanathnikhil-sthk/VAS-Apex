@@ -40,6 +40,8 @@ class Desk:
 
     # ---------------- opening
     def open(self):
+        if pc.MAC:
+            return self._open_on_mac()
         from .window import Window
         store = pc.local_folder() / ("view practice" if self.practice else "view")
         self.window = Window(PRACTICE_TITLE if self.practice else TITLE, self.pages.url("wait"), self.ready, self.lost, store, lambda: self.own, lambda: self.agent == "main")
@@ -49,6 +51,26 @@ class Desk:
             LOG.exception("The window could not open")
             self.other_window()
         self.over.set()
+
+    def _open_on_mac(self):
+        tools = () if self.practice else (("Apex Practice", lambda: pc.start_hidden("--practice")), ("Apex Setup", lambda: self.window.go(self.pages.url())), ("Close Apex On This Mac", self.close_down))
+        try:
+            from .macwindow import Window
+            self.window = Window(PRACTICE_TITLE if self.practice else TITLE, self.pages.url("wait"), self.ready, self.lost, _pc_name(), not self.practice, tools)
+            self.window.run()
+        except Exception:
+            LOG.exception("The window could not open")
+            pc.say(f"Apex could not open its window. The details are in {pc.local_folder() / 'window.log'}.")
+        self.over.set()
+
+    def close_down(self):
+        """From the Tools menu on a Mac, as Close Apex On This PC does on Windows."""
+        if not self.window.ask("Close Apex on this Mac?", "It remains closed until it is opened here again, and until then other PCs cannot use it."):
+            return
+        self.over.set()
+        self.watching.set()                                    # or it would start the record keeper again
+        if stop_keeper():
+            self.window.close()
 
     def ready(self, own_bar):
         self.pages.own_bar = own_bar
@@ -241,6 +263,15 @@ class Desk:
         pc.say("Apex needs the Microsoft Edge WebView2 Runtime, which Windows normally has. Ask your IT administrator to install it from Microsoft, then open Apex again.")
 
 
+def stop_keeper():
+    """Closes the record keeper until Apex is opened on this PC again. False when it goes on."""
+    if not server.stop(pc.data_folder()):
+        pc.say("Apex did not close. Restart this PC.")
+        return False
+    pc.with_windows(False)
+    return True
+
+
 class Trouble(Exception):
     """Words for the person at the PC."""
 
@@ -266,12 +297,13 @@ def main(argv=None):
         if not pc.only_one(TITLE):                             # an open window would start the record keeper again
             pc.say("Close the Apex window on this PC first, then try again.")
             return 1
-        if not server.stop(pc.data_folder()):
-            pc.say("Apex did not close. Restart this PC.")
+        if not stop_keeper():
             return 1
-        pc.with_windows(False)                                 # until Apex is opened on this PC again
         pc.say("Apex is closed on this PC. It remains closed until it is opened here again, and until then other PCs cannot use it.")
         return 0
+    if pc.not_installed():
+        pc.say("Drag Apex to the Applications folder first. Then open it from there.")
+        return 1
     if not pc.only_one(PRACTICE_TITLE if a.practice else TITLE):
         return 0
     if getattr(sys, "frozen", False):

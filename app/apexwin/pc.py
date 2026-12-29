@@ -1,9 +1,10 @@
 """What Apex asks of Windows: folders, start with Windows, a desktop icon, the network rule, staying awake. Nothing here needs an administrator,
-except the network rule, for which Windows asks. On anything but Windows each part does nothing."""
+except the network rule, for which Windows asks. A Mac has its own way for most of them. On anything else each part does nothing."""
 import contextlib
 import json
 import logging
 import os
+import plistlib
 import socket
 import subprocess
 import sys
@@ -14,10 +15,15 @@ from apex import TEST, files
 from . import NAME
 
 LOG = logging.getLogger("apex.pc")
-WINDOWS = sys.platform == "win32"
+WINDOWS, MAC = sys.platform == "win32", sys.platform == "darwin"
 RUN_KEY, RUN_NAME = r"Software\Microsoft\Windows\CurrentVersion\Run", NAME
 RULE = f"{NAME} office link"
 SYSTEM = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
+
+
+def _own_folder():
+    """Where this person's programs keep their data."""
+    return Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "Library" / "Application Support" if MAC else Path.home())) / "VijethaArc"
 
 
 def data_folder():
@@ -25,7 +31,7 @@ def data_folder():
         return Path(os.environ["APEX_DATA"])
     if TEST:
         return Path.home() / "Documents" / "Apex TEST Data"
-    return Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "VijethaArc" / "Apex"
+    return _own_folder() / "Apex"
 
 
 def practice_folder():
@@ -34,7 +40,7 @@ def practice_folder():
 
 def local_folder():
     """What belongs to this PC and not to the records: its settings, its window, its log."""
-    p = Path(os.environ.get("APEX_LOCAL") or Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "VijethaArc" / f"{NAME} Window")
+    p = Path(os.environ.get("APEX_LOCAL") or _own_folder() / f"{NAME} Window")
     p.mkdir(parents=True, exist_ok=True)
     return p
 
@@ -79,7 +85,9 @@ def start_hidden(*args):
 
 
 def with_windows(on):
-    """The main PC's record keeper starts when the person signs in to Windows."""
+    """The main PC's record keeper starts when the person signs in to Windows, or to the Mac."""
+    if MAC:
+        _with_mac(on)
     if not WINDOWS:
         return
     old = Path(os.environ.get("APPDATA", "")) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup" / "Apex.bat"
@@ -94,8 +102,26 @@ def with_windows(on):
             winreg.DeleteValue(k, RUN_NAME)
 
 
+def _with_mac(on):
+    p = Path.home() / "Library" / "LaunchAgents" / "com.vijethaarc.apex.plist"
+    if on:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(plistlib.dumps({"Label": p.stem, "ProgramArguments": [*program(), "--serve"], "RunAtLoad": True, "ProcessType": "Interactive"}))
+    else:
+        p.unlink(missing_ok=True)
+
+
+_AWAKE: dict = {}
+
+
 def awake(on):
-    """Asks Windows not to sleep by itself while other PCs depend on this one. The screen may still go off."""
+    """Asks Windows, or the Mac, not to sleep by itself while other PCs depend on this one. The screen may still go off."""
+    if MAC:
+        now = _AWAKE.get("by")
+        if on and (now is None or now.poll() is not None):
+            _AWAKE["by"] = subprocess.Popen(["/usr/bin/caffeinate", "-i", "-w", str(os.getpid())], stdin=subprocess.DEVNULL)      # noqa: S603 - it ends with this process
+        elif not on and now:
+            _AWAKE.pop("by").terminate()
     if WINDOWS:
         import ctypes
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | (0x00000001 if on else 0))
@@ -156,11 +182,18 @@ def trust_own_files(folder):
                         os.remove(f"{f}:Zone.Identifier")
 
 
+def not_installed():
+    """True when Apex runs from the disk image, or from the read-only place where a Mac puts a new download. Both are gone later, so Apex could not start by itself."""
+    return MAC and getattr(sys, "frozen", False) and bool(os.statvfs(sys.executable).f_flag & os.ST_RDONLY)
+
+
 def say(text, head="Apex"):
     LOG.info("Shown: %s", text)
     if WINDOWS:
         import ctypes
         ctypes.windll.user32.MessageBoxW(None, text, head, 0x40)
+    elif MAC:
+        subprocess.run(["/usr/bin/osascript", "-e", "on run a", "-e", 'display dialog (item 1 of a) with title (item 2 of a) buttons {"OK"} default button 1', "-e", "end run", text, head], stdout=subprocess.DEVNULL)      # noqa: S603 - the Mac's own message box; the words are not part of the script
     else:
         print(text)
 
@@ -170,6 +203,15 @@ _HELD = []
 
 def only_one(name):
     """False when this window is already open. Then that one is brought to the front."""
+    if MAC:                                                     # a second double-click on a Mac shows the open window by itself
+        import fcntl
+        f = open(local_folder() / (name.replace(" ", "") + ".lock"), "w")      # noqa: SIM115 - held until the process ends
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            f.close()
+            return False
+        _HELD.append(f)
     if not WINDOWS:
         return True
     import ctypes

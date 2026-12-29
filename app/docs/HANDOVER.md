@@ -9,7 +9,7 @@ For a developer taking over Apex. Python 3.13 or 3.14, because the link between 
     playwright install chromium
     python run.py
 
-To build the program, double-click `BUILD-TEST.bat` or `BUILD.bat` in the folder above `app`.
+To build the program, double-click `BUILD-TEST.bat` or `BUILD.bat` in the folder above `app`. The Mac versions come from `.github/workflows/mac.yml`, which runs `tools/build_mac.py` on both kinds of Mac.
 
 ## Where things are
 | File | Holds |
@@ -17,7 +17,8 @@ To build the program, double-click `BUILD-TEST.bat` or `BUILD.bat` in the folder
 | `apex_window.py`, `apexwin/app.py` | The program. `--serve` keeps the records without a window, `--practice`, `--setup`, `--quit`, `--check REPORT` |
 | `apexwin/server.py` | The one process that opens the records, on the main PC. Pages answer to that PC only |
 | `apex/link.py`, `apex/pages_pcs.py` | The private link between PCs, join codes, the PCs page |
-| `apexwin/window.py`, `apexwin/start.py`, `apexwin/pc.py` | The window and its title bar, the first pages, and what is asked of Windows |
+| `apexwin/window.py`, `apexwin/start.py`, `apexwin/pc.py` | The window and its title bar, the first pages, and what is asked of Windows or the Mac |
+| `apexwin/macwindow.py` | The window on a Mac. It takes the place of `window.py` there |
 | `apex/menu.py` | Modules, sub-modules and pages of the sidebar |
 | `run.py` | Pages without the window, for work on Apex itself. `--port`, `--restore FILE` |
 | `apex/db.py` | Tables, upgrades, transactions, history, numbering, settings |

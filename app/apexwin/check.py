@@ -147,12 +147,17 @@ def check(report):
         if not hasattr(Told, "Source"):
             raise RuntimeError("WebView2 does not say where a message is from, so the title bar buttons would do nothing")
         return f"WebView2 parts of pywebview load, {len(edgechromium.EdgeChrome.__dict__)} parts, {webview.__name__}"
+    def mac_window():
+        from . import macwindow
+        return f"{macwindow.ApexView.__name__} loads"
     for name, fn in (("Made-up records", records), ("Record keeper", keeper), ("Another PC joins", joined), ("Sign in over the link", signed_in), ("Pages over the link", pages), ("PDF and Excel over the link", papers), ("Start pages", start_pages), ("Closing", finish)):
         step(name, fn)
     report.write_text("\n".join(lines) + "\nThe window parts ended the program.\n", encoding="utf-8")      # replaced below unless they do
     if pc.WINDOWS:
         step("Window", window, must=False)
         step("Network rule can be read", lambda: "open" if pc.office_open() else "not open yet", must=False)
+    elif pc.MAC:
+        step("Window", mac_window)
     shutil.rmtree(tmp, ignore_errors=True)
     lines.append("Everything works." if not bad else "Not working: " + ", ".join(bad))
     report.write_text("\n".join(lines) + "\n", encoding="utf-8")

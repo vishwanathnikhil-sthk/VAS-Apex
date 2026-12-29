@@ -1,0 +1,13 @@
+# What the Mac program needs besides requirements.txt. Only to build it: the finished program carries everything.
+-r requirements.txt
+pywebview==5.4
+pyobjc-core==13.1
+pyobjc-framework-Cocoa==13.1
+pyobjc-framework-Quartz==13.1
+pyobjc-framework-WebKit==13.1
+pyobjc-framework-Security==13.1
+proxy_tools==0.1.0
+bottle==0.13.5
+typing_extensions==4.16.0
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.11

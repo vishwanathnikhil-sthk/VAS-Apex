@@ -53,7 +53,7 @@ class StartPages:
         app.jinja_env.trim_blocks = app.jinja_env.lstrip_blocks = True
         web._filters(app)
         app.secret_key = secrets.token_hex(24)
-        app.context_processor(lambda: {"user": None, "own_bar": self.own_bar, "version": __version__, "at": self.url(), "csrf": "", "crumb": None, "keep_drafts": True, "pc": pc.pc_name()})
+        app.context_processor(lambda: {"user": None, "own_bar": self.own_bar, "version": __version__, "at": self.url(), "csrf": "", "crumb": None, "keep_drafts": True, "pc": pc.pc_name(), "on_mac": pc.MAC})
 
         @app.before_request
         def mine():

@@ -1,6 +1,6 @@
-APEX 1.2.10 - how to set it up
+APEX 1.3.0 - how to set it up
 
-Apex is a program for Windows 10 and 11. It opens in its own window. Nothing is on the web, and no browser is used.
+Apex is a program for Windows 10 and 11. For a Mac, read README-MAC.txt. It opens in its own window. Nothing is on the web, and no browser is used.
 One PC is the main PC and keeps the records. Every other PC runs the same program and joins it over the office network.
 There is nothing else to install.
 
@@ -10,7 +10,7 @@ Already using 0.3.0? Read "To get a newer version later". Using 0.1.0 or 0.2.0? 
 THE MAIN PC (about 10 minutes)
 
  1. Choose a PC that stays on during working hours. Use the same Windows user on it every day.
- 2. Right-click Apex.zip, choose Extract All, and extract it to C:\Apex 1.2.10. Do not run it from inside the zip.
+ 2. Right-click Apex.zip, choose Extract All, and extract it to C:\Apex 1.3.0. Do not run it from inside the zip.
  3. Open the Apex folder in it and double-click Apex.
     If Windows says "Windows protected your PC", press More info, then Run anyway. Apex is not signed yet, so Windows asks once.
  4. Press Keep The Records Here.

@@ -1,5 +1,12 @@
 # What's new in Apex
 
+## 1.3.0, 29-Dec-2026: Apex on a Mac
+
+**Two versions for the Mac.** One is for Apple silicon and one for Intel processors. They need macOS 13.3 or newer. A Mac can be the main PC or join one, and works together with Windows PCs. README-MAC.txt says how to install it.
+**What is as on a Mac.** The window has the Mac's own title bar and menus, and a file is saved through the Mac's own save box. The Tools menu has Apex Practice, Apex Setup and Close Apex On This Mac.
+**How they are built.** GitHub builds both on its own Macs: Actions, Mac Versions, Run workflow. HOW TO BUILD.txt has the steps.
+**On Windows** nothing changes, except two sentences under Help and PCs that now also speak of a Mac. The layout of the records is not changed. The program is not signed with Apple yet, so a Mac asks once for each version.
+
 ## 1.2.10, 28-Dec-2026: Corrections from two reviews of 1.2.9
 
 **The other 1.2.8.** Two versions were called 1.2.8. 1.2.9 was built on the one with the new print wording, so the corrections of the other were missing. They are back. In the Cash Flow Forecast, an advance already received comes off measured work too. A PC that was removed gets the same refusal as one with a wrong join code. The build instructions name Python 3.13 and 3.14.
