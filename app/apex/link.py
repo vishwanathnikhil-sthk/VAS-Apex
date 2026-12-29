@@ -465,7 +465,11 @@ class Host:
 def _everyone():
     """The broadcast address of each network card, because Windows sends the general one out of one card only."""
     if sys.platform == "darwin":                                 # a Mac can take half a minute to look up its own name, but its cards say the address
-        got = subprocess.run(["/sbin/ifconfig"], capture_output=True, text=True).stdout      # noqa: S603 - the Mac's own list of its network cards
+        try:
+            got = subprocess.run(["/sbin/ifconfig"], capture_output=True, text=True, timeout=5).stdout      # noqa: S603 - the Mac's own list of its network cards
+        except (OSError, subprocess.SubprocessError):
+            LOG.exception("The network cards could not be listed")
+            got = ""
         return ["255.255.255.255", *dict.fromkeys(re.findall(r"broadcast ([\d.]+)", got))]
     try:
         mine = socket.gethostbyname_ex(socket.gethostname())[2]

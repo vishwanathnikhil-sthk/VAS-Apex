@@ -46,7 +46,7 @@ def test_the_mac_is_kept_awake_once(mac, monkeypatch):
         made = []
 
         def __init__(self, args, **_k):
-            self.args, self.ended = args, False
+            self.args, self.ended, self.waited = args, False, False
             Fake.made.append(self)
 
         def poll(self):
@@ -54,13 +54,16 @@ def test_the_mac_is_kept_awake_once(mac, monkeypatch):
 
         def terminate(self):
             self.ended = True
+
+        def wait(self, timeout):
+            self.waited = True
     monkeypatch.setattr(pc.subprocess, "Popen", Fake)
     pc.awake(False)
     pc.awake(True)
     pc.awake(True)
     assert len(Fake.made) == 1 and Fake.made[0].args[-1] == str(os.getpid())
     pc.awake(False)
-    assert Fake.made[0].ended and not pc._AWAKE
+    assert Fake.made[0].ended and Fake.made[0].waited and not pc._AWAKE
 
 
 @pytest.mark.skipif(os.name == "nt", reason="uses the file locks of a Mac")
@@ -94,9 +97,47 @@ def test_a_mac_asks_each_network_card(monkeypatch):
     assert link._everyone() == ["255.255.255.255", "10.0.7.255", "192.168.1.255"]
 
 
+@pytest.mark.parametrize("fault", [FileNotFoundError("ifconfig"), subprocess.TimeoutExpired("ifconfig", 5)])
+def test_the_main_pc_is_still_looked_for_without_the_list_of_cards(monkeypatch, fault):
+    def refuse(*_a, **_k):
+        raise fault
+    monkeypatch.setattr(link.sys, "platform", "darwin")
+    monkeypatch.setattr(link.subprocess, "run", refuse)
+    assert link._everyone() == ["255.255.255.255"]
+
+
+class FakeWindow:
+    def __init__(self, yes):
+        self.yes, self.closed = yes, False
+
+    def ask(self, _head, _text):
+        return self.yes
+
+    def close(self):
+        self.closed = True
+
+
+@pytest.mark.parametrize(("yes", "stops", "closed"), [(False, True, False), (True, True, True), (True, False, False)])
+def test_close_apex_on_this_mac(mac, monkeypatch, yes, stops, closed):
+    said, watched = [], []
+    monkeypatch.setattr(pc, "say", said.append)
+    monkeypatch.setattr(program.server, "stop", lambda data: stops)
+    monkeypatch.setattr(program.Desk, "_watch_on", lambda self, data: watched.append(data))
+    pc.keep({"use": "main"})
+    pc.with_windows(True)
+    starts = mac / "Library" / "LaunchAgents" / "com.vijethaarc.apex.plist"
+    desk = program.Desk()
+    desk.window = FakeWindow(yes)
+    desk.close_down()
+    assert desk.window.closed is closed and starts.exists() is not closed and desk.over.is_set() is closed
+    assert bool(watched) is bool(said) is (yes and not stops), "a record keeper that goes on is watched again"
+
+
 @on_mac
-def test_the_window(tmp_path):
-    """A page opens with the name of the Mac, an attachment is saved with the session of the page, over an older file, and a page that cannot be reached is told."""
+@pytest.mark.parametrize("screen", ["on a screen", "on no screen"])
+def test_the_window(tmp_path, screen):
+    """A page opens with the name of the Mac, an attachment is saved with the session of the page, over an older file, and a page that cannot be reached is told.
+    A place that cannot be written is told and does no harm. macOS says "no screen" for a window that is out of sight, and the menus are there all the same."""
     script = textwrap.dedent('''
         import http.server, sys, threading, time
         from pathlib import Path
@@ -118,8 +159,14 @@ def test_the_window(tmp_path):
         root = f"http://127.0.0.1:{srv.server_port}/"
         import Foundation
         from apexwin import macwindow as M
-        saved = out / "e.json"; saved.write_text("old")
-        M.where = lambda name: seen.update(name=name) or Foundation.NSURL.fileURLWithPath_(str(saved))
+        saved = out / "e.json"; saved.write_text("old"); folder = out / "taken"; folder.mkdir()
+        places = [None, folder, saved]; asked = []; said = []
+        def where(name):
+            asked.append(name); p = places.pop(0)
+            return p and Foundation.NSURL.fileURLWithPath_(str(p))
+        M.where = where
+        from apexwin import pc
+        pc.say = said.append
         lost = threading.Event()
         def wait(f):
             end = time.monotonic() + 30
@@ -128,21 +175,37 @@ def test_the_window(tmp_path):
                 time.sleep(.2)
             return True
         def told(url): seen["lost"] = url; lost.set()
+        def menus():                                           # the Mac wants its menus read by the main thread
+            seen["menus"] = [str(m.submenu().title()) for m in M.AppKit.NSApp.mainMenu().itemArray()]
         def ready(own):
             try:
                 seen["own"] = own; seen["page"] = wait(lambda: "ua" in seen); time.sleep(1)
                 seen["h1"] = win.win.evaluate_js("document.querySelector('h1').textContent")
-                win.go(root + "file"); seen["saved"] = wait(lambda: saved.exists() and "new" in saved.read_text())
+                M.AppHelper.callAfter(menus); wait(lambda: "menus" in seen)
+                win.go(root + "file"); wait(lambda: len(asked) == 1); time.sleep(2); seen["said on cancel"] = list(said)
+                win.go(root + "file"); wait(lambda: len(asked) == 2); wait(lambda: said); seen["said"] = list(said)
+                win.go(root + "file"); seen["name"] = asked[0]; seen["saved"] = wait(lambda: saved.exists() and "new" in saved.read_text())
                 srv.shutdown(); srv.server_close(); win.go(root + "gone"); seen["told"] = lost.wait(30)
             finally:
                 win.close()
-        win = M.Window("Apex", root, ready, told, "Test Mac", False, [("Apex Practice", lambda: None)])
+        class Unseen:
+            def __init__(self, real): self.real = real
+            def screen(self): return None
+            def __getattr__(self, name): return getattr(self.real, name)
+        class Win(M.Window):
+            def _shown(self):
+                if sys.argv[2] == "on no screen": self.win.native = Unseen(self.win.native)
+                super()._shown()
+        win = Win("Apex", root, ready, told, "Test Mac", False, [("Apex Practice", lambda: None)])
         win.run()
         (out / "seen.txt").write_text(repr(seen))
     ''')
-    p = subprocess.run([sys.executable, "-c", script, str(tmp_path)], cwd=ROOT, env={**os.environ, "PYTHONPATH": str(ROOT)}, timeout=180, capture_output=True, text=True)
+    p = subprocess.run([sys.executable, "-c", script, str(tmp_path), screen], cwd=ROOT, env={**os.environ, "PYTHONPATH": str(ROOT)}, timeout=180, capture_output=True, text=True)
     assert (tmp_path / "seen.txt").exists(), p.stderr[-3000:]
     d = eval((tmp_path / "seen.txt").read_text())      # noqa: S307 - written by the script above
+    assert "told" in d, (d, p.stderr[-2500:])
     assert d["ua"].endswith("ApexOnMac (Test Mac)") and d["h1"] == "Hello" and d["own"] is False, d
+    assert "Edit" in d["menus"] and "Tools" in d["menus"], d
+    assert d["said on cancel"] == [] and len(d["said"]) == 1 and "e.json" not in d["said"][0] and "taken" in d["said"][0], d
     assert d["saved"] and d["name"] == "e.json" and d["cookie"] == "apex=signed", d
     assert d["told"] and d["lost"].endswith("/gone"), d

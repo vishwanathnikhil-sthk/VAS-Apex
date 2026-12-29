@@ -15,9 +15,12 @@ from PyObjCTools import AppHelper
 from webview.menu import Menu, MenuAction
 from webview.platforms import cocoa
 
+from . import pc
+
 LOG = logging.getLogger("apex.window")
 MIN_W, MIN_H = 800, 560
 AWAY = (-1001, -1003, -1004, -1005, -1009)      # timed out, not found, not reached, cut off, no network
+STOPPED = -999                                  # the person pressed Cancel, or the file was refused here
 Base, Host = cocoa.BrowserView, cocoa.BrowserView.WebKitHost
 _NOW = {"lost": lambda url: None, "saver": None, "name": "", "keep": True}      # what the one window of this process uses
 
@@ -29,17 +32,29 @@ def where(name):
     return box.URL() if box.runModal() == AppKit.NSModalResponseOK else None
 
 
+def tell(text):
+    """In the background, so the window does not stand still behind the message."""
+    threading.Thread(target=pc.say, args=(text,), daemon=True).start()
+
+
 class ApexSaver(Base.DownloadDelegate):
     """Asks where a file goes, then lets the web view fetch it, so it has the session of the page."""
 
     def download_decideDestinationUsingResponse_suggestedFilename_completionHandler_(self, download, response, name, handler):
         url = where(name)
-        if url is not None and os.path.exists(url.path()):                    # the person has said Replace; the web view itself does not replace
-            os.remove(url.path())
-        handler(url)
+        try:
+            if url is not None and os.path.exists(url.path()):                # the person has said Replace; the web view itself does not replace
+                os.remove(url.path())
+        except OSError:
+            LOG.exception("The older file could not be replaced")
+            tell(f"{os.path.basename(url.path())} could not be replaced. It may be locked or in use. Save the file with another name.")
+            url = None
+        handler(url)                                                          # always, as the web view waits for it
 
     def download_didFailWithError_resumeData_(self, download, error, data):
         LOG.error("A file could not be saved: %s", error)
+        if error.code() != STOPPED:
+            tell("The file could not be saved. Check that the folder can be written to and that the disk has space, then try again.")
 
 
 class ApexDelegate(Base.BrowserDelegate):
@@ -131,7 +146,9 @@ class Window:
     def _fit(self):
         """The whole screen without the menu bar and the Dock, and the menu that copy and paste need."""
         window = self.win.native
-        window.setFrame_display_(window.screen().visibleFrame(), True)
+        screen = window.screen() or AppKit.NSScreen.mainScreen()              # a window out of sight, or a screen that is off, has none
+        if screen:
+            window.setFrame_display_(screen.visibleFrame(), True)
         edit = AppKit.NSMenu.alloc().initWithTitle_("Edit")
         for words, what, key in (("Undo", "undo:", "z"), ("Redo", "redo:", "Z"), ("Cut", "cut:", "x"), ("Copy", "copy:", "c"), ("Paste", "paste:", "v"), ("Select All", "selectAll:", "a"), ("Reload Page", "reload:", "r"), ("Close Window", "performClose:", "w")):
             edit.addItemWithTitle_action_keyEquivalent_(words, what, key)

@@ -67,10 +67,12 @@ class Desk:
         """From the Tools menu on a Mac, as Close Apex On This PC does on Windows."""
         if not self.window.ask("Close Apex on this Mac?", "It remains closed until it is opened here again, and until then other PCs cannot use it."):
             return
-        self.over.set()
         self.watching.set()                                    # or it would start the record keeper again
         if stop_keeper():
+            self.over.set()
             self.window.close()
+        else:
+            self._watch_on(pc.data_folder())
 
     def ready(self, own_bar):
         self.pages.own_bar = own_bar

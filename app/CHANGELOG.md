@@ -1,5 +1,12 @@
 # What's new in Apex
 
+## 1.3.1, 29-Dec-2026: corrections on a Mac
+
+**Saving a file.** When the older file could not be replaced, Apex closed by itself. Now it says so and remains open. It also says when a file cannot be saved for another reason, such as a full disk.
+**Close Apex On This Mac.** When the records could not be closed, the window stopped looking after them. Now it goes on, as before the menu was used.
+**Small ones.** The window opens with its Edit menu also when the Mac's screen is off. The main PC is still looked for when the Mac cannot list its network cards. The helper that keeps the Mac awake is put away fully.
+**On Windows** nothing changes, and the layout of the records is not changed. docs/BUGS-FIXED.md has the list.
+
 ## 1.3.0, 29-Dec-2026: Apex on a Mac
 
 **Two versions for the Mac.** One is for Apple silicon and one for Intel processors. They need macOS 13.3 or newer. A Mac can be the main PC or join one, and works together with Windows PCs. README-MAC.txt says how to install it.

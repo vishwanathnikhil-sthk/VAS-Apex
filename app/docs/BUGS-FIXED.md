@@ -1,3 +1,18 @@
+# Corrected in 1.3.1
+
+These come from a review of 1.3.0, the first version for the Mac, and from checking it. The tests are in `tests/test_mac.py`.
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 1 | Saving a file on a Mac (MAC-01) | When the older file could not be removed, the whole program ended | The save is ended properly and a message says why |
+| 2 | Saving a file on a Mac | Any other fault, such as a full disk, was only written to the log | A message says so. Cancel says nothing |
+| 3 | The window on a Mac (MAC-02) | Without a screen, such as when it is off, the size and the Edit menu were not set | The main screen is taken. Without one the size stays as it is, and the menu is there |
+| 4 | Keeping the Mac awake (MAC-03) | The ended helper stayed in the list of processes | It is waited for |
+| 5 | Looking for the main PC (MAC-04) | A fault of `ifconfig` ended the search, and it had no time limit | Five seconds at most, then the general address is used |
+| 6 | Close Apex On This Mac | When the records did not close, the window no longer started them again after a fault | It goes on watching them |
+
+Not changed: the main menu (MAC-05), because pywebview makes it before Apex adds to it. The kinds of processor (MAC-06), because a Mac has only these two and the build should stop on any other.
+
 # Corrected in 1.2.10
 
 These come from two reviews of 1.2.9. The tests are in `tests/test_review_1210.py`, and the answer to each point is in `docs/REVIEW-1.2.10.md`.
