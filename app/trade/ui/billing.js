@@ -403,7 +403,7 @@ function renderBills() {
     (!q || [r.doc_no, r.customer, r.so_no, r.subject, r.inv_no, r.rv_no, r.ref].join(' ').toLowerCase().includes(q)));
   $('#bKpis').innerHTML = R.kpis(rows).map(([l, v]) => `<div class="kpi"><div class="l">${esc(l)}</div><div class="v">${v}</div></div>`).join('');
   $('#bIssues').innerHTML = BL.issues.length ? `<div class="alert warn"><b>Shared-folder checks:</b><ul>${BL.issues.slice(0, 12).map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>` : '';
-  $('#bTable tbody').innerHTML = rows.map(r => `<tr data-id="${r.id}"${r.status === 'Cancelled' ? ' class="cancelled"' : ''}>${R.row(r).map((c, i) => `<td${R.nums.includes(i) ? ' class="num"' : ''}>${c}</td>`).join('')}
+  $('#bTable tbody').innerHTML = rows.map(r => `<tr data-id="${esc(r.id)}"${r.status === 'Cancelled' ? ' class="cancelled"' : ''}>${R.row(r).map((c, i) => `<td${R.nums.includes(i) ? ' class="num"' : ''}>${c}</td>`).join('')}
     <td class="act"><button class="btn sm" data-bact="pdf">PDF</button><button class="btn sm" data-bact="open">Open</button><button class="iconbtn" data-bact="more" title="More">⋯</button></td></tr>`).join('');
   $('#bEmpty').innerHTML = R.empty; $('#bEmpty').classList.toggle('hidden', rows.length > 0);
 }

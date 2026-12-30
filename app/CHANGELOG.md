@@ -1,5 +1,14 @@
 # What's new in Apex
 
+## 1.4.3, 30-Dec-2026: corrections from an outside review
+
+**Only the Owner reopens.** A won or lost quotation, a closed sales order and a closed vendor PO can be reopened by the Owner only, as the list of rights says. An Admin could do it too until now.
+**A removed PC stays out.** With records in OneDrive, once a PC has been removed, a PC that is new to the office waits until the Owner or an Admin approves it under PCs. The PCs in the list go on as before.
+**Accounts.** A payment uses the advance of its own project first. An advance that was cancelled in the same period is not in GSTR-1. Retention and credit notes go to the nearest paisa. Bills of a closed month stay as they are after an upgrade. The forecast takes advances off without their GST, so it shows a little more to come in, and to go out, than before.
+**Records in OneDrive.** A photo or PDF that was open is sent with the next round. A damaged file in the folder no longer stops every PC. Set Aside lists only what was not sent. A change that fails leaves the PC as it was.
+**Restoring.** When a PDF is open while a backup is restored, Apex says that the records are restored and which files are not.
+**Small ones.** Limits on the office link, serial numbers and units with special signs, inspection requests with a wrong date, checklists that were changed meanwhile, and downloads on a Mac. The layout of the records is not changed. docs/REVIEW-1.4.2.md answers each point of the review.
+
 ## 1.4.2, 30-Dec-2026: more corrections of records in OneDrive
 
 **Being told.** When work of a PC was put in Set Aside and another PC had the records by then, the first PC did not say so until it opened the records itself. Now it says so within seconds.

@@ -72,7 +72,8 @@ fi
 echo
 echo "Building Apex and testing it - takes 2-5 minutes..."
 "$VENV/bin/python" "$HERE/app/tools/build_mac.py" --work "$CACHE/work" || fail
-made="$(ls "$CACHE"/work/Apex-*.dmg)" || fail
+made="$(ls -t "$CACHE"/work/Apex-*.dmg | head -n 1)"      # the newest, when an earlier build left one
+[ -n "$made" ] || fail
 mv -f "$made" "$HERE/" || fail
 rm -rf "$CACHE/work"
 

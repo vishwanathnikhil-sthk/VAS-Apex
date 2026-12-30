@@ -104,8 +104,8 @@ async function pickQuote(title, customer, allowAll) {
   const same = r => !!cust && (r.customer || '').trim().toLowerCase() === cust;
   list.sort((a, b) => (same(b) - same(a)) || (Number(b.status === 'Won') - Number(a.status === 'Won')) || (b.date > a.date ? 1 : -1));
   let pick = (list.find(same) || {}).id || null;
-  const card = r => `<label class="qcard${r.id === pick ? ' on' : ''}" data-qid="${r.id}">
-      <input type="radio" name="pq" value="${r.id}"${r.id === pick ? ' checked' : ''}>
+  const card = r => `<label class="qcard${r.id === pick ? ' on' : ''}" data-qid="${esc(r.id)}">
+      <input type="radio" name="pq" value="${esc(r.id)}"${r.id === pick ? ' checked' : ''}>
       <div class="qc-main"><div class="qc-top"><b>${esc(r.quote_no)}</b>${soChipQuote(r.status)}${same(r) ? '<span class="chip ok">Same Customer</span>' : ''}${r.so_no ? `<span class="chip">SO ${esc(r.so_no)}</span>` : ''}</div>
         <div class="qc-cust">${esc(r.customer || '(no customer)')}</div>
         <div class="qc-sub">${esc(r.subject || '')}</div></div>
@@ -208,7 +208,7 @@ function renderOrders() {
   $('#oKpis').innerHTML = [['Sales orders', rows.length], ['Order book (open, taxable)', '₹ ' + money(sum(live, 'taxable'))], ['Billed (taxable)', '₹ ' + money(sum(live, 'billed_value'))],
   ['Balance to bill', '₹ ' + money(sum(live, 'balance_value'))], ['Delivery due in 15 days', due]].map(([l, v]) => `<div class="kpi"><div class="l">${esc(l)}</div><div class="v">${v}</div></div>`).join('');
   $('#oIssues').innerHTML = DD.issues.length ? `<div class="alert warn"><b>Shared-folder checks:</b><ul>${DD.issues.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>` : '';
-  $('#oTable tbody').innerHTML = rows.map(r => `<tr data-id="${r.id}">
+  $('#oTable tbody').innerHTML = rows.map(r => `<tr data-id="${esc(r.id)}">
     <td style="white-space:nowrap"><span class="qno" data-oact="view">${esc(r.doc_no)}</span>${r.amendment ? ` <span class="small muted">A${r.amendment}</span>` : ''}${r.duplicate_no ? ' <span class="flag-dup">DUPLICATE No.</span>' : ''}${r.conflict_copy ? ' <span class="flag-dup">SYNC COPY</span>' : ''}</td>
     <td style="white-space:nowrap">${dfmt(r.date)}</td>
     <td>${esc(r.customer)}${r.subject ? `<div class="small muted" style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.subject)}</div>` : ''}</td>
@@ -274,7 +274,7 @@ function _renderOrderView() {
   </div></details>${o.status_reason ? `<div class="alert warn small">${esc(o.status)}: ${esc(o.status_reason)}</div>` : ''}${o.order_notes ? `<div class="small muted" style="margin-top:8px">Notes: ${esc(o.order_notes)}</div>` : ''}`;
   $('#ovTotals').textContent = `Ordered ₹ ${money(lines.totals.ordered_value)} · billed ₹ ${money(lines.totals.billed_value)} · balance ₹ ${money(lines.totals.balance_value)} (taxable)`;
   $('#ovLines tbody').innerHTML = lines.rows.map(r => r.type === 'section' ? `<tr class="ovsec"><td colspan="9">${esc(r.desc)}</td></tr>` :
-    `<tr><td>${r.sno}</td><td>${esc(r.desc)}</td><td class="small">${esc([r.make, r.model].filter(Boolean).join(' / '))}</td><td class="num">${esc(r.ordered)} <span class="muted small">${esc(r.unit)}</span></td>
+    `<tr><td>${esc(r.sno)}</td><td>${esc(r.desc)}</td><td class="small">${esc([r.make, r.model].filter(Boolean).join(' / '))}</td><td class="num">${esc(r.ordered)} <span class="muted small">${esc(r.unit)}</span></td>
     <td class="num">${esc(r.bought)}${Number(r.draft) ? `<div class="muted small" title="On draft POs not yet issued to the vendor">+${esc(r.draft)} on draft PO</div>` : ''}</td><td class="num${Number(r.to_buy) ? ' warnc' : ''}">${esc(r.to_buy)}</td><td class="num">${esc(r.billed)}</td><td class="num${r.over_billed ? ' errc' : ''}">${esc(r.balance)}</td><td class="num">${money(r.value)}</td></tr>`).join('')
     || '<tr><td colspan="9" class="empty">No lines.</td></tr>';
   $('#ovDocs').innerHTML = docs.length ? `<table class="tbl"><thead><tr><th style="top:0">Document</th><th style="top:0">No.</th><th style="top:0">Date</th><th style="top:0">Status</th><th class="num" style="top:0">Total (₹)</th></tr></thead><tbody>${docs.map(x => `<tr><td>${esc(x.label)}</td><td><a href="#" data-opendoc="${esc(x.id)}" data-kind="${esc(x.kind)}">${esc(x.doc_no)}</a></td><td>${dfmt(x.date)}</td><td>${esc(x.status)}</td><td class="num">${money(x.total)}</td></tr>`).join('')}</tbody></table>`

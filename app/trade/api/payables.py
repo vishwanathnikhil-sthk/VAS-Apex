@@ -222,6 +222,9 @@ class PayablesMixin:
             gone = (b or {}).get("retention_releases") or []
             if not gone or b.get("status") != "Booked":
                 raise StorageError("No retention release to cancel on this bill.")
+            lock = self._period_lock()
+            if lock and str(gone[-1].get("date") or "") <= lock:
+                raise StorageError("This release is dated in a month that is closed. Ask the Owner to reopen the month.")
             row = next(r for r in AP.payables([b], self._all_vpays(), debits=self._ap_debits()) if r["id"] == did)
             if D(row["balance"]) < D(gone[-1]["amount"]):
                 raise StorageError("This release is paid already. Cancel the payment first.")

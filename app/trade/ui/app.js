@@ -297,7 +297,7 @@ function renderRegister() {
   const ent = id => (S.init.entities.find(e => e.id === id) || {}).short || id;
   $('#regTable tbody').innerHTML = rows.map(r => {
     const expired = r.expired;
-    return `<tr data-id="${r.id}">
+    return `<tr data-id="${esc(r.id)}">
       <td style="white-space:nowrap"><span class="qno" data-act="open">${esc(r.quote_no || '(no number)')}</span>${r.duplicate_no ? ' <span class="flag-dup" title="Same number exists twice">DUPLICATE No.</span>' : ''}${r.conflict_copy ? ' <span class="flag-dup">SYNC COPY</span>' : ''}</td>
       <td style="white-space:nowrap">${dfmt(r.date)}</td>
       <td>${esc(r.customer)}${r.contact ? `<div class="small muted">${esc(r.contact)}</div>` : ''}</td>

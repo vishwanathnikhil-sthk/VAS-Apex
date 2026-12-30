@@ -134,6 +134,8 @@ def tick(con, user, wid, f):
     """The checklist, by the person doing the task."""
     with tx(con):
         w = get(con, user, wid)
+        if f.get("rev"):                                          # a page opened before the list was changed would tick the wrong lines
+            same_rev(w, f.get("rev"), "task")
         if user["id"] != w["owner_id"] or w["status"] not in ("Assigned", "In Progress", "On Hold"):
             raise Problem("Only the person the task is assigned to can update its checklist.")
         rows, on = json.loads(w["checklist"]), set(_list(f, "ok"))

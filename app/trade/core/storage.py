@@ -258,8 +258,17 @@ class FileLock:
             if time.time() - st.st_mtime > self.BREAK_STALE:
                 aside = f"{brk}.{self.token[:8]}"
                 os.replace(brk, aside)                   # one PC gets it; if it turns out to be a fresh one, it goes back
-                if os.stat(aside).st_mtime != st.st_mtime and not os.path.exists(brk):
-                    os.replace(aside, brk)
+                if os.stat(aside).st_mtime != st.st_mtime:
+                    with open(aside, "rb") as f:
+                        words = f.read()
+                    try:                                 # made only when there is none: a third PC may have made its own by now
+                        fd = os.open(brk, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                        try:
+                            os.write(fd, words)
+                        finally:
+                            os.close(fd)
+                    finally:
+                        os.remove(aside)
                     return
                 os.remove(aside)
                 log_storage(f"lock {os.path.basename(self.path)}: an abandoned break file was removed")
@@ -1064,7 +1073,8 @@ class SharedStore:
             for k, most in (("status_history", 50), ("approval_log", 30)):           # the record of who did what only grows: a changed or shortened one is not taken
                 was, sent = (disk or {}).get(k) or [], d.get(k)
                 sent = [x for x in sent if isinstance(x, dict)] if isinstance(sent, list) else []
-                if len(was) < most and sent[:len(was)] != was or any(x.get("by") != self.user for x in sent[len(was):]):
+                gone = next((n for n in (range(3) if len(was) >= most else (0,)) if sent[:len(was) - n] == was[n:]), None)      # a full one loses its oldest entry for each new one, and no step adds more than two
+                if gone is None or gone and len(sent) < most or any(x.get("by") != self.user for x in sent[len(was) - gone:]):
                     sent = was
                 if sent or k in d:
                     d[k] = sent

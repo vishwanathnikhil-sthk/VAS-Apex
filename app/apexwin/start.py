@@ -167,6 +167,8 @@ class StartPages:
             try:
                 look, err = s.look(), None
                 look["why"] = s.why(look) if look["state"] in ("held", "coming") else ""
+            except shared.Elsewhere as e:                      # what a turn says cannot be read: the person may go on all the same
+                look, err = {"why": str(e), "who": "the other PCs"}, None
             except Problem as e:
                 look, err = {}, str(e)
             return render_template("take.html", look=look, err=err)

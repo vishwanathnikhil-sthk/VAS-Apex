@@ -208,7 +208,7 @@ def access_rows(team, signins, role_label, sod, today=None):
         if active and "admin" in roles:
             admins += 1
         rows.append({"id": u.get("id"), "name": u.get("name") or "", "username": u.get("username") or "",
-                     "email": u.get("email") or "", "active": bool(active), "roles": [role_label(r) for r in roles],
+                     "email": u.get("email") or "", "active": bool(active), "roles": [role_label(r) for r in roles if r != "deputy"],
                      "last_sign_in": last, "days": age, "pcs": len(u.get("pcs") or []), "notes": notes})
     if admins > 3:
         flags.append(f"{admins} people are Admin. Keep Admin to the few who manage Apex.")

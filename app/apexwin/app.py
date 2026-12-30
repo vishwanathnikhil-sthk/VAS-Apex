@@ -149,8 +149,15 @@ class Desk:
                         self._watch_on(pc.data_folder())
                         raise Trouble("Apex on this PC did not close, so this PC is still the main PC. Restart it and try again.")
                     raise Trouble("Apex on this PC did not close, so nothing was changed. Restart it and try again.")
-                pc.with_windows(False)
-            url = self._join(conf["main"])
+            try:
+                url = self._join(conf["main"])
+            except BaseException:                              # it stays what it was, and goes on
+                if was.get("use") == "main":
+                    self._watch_on(pc.data_folder())
+                elif was.get("use") == "shared":
+                    self._follow(was)
+                raise
+            pc.with_windows(False)
         else:
             if was.get("use") == "shared":
                 self._end_sharing(was)
@@ -351,8 +358,10 @@ class Desk:
             return
         held, s = self._own_turn(conf)
         with contextlib.closing(held):
-            s.end(f"{pc.pc_name()} is the main PC now. Join it with a join code.")
-            s.close()
+            try:
+                s.end(f"{pc.pc_name()} is the main PC now. Join it with a join code.")
+            finally:
+                s.close()                                      # or the turn would stay with this PC, and no other could go on
 
     def _leave(self):
         if self.guest:
@@ -405,7 +414,7 @@ class Desk:
                 backup.restore(file, data / "apex.db", papers=papers)
             except (OSError, ValueError, sqlite3.Error, zlib.error) as e:
                 LOG.exception("Restore failed")
-                problem = f"The backup could not be restored. {e}"
+                problem = str(e) if isinstance(e, backup.PapersHeld) else f"The backup could not be restored. {e}"
             finally:
                 held.close()
         if problem and goes_on:
@@ -430,7 +439,7 @@ class Desk:
                 except (OSError, ValueError, sqlite3.Error, zlib.error) as e:
                     LOG.exception("Restore failed")
                     self._follow(conf)
-                    return f"The backup could not be restored. {e}"
+                    return str(e) if isinstance(e, backup.PapersHeld) else f"The backup could not be restored. {e}"
 
     def lost(self, url):
         """A page could not be reached and the window shows an empty error page."""

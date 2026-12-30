@@ -35,6 +35,10 @@ class Wait(db.Problem):
     """Something this document leans on is not posted yet. It is tried again after the others."""
 
 
+class Closed(Exception):  # noqa: N818 - not an error: the document stays as it was posted in a closed month
+    """(kind, record number)"""
+
+
 class Bridge:
     def __init__(self, path, trade=None):
         self.path, self.trade, self._back, self._late = path, trade, None, ""
@@ -140,6 +144,10 @@ class Bridge:
                         con.execute("INSERT INTO mirror (folder, ext, ref_id, sig, ver, number, problem, at) VALUES (?,?,?,?,?,?,'',?) ON CONFLICT(folder, ext) DO UPDATE SET ref_id = excluded.ref_id, sig = excluded.sig, ver = excluded.ver, number = excluded.number, problem = '', at = excluded.at",
                                     (f, i, ref, sig, ver(d), name_of(d), now()))
                     stuck = 0
+                except Closed as e:                               # nothing of it is changed, so the lists here agree with what was posted
+                    LOG.warning("Retained as posted in a closed period: %s %s", *e.args)
+                    con.execute("UPDATE mirror SET ver = ?, problem = '', at = ? WHERE folder = ? AND ext = ?", (ver(d), now(), f, i))
+                    stuck = 0
                 except Wait as e:
                     stuck += 1
                     if stuck <= len(todo):
@@ -166,9 +174,10 @@ class Bridge:
             return sig
         shut = books.get_setting(con, "books")["locked_to"]
         if make and shut and self._posted(con, kind, ref) and facts_date(facts) <= shut:
-            if not self._late or details:                         # only looked at again after an upgrade: a closed month stays as it was closed
-                LOG.warning("Retained as posted in a closed period: %s %s", kind, ref)
+            if details:                                           # these are saved, and no figure of the bill is another one
                 return old["sig"] if old else sig
+            if not self._late:                                    # only looked at again after an upgrade: a closed month stays as it was closed
+                raise Closed(kind, ref)
             raise db.Problem(f"It is dated in a month that is closed (up to {books.show_date(shut)}). Correct it with a credit or debit note dated now, or ask the Owner to reopen the month.")
         for (eid, dated) in con.execute("SELECT id, dated FROM entries WHERE kind = ? AND ref_id = ? AND reverses IS NULL AND id NOT IN (SELECT reverses FROM entries WHERE reverses IS NOT NULL)", (kind, ref)).fetchall():
             # it must be matched again by a person. A statement of a closed month stays matched as it was closed: the entry it shows did happen, and what takes it back is dated now

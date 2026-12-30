@@ -4,6 +4,7 @@ pywebview does most of it. What is added here: a cookie store for each kind of w
 pages that cannot be reached, the Edit menu, and the few things that Windows has as separate files beside Apex.exe."""
 import logging
 import os
+import secrets
 import threading
 
 import AppKit
@@ -37,21 +38,50 @@ def tell(text):
     threading.Thread(target=pc.say, args=(text,), daemon=True).start()
 
 
+_OLDER = {}                                     # for each download that replaces a file: (that file under another name, where it was)
+
+
+def make_way(download, path):
+    """The web view does not replace a file, so the older one gets another name until the new one is there."""
+    if os.path.isdir(path):
+        raise IsADirectoryError(path)
+    older = f"{path}.{secrets.token_hex(4)}.older"
+    os.replace(path, older)
+    _OLDER[hash(download)] = older, path
+
+
+def ended(download, saved):
+    """The older file goes when the new one is there, and comes back when it is not."""
+    older, path = _OLDER.pop(hash(download), (None, None))
+    if older:
+        try:
+            if saved:
+                os.remove(older)
+            else:
+                os.replace(older, path)
+        except OSError:
+            LOG.exception("The older file is still there, as %s", older)
+
+
 class ApexSaver(Base.DownloadDelegate):
     """Asks where a file goes, then lets the web view fetch it, so it has the session of the page."""
 
     def download_decideDestinationUsingResponse_suggestedFilename_completionHandler_(self, download, response, name, handler):
         url = where(name)
         try:
-            if url is not None and os.path.exists(url.path()):                # the person has said Replace; the web view itself does not replace
-                os.remove(url.path())
+            if url is not None and os.path.exists(url.path()):                # the person has said Replace
+                make_way(download, str(url.path()))
         except OSError:
             LOG.exception("The older file could not be replaced")
             tell(f"{os.path.basename(url.path())} could not be replaced. It may be locked or in use. Save the file with another name.")
             url = None
         handler(url)                                                          # always, as the web view waits for it
 
+    def downloadDidFinish_(self, download):
+        ended(download, True)
+
     def download_didFailWithError_resumeData_(self, download, error, data):
+        ended(download, False)
         LOG.error("A file could not be saved: %s", error)
         if error.code() != STOPPED:
             tell("The file could not be saved. Check that the folder can be written to and that the disk has space, then try again.")

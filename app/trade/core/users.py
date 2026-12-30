@@ -134,13 +134,16 @@ class _Labels(dict):
 ROLE_LABEL = _Labels()
 
 
+WITHHELD = {"reopen"}      # an Apex Admin has every right of Compass's admin but this one, which is the Owner's (apex/access.py). The mark is "deputy" beside "admin"
+
+
 def funcs_for(roles):
     out = set()
     for r in roles or []:
         rd = role_def(r)
         if rd:
             out |= set(rd["funcs"])
-    return out
+    return out - WITHHELD if "deputy" in (roles or []) else out
 
 
 def has(roles, func):

@@ -14,7 +14,7 @@ from .books import CREDITS, CUST_ADVANCE, CUSTOMERS, GST_TDS_IN, HQ, OUT, PAYABL
 from .db import Problem, get_setting, log, next_number, now, today, tx
 from .plan import D, line_weights, live, order_lines, worth
 from .rules.calc import D0, D100, STATES, financial_year, to_dec
-from .rules.pricing import inr, paise
+from .rules.pricing import inr, paise, whole
 from .sales import as_id, choice, day, hsn, number, one, same_rev, show_date, text
 from .words import official
 
@@ -85,7 +85,7 @@ def _figures(con, cust, lines, ret_pct, advance):
     intra = get_setting(con, "company")["gstin"][:2] == cust["pos"]
     c, s, i, table = gst([(x["amount"], x["gst_pct"]) for x in lines], intra)
     rnd, grand = to_rupee(base + c + s + i)
-    ret = int(base * to_dec(ret_pct) / D100)
+    ret = whole(base * to_dec(ret_pct) / D100)
     if ret + advance > grand:
         raise Problem("Retention and advance adjustment exceed the bill value.")
     return {"taxable": base, "cgst": c, "sgst": s, "igst": i, "round_off": rnd, "grand": grand, "retention": ret, "advance": advance, "table": table, "to_pay": grand - ret - advance}
@@ -267,7 +267,9 @@ def save_credit(con, user, inv_id, f, rows):
                 full = to_dec(x["qty"])
                 if q0 + q > full:
                     raise Problem(f"Only {full - q0:f} is left to credit on {x['descr'][:50]}.")
-                amt = x["amount"] - a0 if q0 + q == full else int(x["amount"] * q / full)
+                amt = x["amount"] - a0 if q0 + q == full else min(whole(x["amount"] * q / full), x["amount"] - a0)
+                if amt <= 0:
+                    raise Problem(f"{x['descr'][:50]}: earlier credit notes already cover its full amount, or this quantity is worth less than a paisa.")
             if a0 + amt > x["amount"] or amt <= 0:
                 raise Problem(f"The amount exceeds the balance on {x['descr'][:50]}.")
             out.append({**x, "qty": f"{q:f}", "amount": amt})
@@ -611,6 +613,11 @@ def _spread(con, side, party, k, i, amount):
     return share(amount, room)
 
 
+def _of_bills(con, mid):
+    """The projects of the bills that a payment settles."""
+    return {r[0] for r in con.execute("SELECT DISTINCT l.project_id FROM money_for f JOIN entry_lines l ON l.doc_kind = f.doc_kind AND l.doc_id = f.doc_id WHERE f.money_id = ? AND f.doc_kind NOT IN ('advance', 'spend', 'refund') AND l.project_id IS NOT NULL", (mid,))}
+
+
 def _post_money(con, user, mid, approver):
     m = one(con, "moneys", mid, "payment")
     side, sign = m["kind"], 1 if m["kind"] == "Receipt" else -1
@@ -641,7 +648,11 @@ def _post_money(con, user, mid, approver):
             held = {x: v_ for x, v_ in held.items() if v_ > 0}
             if -a > sum(held.values()):
                 raise Problem("The advance has been fully adjusted. Reverse this entry and record it again.")
-            out += [ln(x[0], x[1], sign * p, x[2], party, ("advance", x[3])) for x, p in share(-a, held).items()]
+            own = _of_bills(con, mid)                               # the advances of the projects of these bills first, then the others
+            first = {x: v_ for x, v_ in held.items() if x[3] in own}
+            take = min(-a, sum(first.values()))
+            for n, room in ((take, first), (-a - take, {x: v_ for x, v_ in held.items() if x not in first})):
+                out += [ln(x[0], x[1], sign * p, x[2], party, ("advance", x[3])) for x, p in share(n, room).items() if p] if n else []
         else:
             proj = con.execute("SELECT project_id FROM entry_lines WHERE doc_kind = ? AND doc_id = ? AND party_kind = ? LIMIT 1", (k, r["doc_id"], m["party_kind"])).fetchone()
             out += [ln(x[1], x[0], -sign * p, proj[0] if proj else None, party, (k, r["doc_id"])) for x, p in _spread(con, side, party, k, r["doc_id"], a).items()]

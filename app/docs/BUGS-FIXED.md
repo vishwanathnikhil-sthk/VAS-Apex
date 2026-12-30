@@ -1,3 +1,27 @@
+# Corrected in 1.4.3
+
+These come from an outside review of 1.4.2. `docs/REVIEW-1.4.2.md` answers each of its 34 points, also those that were declined. The tests are in `tests/test_review_142.py` and at the end of `tests/test_shared.py`.
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 1 | PCs, records in OneDrive (RV-01) | A removed PC could join again as a new one | After a removal, a new PC waits for approval |
+| 2 | Closed months (RV-02) | After an upgrade that counts in another way, a bill of a closed month changed in the lists while its entry stayed | Both stay |
+| 3 | Payments (RV-03) | An advance of another project could be used first | That of the project of the bill comes first |
+| 4 | Sending (RV-04, RV-05) | A paper that was open was not sent until something else was saved. A fault while removing old files undid a sending | It is tried again. The sending stands |
+| 5 | Damaged file in `Turns` (RV-06) | Every PC stopped | The PC with the records goes on. Another one asks the person |
+| 6 | Set Aside (RV-08) | All work was listed when the other PC was only heard on the network | Only what was not sent |
+| 7 | Changing how a PC works (RV-09, RV-10, RV-24) | A step that failed left the PC half changed | It is as before |
+| 8 | Restore (RV-11) | A PDF that was open made it say that nothing was restored | It says what is restored and what is not |
+| 9 | Rights (RV-12) | An Admin could reopen what is finished | Only the Owner |
+| 10 | Link (RV-13, 14, 26, 28, 30, 31) | No limit for calls and connections, and the name of the PC came from the browser | Limits, and the link gives the name |
+| 11 | GSTR-1 (RV-16) | An advance cancelled in the same period was in 11A and 11B | In neither |
+| 12 | Amounts (RV-17) | Retention, credit notes and the GST of a vendor's credit note were cut to the paisa below | To the nearest one |
+| 13 | Record of who did what (RV-18) | When it was full, it could be replaced | Only the oldest entries make room |
+| 14 | Documents (RV-19 to RV-21) | A unit with `&` or `<` stopped the challan. A refused inspection request used a number | Corrected |
+| 15 | Sign Out and Sign Out Other Sessions (RV-29) | The state of those windows was kept for hours | It goes with the sign-in |
+| 16 | Files (RV-22, 23, 25, 27) | Small gaps when power fails, at the end, and with two windows | Closed |
+| 17 | Forecast, checklists, retention (RV-34) | Advances of customers and to vendors counted with GST. A changed checklist was ticked by position. A release of a closed month could be cancelled | Corrected |
+
 # Corrected in 1.4.2
 
 These come from an own review of 1.4.1. Each was shown with a test first. The tests are at the end of `tests/test_shared.py`.

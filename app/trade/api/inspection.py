@@ -1,6 +1,6 @@
 """Apex API: material inspection requests (1.2.9), and what of a document is printed.
 Part of class Api (host.py)."""
-from api.base import StorageError, api_method, calc, date, day_or_fail, inspection, logipdf, measurement, open_with_os, os, paperparts
+from api.base import ConflictError, StorageError, _valid_date, api_method, calc, date, day_or_fail, inspection, logipdf, measurement, open_with_os, os, paperparts
 
 
 class InspectionMixin:
@@ -57,8 +57,13 @@ class InspectionMixin:
         m["status"] = "Draft"
         dc = self._must(self._store.get_doc("dcs", m["dc_id"]) if m["dc_id"] else None, "delivery challan")
         m.update({k: dc.get(k) or "" for k in ("so_id", "so_no", "entity_id")}, dc_no=dc.get("doc_no") or "")
-        day = m.get("date") or date.today().isoformat()
+        day = str(m.get("date") or date.today().isoformat()).strip()
+        if not _valid_date(day) or len(day) != 10:
+            raise StorageError("Enter the date of the request.")
         m["date"] = day
+        if m.get("id") and not disk and expected_version:        # refused here, before a number is used
+            raise ConflictError("This material inspection request was deleted by another user after you opened it. Copy the required details into a new one.", other={})
+        self._store_guard("mirs", "save", m, disk)
         if not m.get("doc_no"):
             m["doc_no"] = self._allocate("mir", m["entity_id"], day)
             m["fy"] = calc.financial_year(day)

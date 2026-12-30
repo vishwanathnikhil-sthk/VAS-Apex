@@ -189,6 +189,8 @@ class Trade:
         old, _NOW.saved = getattr(_NOW, "saved", None), []
         files, _NOW.files = getattr(_NOW, "files", None), []
         try:
+            if self.check and (stop := self.check(name, args, a)):
+                raise base.StorageError(stop)
             r = getattr(Api, name)(a, *args)
             note = self.after(_NOW.saved, u["id"]) if self.after and _NOW.saved else ""
         finally:
@@ -201,7 +203,7 @@ class Trade:
 
     def person(self, u):
         words = u["name"].split()
-        return {"id": f"u-{u['id']}", "username": u["username"], "name": u["name"], "initials": "".join(w[0] for w in words[:2]).upper(), "email": "", "roles": [ROLE[u["role"]]], "limit": 0,
+        return {"id": f"u-{u['id']}", "username": u["username"], "name": u["name"], "initials": "".join(w[0] for w in words[:2]).upper(), "email": "", "roles": [ROLE[u["role"]], *(["deputy"] if u["role"] == "Admin" else [])], "limit": 0,
                 "active": bool(u["active"]), "pin": {}, "pcs": [], "apps": ["compass"], "apex_role": u["role"], "created_at": u["created_at"] if "created_at" in u.keys() else "", "created_by": "Apex"}      # noqa: SIM118 - a database row
 
     def write_people(self):
@@ -215,9 +217,12 @@ class Trade:
         def merged():
             seen = {x.get("id"): x.get("help_seen") for x in us.load() if x.get("help_seen")}
             return [{**r, "help_seen": seen[r["id"]]} if r["id"] in seen else r for r in rows]
-        if us.load() != merged():
-            with store.lock("users"):
-                us.save(merged())
+        if us.load() == merged():
+            return
+        with store.lock("users"):                                # looked at again: another window may have written it meanwhile
+            now = merged()
+            if us.load() != now:
+                us.save(now)
 
     def window(self, key, u):
         with self.guard:
@@ -248,10 +253,10 @@ class Trade:
             for t in [t for t, f in self.files.items() if f[0] == key]:
                 del self.files[t]
 
-    def shut_person(self, uid):
-        """Every window of one person, after a new password or when the person is switched off."""
+    def shut_person(self, uid, but=None):
+        """Every window of one person, after a new password or when the person is switched off. but: the one that stays."""
         with self.guard:
-            keys = {k for k, a in self.open.items() if a._person["id"] == f"u-{uid}"}
+            keys = {k for k, a in self.open.items() if a._person["id"] == f"u-{uid}" and k != but}
         for k in keys:
             self.shut(k)
 

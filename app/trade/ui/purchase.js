@@ -193,7 +193,7 @@ function renderVqs() {
   ['Expiring in 7 days', open.filter(r => r.valid_until && r.valid_until <= soon).length], ['Expired', PU.vqs.filter(r => r.display_status === 'Expired').length]]
     .map(([l, v]) => `<div class="kpi"><div class="l">${esc(l)}</div><div class="v">${v}</div></div>`).join('');
   $('#vqIssues').innerHTML = PU.vqIssues.length ? `<div class="alert warn"><b>Shared-folder checks:</b><ul>${PU.vqIssues.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>` : '';
-  $('#vqTable tbody').innerHTML = rows.map(r => `<tr data-id="${r.id}">
+  $('#vqTable tbody').innerHTML = rows.map(r => `<tr data-id="${esc(r.id)}">
     <td><input type="checkbox" data-vsel${PU.sel.has(r.id) ? ' checked' : ''}></td>
     <td style="white-space:nowrap"><span class="qno" data-vact="open">${esc(r.doc_no)}</span>${r.duplicate_no ? ' <span class="flag-dup">DUPLICATE No.</span>' : ''}</td>
     <td style="white-space:nowrap">${dfmt(r.date)}</td>
@@ -297,7 +297,7 @@ function renderPos() {
   ['Awaiting vendor acceptance', PU.pos.filter(r => r.status === 'Issued').length], ['Delivery due in 7 days', open.filter(r => r.delivery_date && r.delivery_date >= today && r.delivery_date <= soon).length],
   ['Overdue deliveries', PU.pos.filter(r => r.overdue).length]].map(([l, v]) => `<div class="kpi"><div class="l">${esc(l)}</div><div class="v">${v}</div></div>`).join('');
   $('#poIssues').innerHTML = PU.poIssues.length ? `<div class="alert warn"><b>Shared-folder checks:</b><ul>${PU.poIssues.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>` : '';
-  $('#poTable tbody').innerHTML = rows.map(r => `<tr data-id="${r.id}">
+  $('#poTable tbody').innerHTML = rows.map(r => `<tr data-id="${esc(r.id)}">
     <td style="white-space:nowrap"><span class="qno" data-pact="open">${esc(r.doc_no)}</span>${r.duplicate_no ? ' <span class="flag-dup">DUPLICATE No.</span>' : ''}${r.work_type ? '<div class="small muted">Work order</div>' : ''}</td>
     <td style="white-space:nowrap">${dfmt(r.date)}</td><td>${esc(r.vendor)}</td>
     <td>${r.so_no ? `<a href="#" data-openso="${esc(r.so_id)}">${esc(r.so_no)}</a><div class="small muted">${esc(r.customer)}</div>` : '<span class="muted small">—</span>'}</td>

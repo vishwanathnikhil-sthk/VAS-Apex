@@ -21,7 +21,7 @@ def add(app):
         own = link.pc_key(office["secret"], turn["pc"]) if turn else ""      # this PC may be in the list from a day when another had the records
         rows = c.execute("SELECT p.*, u.name AS who FROM pcs p JOIN users u ON u.id = p.added_by WHERE p.removed_at IS NULL AND p.key <> ? ORDER BY p.name, p.id", (own,)).fetchall()
         gone = c.execute("SELECT p.*, u.name AS who FROM pcs p LEFT JOIN users u ON u.id = p.removed_by WHERE p.removed_at IS NOT NULL ORDER BY p.removed_at DESC LIMIT 20").fetchall()
-        return render_template("pcs.html", rows=rows, gone=gone, host=host, code=link.show_code(code), minutes=link.CODE_MINUTES, turn=turn, out=office.get("out", {}), live=set(host.live.values()) if host else set(),
+        return render_template("pcs.html", rows=rows, gone=gone, host=host, code=link.show_code(code), minutes=link.CODE_MINUTES, turn=turn, out=office.get("out", {}), ask=office.get("ask", {}), live=host.in_use_now() if host else set(),
                                open_=app_config("OPEN_TO_OFFICE")(), here=request.headers.get("User-Agent", "").partition("ApexWindow/")[2].startswith("main"))
 
     @app.post("/pcs/code")
@@ -49,16 +49,34 @@ def add(app):
         flash(f"{p['name']} can no longer open Apex." if done else f"{p['name']} was removed already.", "ok" if done else "bad")
         return redirect(url_for("pcs"))
 
+    def _let_in(name, key):
+        return con().execute("INSERT INTO pcs (name, key, added_by, created_at) VALUES (?,?,?,?)", (name, key, g.user["id"], now())).lastrowid
+
+    @app.post("/pcs/approve")
+    @need("pcs.edit")
+    def pc_approve():
+        """A PC that has the OneDrive folder and is not known here, after another one was removed."""
+        key = request.form.get("key", "")
+        with tx(con()):
+            v = get_setting(con(), "office")
+            ask = dict(v.get("ask", {}))
+            if name := ask.pop(key, ""):
+                put_quiet(con(), "office", {**v, "ask": ask})
+                log(con(), g.user, "pc", _let_in(name, key), "Joined", f"{name}, approved")
+        flash(f"{name} can open Apex now." if name else "That PC is approved already.", "ok" if name else "bad")
+        return redirect(url_for("pcs"))
+
     @app.post("/pcs/<int:rid>/allow")
     @need("pcs.edit")
     def pc_allow(rid):
-        """A removed PC that has the OneDrive folder may come back. It is added again when Apex is opened there."""
+        """A removed PC that has the OneDrive folder may come back."""
         p = one(con(), "pcs", rid, "PC")
         with tx(con()):
             v = get_setting(con(), "office")
             back = {k: x for k, x in v.get("out", {}).items() if k != str(rid)}
             if done := len(back) < len(v.get("out", {})):
                 put_quiet(con(), "office", {**v, "out": back})
+                _let_in(p["name"], v["out"][str(rid)])
                 log(con(), g.user, "pc", rid, "Allowed again", p["name"])
         flash(f"{p['name']} can open Apex again." if done else f"{p['name']} joins with a new join code.", "ok" if done else "bad")
         return redirect(url_for("pcs"))

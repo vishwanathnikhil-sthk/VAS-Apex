@@ -1,4 +1,4 @@
-APEX 1.4.2 - how to set it up
+APEX 1.4.3 - how to set it up
 
 Apex is a program for Windows 10 and 11. For a Mac, read README-MAC.txt. It opens in its own window. Nothing is on the web, and no browser is used.
 One PC is the main PC and keeps the records. Every other PC runs the same program and joins it over the office network.
@@ -10,7 +10,7 @@ Already using 0.3.0? Read "To get a newer version later". Using 0.1.0 or 0.2.0? 
 THE MAIN PC (about 10 minutes)
 
  1. Choose a PC that stays on during working hours. Use the same Windows user on it every day.
- 2. Right-click Apex.zip, choose Extract All, and extract it to C:\Apex 1.4.2. Do not run it from inside the zip.
+ 2. Right-click Apex.zip, choose Extract All, and extract it to C:\Apex 1.4.3. Do not run it from inside the zip.
  3. Open the Apex folder in it and double-click Apex.
     If Windows says "Windows protected your PC", press More info, then Run anyway. Apex is not signed yet, so Windows asks once.
  4. Press Keep The Records Here.
@@ -44,7 +44,7 @@ The records can be in a OneDrive folder that every PC has. Then no PC has to sta
 
 Set it up in this order:
 
- 1. On every PC: extract version 1.4.2, and check that OneDrive is running and signed in.
+ 1. On every PC: extract version 1.4.3, and check that OneDrive is running and signed in.
  2. On the main PC: press Back Up Now in Apex. Then close Apex on every other PC.
  3. On the main PC: double-click Apex Setup, press Records In OneDrive, check the folder, and press Move The Records To OneDrive.
     Press Yes when Windows asks about the network. The network must be Private in Windows, as above.
@@ -64,6 +64,7 @@ Every day:
 Keep in mind:
  - Everyone who can open the folder can read all records. When a person leaves, stop sharing the folder with them too. Removing
    their PC in Apex is not enough.
+ - Once a PC has been removed, a PC that is new to the office waits until the Owner or an Admin presses Approve on the PCs page.
  - Do not edit, rename or move anything in the folder. The PDFs under business may be opened and copied.
  - Keep one backup outside OneDrive as well, such as on a USB drive: Settings, Data & Backup.
  - To go back to one main PC: close Apex on all others, then Apex Setup, Keep The Records Here. The others join with a join code.
@@ -120,6 +121,7 @@ TROUBLESHOOTING
 itself. Check that both PCs are on the same office network, or close Apex on the other one.
 
 "Awaiting the main PC": check that the main PC is on, signed in to Windows, and on the same network. The page tries again by itself.
+"This PC is not approved yet": the Owner or an Admin approves it under PCs. It then opens by itself.
 "No longer authorised": the PC was removed, or an earlier backup was restored. Join again with a new code.
 A message with a code such as "A1B2C3": the error is saved under Settings, Data & Backup, Backups And Error Log. Send that text.
 Apex does not open at all: send the file window.log from  %LOCALAPPDATA%\VijethaArc\Apex Window

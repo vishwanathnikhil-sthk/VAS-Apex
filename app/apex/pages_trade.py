@@ -420,8 +420,9 @@ def add(app):  # noqa: C901 - one flat list of routes
         args = request.get_json(silent=True)
         if not isinstance(args, list) or len(args) > 12:
             abort(400)
-        m = SEEN.search(request.headers.get("User-Agent", ""))
-        r = trade.call(key(), g.user, m[1] if m else "Apex", name, args)
+        m, link_ = SEEN.search(request.headers.get("User-Agent", "")), app.config.get("HOST")
+        pc = (link_.name_at(request.environ.get("REMOTE_PORT")) if link_ else "").replace("#", " ") or (m[1] if m else "Apex")      # the link knows which PC it is. What a browser says of itself is asked only without one
+        r = trade.call(key(), g.user, pc, name, args)
         if r["ok"] and name == "init":                            # Apex's own pages that this person may open, and the lists its fields need
             r["data"] = {**r["data"], "shared_folder": "", "apex": [p for p in menu.own(g.user) if not modules.of_path(p)], "lines": LINES, "tds_kinds": list(TDS_KINDS), "costs": cost_accounts() if can(g.user, "buy.view") else []}
         if r["ok"] and name == "search_all" and args and isinstance(args[0], str):

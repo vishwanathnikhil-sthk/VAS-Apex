@@ -31,11 +31,11 @@ def test_measuring_work_does_not_bring_an_advance_back(s, advance):
         s.receipt(CUST, advance, day(-18), "M1", o, advance="mobilisation")
     held = sum(bill.advance_held(s.con, p["id"]).values())
     assert (held > 0) == (advance > 0)
-    want = max(0, p["value"] - held)
-    assert to_come(s) == want, "before the work"
+    want = max(0, p["value"] - int(held / 1.18))      # the work is counted without GST, which the advance holds (RV-34 in 1.4.3)
+    assert 0 <= want - to_come(s) < 100, "before the work"
     for part in ("half", "all"):
         measure_half(s, p["id"])
-        assert to_come(s) == want, f"{part} of it measured, nothing billed"
+        assert 0 <= want - to_come(s) < 100, f"{part} of it measured, nothing billed"
 
 
 def test_an_advance_beside_a_bill(s):
@@ -45,7 +45,7 @@ def test_an_advance_beside_a_bill(s):
     s.issue(s.bill("invoice", o, {a["line_id"]: 1}, day(-2)))
     measured = to_come(s)
     held, billed = sum(bill.advance_held(s.con, p["id"]).values()), plan.billed_work(s.con)[p["id"]]
-    assert billed > 0 and measured == max(0, p["value"] - billed - held)
+    assert billed > 0 and 0 <= max(0, p["value"] - billed - int(held / 1.18)) - measured < 100
 
 
 # ------------------------------------------------------------------ a PC that is refused

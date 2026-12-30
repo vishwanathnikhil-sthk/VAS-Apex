@@ -247,6 +247,9 @@ def test_pcs_page(w, monkeypatch):
 
         def drop(self, n):
             self.dropped.append(n)
+
+        def in_use_now(self):
+            return set(self.live.values())
     h = FakeHost()
     w.app.config["HOST"] = h
     w.post(c, "/pcs/code", {})
