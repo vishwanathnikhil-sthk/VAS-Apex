@@ -19,7 +19,7 @@ from . import paperparts
 from . import pdfgen as G
 from .calc import STATES, fmt_qty
 from .num import D
-from .pdfgen import MARGIN, _c, _dfmt, esc, money
+from .pdfgen import MARGIN, _c, _dfmt, esc, money, rate_text
 
 MAROON, ORANGE = colors.HexColor("#7B2230"), colors.HexColor("#D9551F")
 INK, GREY, RULE = colors.HexColor("#26221E"), colors.HexColor("#6B655C"), colors.HexColor("#D5D0C8")
@@ -542,7 +542,7 @@ def _cell(px, c, it, ln, doc, sym, width, vis):
     if c == "qty":
         return esc(fmt_qty(D(it.get("qty"))))
     if c == "rate":
-        return "-" if "inst" in vis and not D(it.get("rate")) and D(it.get("inst_rate")) else esc(money(D(it.get("rate")), sym))
+        return "-" if "inst" in vis and not D(it.get("rate")) and D(it.get("inst_rate")) else esc((rate_text if it.get("rate_exact") else money)(D(it.get("rate")), sym))
     if c in ("samt", "inst", "iamt"):
         v = D(ln.get("supply_amt")) if c == "samt" else D(ln.get("inst_amt")) if c == "iamt" else D(it.get("inst_rate"))
         return esc(money(v, sym)) if v else "-"                                  # a part that is not priced

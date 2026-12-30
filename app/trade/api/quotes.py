@@ -4,6 +4,7 @@ from api.base import (AP, LEGACY_STATUS, STATUSES, StorageError, _b64decode, api
     copy, csvsafe, date, datetime, defaults, fy_folder, importer, local_config_dir, log_error, now_iso, paperparts, re,
     open_with_os, os, pdfimport, q_status, read_json, safe_filename, series_mod, storage_valid_id, timedelta,
     users, uuid)  # noqa: F401
+from core import billing
 
 
 NOT_APPROVED = "DRAFT - NOT APPROVED"
@@ -145,6 +146,7 @@ class QuotesMixin:
     @api_method
     def compute(self, q):
         self._with_fonts(q)
+        billing.line_discounts(q)
         q["tax_mode"] = self._tax_mode(q)
         from core.pdfgen import suggested_orientation, visible_columns
         res = calc.compute(q)

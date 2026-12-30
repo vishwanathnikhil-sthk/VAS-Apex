@@ -267,6 +267,8 @@ def _compute(quote: dict) -> dict:
     quote = {
       items: [{type:'item'|'section', desc, qty, rate, disc_pct, disc_amt, gst_pct, ...}],
       overall_discount_type: 'none'|'pct'|'amt', overall_discount_value,
+      overall_discount_share: {on, billed, given}  # only when the amount is for a whole of which this is a part: the sub total of
+          the whole, and the sub total and discount of the other parts. The parts together get the amount once, to the paisa
       tax_mode: 'INTRA'|'INTER', round_off: bool
     }
     Returns per-line amounts + totals (all as strings for JSON safety) + warnings.
@@ -328,6 +330,10 @@ def _compute(quote: dict) -> dict:
         overall_disc = r2(subtotal * odv / D100)
     elif odt == "amt" and odv:
         overall_disc = r2(odv)
+        part = quote.get("overall_discount_share")        # a bill of a part of an order, or a credit note of a part of a bill
+        if isinstance(part, dict) and (whole := to_dec(part.get("on"), D0) or D0) > 0:
+            before, given = to_dec(part.get("billed"), D0) or D0, to_dec(part.get("given"), D0) or D0
+            overall_disc = max(min(overall_disc, r2(odv * (before + subtotal) / whole)) - given, D0)
     if overall_disc > subtotal:
         warnings.append("Overall discount is larger than the sub total.")
         overall_disc = subtotal
@@ -415,6 +421,9 @@ def _compute(quote: dict) -> dict:
         round_off = grand - total
     else:
         grand = total
+    left = to_dec(quote.get("credit_left"))              # a credit note: what is left of its bill. The last one of several takes the rounding of the others
+    if left is not None and grand > left > total - 1:
+        round_off, grand = round_off - (grand - left), left
 
     return {
         "lines": lines,

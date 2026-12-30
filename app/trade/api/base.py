@@ -424,7 +424,7 @@ def day_or_fail(v, label, not_before="", why=""):
 
 
 _RECORDS = {"advance_adjustments", "allocations", "amendment_history", "approval_log", "status_history", "attachments", "contacts", "files", "history", "items", "over_boq", "tax_rows"}
-_RECORD = {"abstract", "advance", "approval", "col_font_pt", "col_titles", "col_widths_mm", "columns", "customer", "font_sizes", "tally", "totals", "vendor", "handoff"}
+_RECORD = {"abstract", "advance", "approval", "col_font_pt", "col_titles", "col_widths_mm", "columns", "customer", "font_sizes", "tally", "totals", "vendor", "handoff", "overall_discount_share"}
 _TEXTS = {"extra_headers", "reasons", "terms"}
 _NUMBERS = {"amendment", "bill_seq", "probability", "quote_line", "rev", "schema", "validity_days", "version"}
 _PLAIN = set("""ack_date ack_no action address advance_outstanding amount at bank bank_account bank_ifsc bank_name base_no bill_id bill_kind billing_contact boq_qty by by_uid cancel_reason

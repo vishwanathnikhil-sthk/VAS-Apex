@@ -1,3 +1,17 @@
+# Corrected in 1.4.7
+
+These come from an outside review of 1.4.6. `docs/REVIEW-1.4.6.md` answers each of its points. The tests are in `tests/test_review_146.py`, and for number 7 at the end of `tests/test_shared.py`.
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 1 | Credit notes (1) | The discount on the whole invoice was left out, so a full credit note was more than the invoice | It has the discount and the rounding of the invoice |
+| 2 | Bills of an order (2) | Each bill had the whole of a discount in rupees | All bills together have it once |
+| 3 | RA bills (3) | The rate was rounded to the paisa, which could lose the discount on a large quantity | It has the decimals that the value needs |
+| 4 | Lines (1) | A discount in rupees on a line stayed whole when the quantity was lowered on a draft bill or a credit note | It follows the quantity |
+| 5 | Credit notes (1) | The last of several could be refused for less than a rupee of rounding | It takes the difference |
+| 6 | Due dates (4) | A date after the year 9999 gave an error | It is empty |
+| 7 | Records in OneDrive (own check) | When a PC was made to go on before the last file had arrived, the entries in that file were left out and not listed | They are listed in Set Aside |
+
 # Corrected in 1.4.6
 
 These come from an outside review of 1.4.5. `docs/REVIEW-1.4.5.md` answers each of its points, also those that were not a fault. The tests are in `tests/test_review_145.py` and at the end of `tests/test_shared.py`.

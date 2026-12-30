@@ -1,5 +1,14 @@
 # What's new in Apex
 
+## 1.4.7, 30-Dec-2026: discounts when a document is made from another
+
+**Discount in rupees on an order.** Each bill of the order has its part of the discount, and all bills together have it once. Each bill had the whole discount until now. Look once at orders that have such a discount and are billed in part: their next bill gets only what is left of it.
+**Credit notes.** A credit note has the discount and the rounding of its invoice, so one for the whole invoice has the same total. One for a part has that part.
+**RA bills.** A rate has more than two decimals when the order's value needs it, so the bills come to the order. An order with an RA bill already goes on with its rate.
+**Records in OneDrive.** When a person opens the records on a PC before the last file has arrived, what is in that file is listed in Set Aside. It could be left out without a word until now. Install this version on every PC.
+**Small ones.** A discount in rupees on one line follows the quantity on a draft bill and a credit note. A date after the year 9999 gives no error.
+**Records.** Their layout is not changed. docs/REVIEW-1.4.6.md answers each point of the review.
+
 ## 1.4.6, 30-Dec-2026: corrections from an outside review
 
 **GST report.** A credit note to an unregistered customer lowers the sales to unregistered customers. Invoices above Rs 1,00,000 to unregistered customers in other states are listed one by one.

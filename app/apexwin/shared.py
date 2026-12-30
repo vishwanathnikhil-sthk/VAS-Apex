@@ -501,7 +501,8 @@ class Shared:
                     self._replace(got, now, mine, papers)
                 finally:
                     got.unlink(missing_ok=True)
-                line, new = [*now["line"], [f["epoch"], f["n"], f["pc"]]], {"files": [f, *[x for x in now["files"] if x["n"] < f["n"] or x["epoch"] < f["epoch"]]]}
+                before = [x for x in now["line"] if (x[0], x[1]) < (f["epoch"], f["n"])]      # an older file than the last one does not have what was sent after it
+                line, new = [*before, [f["epoch"], f["n"], f["pc"]]], {"files": [f, *[x for x in now["files"] if x["n"] < f["n"] or x["epoch"] < f["epoch"]]]}
             top = max(now["epoch"], mine["epoch"] if mine else 0, seen[0] if seen else 0, self._past_damaged())
             self.mine = {"apex": 1, "office": self.card["id"], "folder": self._mark(), "pc": self.me, "name": self.name, "version": __version__, "epoch": top + 1, "n": 0, "line": _short(line), **new, "papers": papers, "open": True, "at": _now()}
             self.await_ = {x[0]: x for x in papers if not _same(self.data / x[0], x)}

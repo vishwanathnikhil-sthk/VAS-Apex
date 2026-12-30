@@ -314,3 +314,21 @@ def test_the_title_bar_belongs_to_the_program_only(server, browser):
     assert box["x"] + box["width"] == 1280 and g.evaluate("getComputedStyle(document.querySelector('.topbar')).appRegion") in ("drag", None)
     who = g.locator(".topbar .who").bounding_box()
     assert who["x"] + who["width"] <= box["x"], "the name is not under the buttons"
+
+
+def test_a_part_of_a_discount_is_said_and_a_typed_one_is_whole(server, browser):
+    """Points 2 and 3 of the review of 1.4.6."""
+    g = enter(browser)
+    g.evaluate("""async () => { const d = await call('new_bill', 'invoice');
+        d.items = [{ type: 'item', desc: 'Camera', hsn: '8525', qty: '5', unit: 'nos.', rate: '100', gst_pct: '18' }];
+        Object.assign(d, { overall_discount_type: 'amt', overall_discount_value: '100', overall_discount_share: { of: 'x', on: '1000', billed: '0', given: '0' } });
+        await loadBill('inv', d, true, 'Test'); }""")
+    said = "t => document.querySelector('#totalsTbl').textContent.includes(t)"
+    g.wait_for_function(said, arg="(part of \u20b9 100.00 on \u20b9 1,000.00)")
+    assert "450.00" in g.text_content("#totalsTbl")
+    g.fill("#q_odv", "80")
+    g.wait_for_function(said, arg="420.00")
+    assert "part of" not in g.text_content("#totalsTbl") and g.evaluate("S.q.overall_discount_share === undefined")
+    assert g.evaluate("['0.57', '1.00', '90', '0.999', '12345.12340', ''].map(rateText)") == ["0.57", "1.00", "90.00", "0.999", "12,345.1234", "0.00"]
+    assert not g.faults, g.faults
+    g.context.close()
