@@ -16,6 +16,10 @@ from .web import _customers, _staff, act, con, like, listing, need, rid_of, rupe
 from .words import official
 
 
+# who may open the page of a record, and who may add a file to it
+RIGHTS_FOR = {"work": ("home", "home"), "task": ("plan.view", "site.edit"), "site_day": ("plan.view", "site.edit"), "snag": ("plan.view", "site.edit"), "project": ("projects.view", "projects.edit"), "customer_order": ("money.view", "projects.edit"), "change": ("changes.view", "changes.edit"), "po": ("buy.view", "buy.edit"), "vbill": ("buy.view", "vbills.edit"), "expense": ("expense.view", "expense.add"), "money": ("books.view", "pay.edit")}
+
+
 def grid_rows(names, f=None):
     """Rows typed in a form: one dict for each, from inputs that share a name."""
     f = f or request.form
@@ -646,8 +650,6 @@ def add(app):  # noqa: C901 - one flat list of routes
         return act(lambda: buy.seen_in_2b(con(), g.user, rid, request.form), "ITC availed.", url_for("gst") if request.form.get("back") == "gst" else url_for("vbill", rid=rid))
 
     # ---------------- files and comments, for any record
-    RIGHTS_FOR = {"work": ("home", "home"), "task": ("plan.view", "site.edit"), "site_day": ("plan.view", "site.edit"), "snag": ("plan.view", "site.edit"), "project": ("projects.view", "projects.edit"), "customer_order": ("money.view", "projects.edit"), "change": ("changes.view", "changes.edit"), "po": ("buy.view", "buy.edit"), "vbill": ("buy.view", "vbills.edit"), "expense": ("expense.view", "expense.add"), "money": ("books.view", "pay.edit")}
-
     def back_to(kind, rid):
         if kind in ("site_day", "snag"):
             r = con().execute(f"SELECT project_id FROM {files.KINDS[kind]} WHERE id = ?", (rid,)).fetchone()  # noqa: S608 - a fixed name

@@ -4,6 +4,7 @@ accepts it, accepts it with comments, or rejects it, item by item and as a whole
 Status: Draft -> Issued (sent for inspection) -> Inspected (the result of the signed copy is entered), or Cancelled.
 """
 from datetime import date
+from itertools import zip_longest
 
 from core.logistics import _party
 from core.orders import D, _n
@@ -88,7 +89,7 @@ def too_much(m, dc, others):
 def apply_result(m, info):
     """The result as signed by the customer or the consultant. Returns what is missing or does not agree."""
     each = info.get("results") if isinstance(info.get("results"), list) else []
-    for it, r in zip(m["items"], each, strict=False):
+    for it, r in zip_longest(m["items"], each[:len(m["items"])]):      # an item with no result of its own keeps none from before
         r = r if isinstance(r, dict) else {}
         it["result"] = r.get("result") if r.get("result") in MIR_RESULTS else ""
         it["remarks"] = str(r.get("remarks") or "")[:500]

@@ -532,9 +532,12 @@ def ledger(con, code, since, upto, line="", project=None, party=None):
     return start, rows
 
 
+B2C_LARGE = 1_00_000_00       # an inter-state invoice above this to an unregistered customer is listed by itself in GSTR-1 (Notification 12/2024-Central Tax)
+
+
 def gst_report(con, since, upto):
     """Figures for GSTR-1 and GSTR-3B. Filing stays on the GST portal."""
-    out = {"b2b": [], "b2c": {}, "notes": [], "hsn": {}, "out": [0, 0, 0, 0], "credit": [0, 0, 0], "wait": [0, 0, 0], "rcm": [0, 0, 0, 0], "by_customer": 0}
+    out = {"b2b": [], "b2c": {}, "b2cl": [], "notes": [], "hsn": {}, "out": [0, 0, 0, 0], "credit": [0, 0, 0], "wait": [0, 0, 0], "rcm": [0, 0, 0, 0], "by_customer": 0}
     for v in con.execute("SELECT * FROM invoices WHERE status = 'Issued' AND dated BETWEEN ? AND ? ORDER BY number", (since, upto)).fetchall():
         c, sign = json.loads(v["customer"]), -1 if v["kind"] == "Credit Note" else 1
         lines = con.execute("SELECT * FROM invoice_lines WHERE invoice_id = ? ORDER BY pos", (v["id"],)).fetchall()
@@ -549,15 +552,19 @@ def gst_report(con, since, upto):
             h = out["hsn"].setdefault((x["hsn"], x["unit"], f"{to_dec(x['gst_pct']).normalize():f}"), [Decimal(0), 0])
             h[0] += sign * to_dec(x["qty"])
             h[1] += sign * x["amount"]
-        if sign < 0:
+        of = v if sign > 0 else con.execute("SELECT * FROM invoices WHERE id = ?", (v["against_id"],)).fetchone() or v
+        large = bool(of["igst"]) and of["grand"] > B2C_LARGE
+        if sign < 0 and (c["gstin"] or large):
             out["notes"].append((v, c, table))
         elif c["gstin"]:
             out["b2b"].append((v, c, table))
+        elif large:
+            out["b2cl"].append((v, c, table))
         else:
             for t in table:
                 b = out["b2c"].setdefault((c.get("pos") or c["state_code"], t["rate"]), [0, 0, 0, 0])
                 for i, k in enumerate(("base", "cgst", "sgst", "igst")):
-                    b[i] += t[k]
+                    b[i] += sign * t[k]                          # a credit note to an unregistered customer lowers these figures
     for r in con.execute("SELECT reverse_charge rc, in_2b, SUM(taxable) t, SUM(cgst) c, SUM(sgst) s, SUM(igst) i FROM vbills WHERE status = 'Posted' AND ((reverse_charge = 0 AND in_2b BETWEEN ? AND ?) OR (reverse_charge = 1 AND bill_date BETWEEN ? AND ?)) GROUP BY rc",
                          (since, upto, since, upto)):
         if r["rc"]:

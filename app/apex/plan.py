@@ -613,6 +613,9 @@ def before_close(con, p):
     n = con.execute("SELECT COUNT(*) FROM pos WHERE project_id = ? AND status IN ('Draft', 'Waiting For Approval', 'Approved', 'Sent', 'Part Received')", (p["id"],)).fetchone()[0]
     if n:
         out.append(f"{n} purchase order{'s are' if n > 1 else ' is'} still open")
+    n = con.execute("SELECT COUNT(*) FROM vbills WHERE project_id = ? AND status = 'Waiting For Approval'", (p["id"],)).fetchone()[0]
+    if n:
+        out.append(f"{n} vendor bill{'s are' if n > 1 else ' is'} pending approval")
     n = con.execute("SELECT COUNT(*) FROM expenses WHERE project_id = ? AND status = 'Waiting For Approval'", (p["id"],)).fetchone()[0]
     if n:
         out.append(f"{n} site expense{'s are' if n > 1 else ' is'} pending approval")

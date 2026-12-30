@@ -72,9 +72,9 @@ class Window:
                 if not args.IsSuccess:
                     self.broken = str(args.InitializationException)[:500]
                 else:
-                    s = sender.CoreWebView2.Settings
+                    self.browser, s = sender, sender.CoreWebView2.Settings      # first: an older WebView2 has all but the next line
                     s.IsNonClientRegionSupportEnabled = True
-                    self.region, self.browser = bool(s.IsNonClientRegionSupportEnabled), sender
+                    self.region = bool(s.IsNonClientRegionSupportEnabled)
             except Exception:                                                # an older WebView2: the standard title bar stays
                 LOG.warning("No title bar support", exc_info=True)
             result = ready(this, sender, args)

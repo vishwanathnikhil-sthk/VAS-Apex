@@ -1,5 +1,16 @@
 # What's new in Apex
 
+## 1.4.6, 30-Dec-2026: corrections from an outside review
+
+**GST report.** A credit note to an unregistered customer lowers the sales to unregistered customers. Invoices above Rs 1,00,000 to unregistered customers in other states are listed one by one.
+**TDS.** A credit note on a bill that is paid no longer raises the value on which TDS is cut. TDS taken back on a bill of last year is not counted in this year.
+**Names in another script.** Two customers, vendors or products whose names are in Telugu, Hindi or another script are no longer taken for one.
+**Projects.** A project does not close while a vendor bill waits for approval. An advance that is being refunded cannot be used on a bill.
+**Import of an item list.** Words such as NA in the GST column give the usual rate and a warning. They gave 0% until now.
+**Comments.** In the workspace of another person, only comments on pages that you may open are shown.
+**Window.** An older WebView2 keeps find, print and reload. The title bar buttons are there when the records in OneDrive become free while Apex waits.
+**Records.** Their layout is not changed. docs/REVIEW-1.4.5.md answers each point of the review.
+
 ## 1.4.5, 30-Dec-2026: corrections from an outside review
 
 **E-invoice under reverse charge.** The file states the tax for each item and in total, and leaves it out of the values. A customer in another state has IGST. Try the first such file on the portal's trial site.

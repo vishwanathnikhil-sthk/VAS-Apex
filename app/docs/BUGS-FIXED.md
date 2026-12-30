@@ -1,3 +1,20 @@
+# Corrected in 1.4.6
+
+These come from an outside review of 1.4.5. `docs/REVIEW-1.4.5.md` answers each of its points, also those that were not a fault. The tests are in `tests/test_review_145.py` and at the end of `tests/test_shared.py`.
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 1 | TDS (H1, L6) | A credit note on a paid bill was counted as an advance, with its GST. TDS taken back on a bill of last year was counted in this year | Neither is |
+| 2 | Names (H2) | Customers, vendors and products with names in another script were taken for one | Each is its own |
+| 3 | GST report (M1) | A credit note to an unregistered customer was listed like one to a registered customer | It lowers the sales to unregistered customers |
+| 4 | Invoices (M2, L7) | An advance that was being refunded could be used on a bill. A change of the Company's own state was not saved in a draft | Corrected |
+| 5 | Projects (M4, L8) | A project could close with a vendor bill waiting for approval, or take a payment in the moment it closed | Refused |
+| 6 | Import of an item list (M6, M7) | Words in the GST column gave 0%. A row in two groups counted twice | The usual rate and a warning. It counts once |
+| 7 | Workspace (M8) | A Project Manager could read comments on payments | Only who may open the page |
+| 8 | Vendor bills, inspection, discounts (L1, L2, L5, L10) | GST of one paisa became reverse charge, a customer that was gone gave an error, an item kept an old result, a discount on nothing counted | Corrected |
+| 9 | Pages (L16, L19) | More than 200 pages waiting to open were all forgotten. The entry of a vendor's credit note led nowhere | Only the oldest goes. It leads to the bill |
+| 10 | Window and OneDrive (M11, S2, S4 to S6) | Settings of an older WebView2, words that were not shown, title bar buttons missing, a question from Windows too early, too short a wait | Corrected |
+
 # Corrected in 1.4.5
 
 These come from an outside review of 1.4.4. `docs/REVIEW-1.4.4.md` answers each of its 31 points, also those that were not a fault. The tests are in `tests/test_review_144.py` and at the end of `tests/test_shared.py`.

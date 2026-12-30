@@ -1526,3 +1526,84 @@ def test_r27_a_link_in_the_papers_goes_nowhere_else(two, tmp_path):
     a.close()
     backup.restore(kept, records)
     assert outside.read_bytes() == b"mine" and (folder / "link.pdf").is_symlink(), "the link moves, and what it names stays"
+
+
+# ------------------------------------------------------------------ the outside review of 1.4.5 (docs/REVIEW-1.4.5.md)
+@pytest.mark.parametrize("wrong", [{"line": [[1, 2]]}, {"line": [["x", 1, "a" * 16]]}, {"line": [1]}, {"name": KeyError}, {"files": "no size"}, {"files": "no sha"}])
+def test_s2_a_turn_with_a_part_missing_is_damaged(two, wrong):
+    a, _ = two
+    a.close()
+    f = next((a.drive / "Turns").glob("*.json"))
+    t = json.loads(f.read_text(encoding="utf-8"))
+    if wrong.get("name") is KeyError:
+        del t["name"]
+    elif isinstance(wrong.get("files"), str):
+        del t["files"][0][wrong["files"].split()[1]]
+    else:
+        t |= wrong
+    f.write_text(json.dumps(t), encoding="utf-8")
+    with pytest.raises(OSError, match="damaged"):
+        Shared._turn_of(f)
+
+
+def test_m11_a_restore_that_fails_also_says_what_was_not_sent(desk, two, monkeypatch):
+    from apex import backup as b_
+    a, _ = two
+    a.close()
+    s = Shared(a.conf, a.data, a.name)
+    s.take()
+    monkeypatch.setattr(desk, "_own_turn", lambda conf: (type("H", (), {"close": lambda self: None})(), s))
+    monkeypatch.setattr(desk, "_follow", lambda conf: None)
+    monkeypatch.setattr(b_, "restore", lambda *x, **k: (_ for _ in ()).throw(ValueError("damaged")))
+    monkeypatch.setattr(s, "send", lambda: (_ for _ in ()).throw(OSError("OneDrive is off")))
+    said = desk._bring_back_shared("x.zip", False, a.conf)
+    assert "could not be restored. damaged" in said and "could not be put in OneDrive" in said
+
+
+def test_m11_an_older_webview2_keeps_its_other_settings(monkeypatch):
+    from apexwin.window import Window
+    w = Window("Apex", "", lambda _: None, lambda _: None, "")
+
+    class Older:
+        def __setattr__(self, k, v):
+            if k == "IsNonClientRegionSupportEnabled":
+                raise AttributeError(k)
+            super().__setattr__(k, v)
+
+    class Edge:
+        def on_webview_ready(self, sender, args):
+            sender.CoreWebView2.Settings.AreBrowserAcceleratorKeysEnabled = False
+
+        on_script_notify = on_navigation_completed = lambda *_a: None
+    w._patch(Edge)
+    sender = type("S", (), {"CoreWebView2": type("C", (), {"Settings": Older()})()})()
+    Edge().on_webview_ready(sender, type("A", (), {"IsSuccess": True})())
+    assert w.browser is sender and not w.region and sender.CoreWebView2.Settings.AreBrowserAcceleratorKeysEnabled
+
+
+def test_s4_the_window_is_named_when_the_records_come_later(desk, monkeypatch):
+    names, done = [], threading.Event()
+    desk.window = type("W", (), {"agent": lambda self, words: (names.append(words), done.set())})()
+    desk.pages.own_bar = True
+    monkeypatch.setattr(desk.program, "TICK", .01)
+    monkeypatch.setattr(desk.program.random, "random", lambda: 0)
+    monkeypatch.setattr(desk.program.server, "running", lambda _: {"port": 1})
+    monkeypatch.setattr(desk.program.server, "leave", lambda _: None)
+
+    def opened(conf, take=False, wait=180):
+        desk.agent = "main"
+        return "http://127.0.0.1:1/"
+    monkeypatch.setattr(desk, "_shared", opened)
+    desk._follow({"use": "shared"})
+    done.wait(5)
+    desk.over.set()
+    assert names and names[0].startswith(" ApexWindow/main ")
+
+
+def test_s5_windows_asks_nothing_for_a_folder_that_cannot_be_used(desk, monkeypatch, tmp_path):
+    asked = []
+    monkeypatch.setattr(desk.program.pc, "office_open", lambda: False)
+    monkeypatch.setattr(desk.program.pc, "open_office", lambda: asked.append(1))
+    c = desk.pages.app.test_client()
+    r = c.post(f"/{desk.pages.key}/shared", data={"do": "open", "other": str(tmp_path)})
+    assert r.status_code == 400 and not asked

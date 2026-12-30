@@ -398,7 +398,8 @@ class Shared:
                 raise Problem("This folder was used by a newer version of Apex. Please use the newer version.")
             if not PC.fullmatch(t["pc"]) or not all(PACK.fullmatch(x["name"]) for x in t["files"]):      # they become the names of files
                 raise ValueError("a name that Apex does not give")
-            return {**t, "epoch": int(t["epoch"]), "n": int(t["n"]), "pc": str(t["pc"]), "open": bool(t["open"]), "line": [list(x) for x in t["line"]], "files": [dict(x) for x in t["files"]]}
+            return {**t, "epoch": int(t["epoch"]), "n": int(t["n"]), "pc": str(t["pc"]), "open": bool(t["open"]), "name": str(t["name"]), "line": [[int(e), int(n), str(p)] for e, n, p in t["line"]],
+                    "files": [{**x, "sha": str(x["sha"]), "size": int(x["size"]), "at": str(x["at"]), "epoch": int(x["epoch"]), "n": int(x["n"]), "pc": str(x["pc"])} for x in t["files"]]}
         except (KeyError, TypeError, ValueError) as e:
             raise OSError(f"{f.name} is damaged") from e
 

@@ -96,6 +96,11 @@ def advance_held(con, pid):
     return {r[0]: -r[1] for r in con.execute("SELECT line, SUM(amount) FROM entry_lines WHERE account = ? AND project_id = ? GROUP BY line HAVING SUM(amount) < 0", (CUST_ADVANCE, pid))}
 
 
+def advance_free(con, pid):
+    """What a new document can use of the customer's advances: not what a refund that waits for approval will pay back."""
+    return sum(advance_held(con, pid).values()) - waiting_on(con, "refund", pid)
+
+
 def save_invoice(con, user, pid, f, rows, vid=None):
     dated = day(f.get("dated") or today(), "Invoice date")
     if dated > today():
@@ -108,7 +113,7 @@ def save_invoice(con, user, pid, f, rows, vid=None):
             raise Problem(f"Invoice date cannot be before the order date, {show_date(p['po_date'])}.")
         lines, cust = _lines(con, p, rows, supply), _customer(con, p, pos)
         adv = books.money_in(f.get("advance"), "Less: Advance adjusted", need=False)
-        if adv > sum(advance_held(con, pid).values()):
+        if adv > advance_free(con, pid):
             raise Problem("The amount exceeds the advance held for this project.")
         t = _figures(con, cust, lines, ret, adv)
         due = day(f.get("due"), "Due date", not_before=dated) if f.get("due") else (D(dated) + timedelta(days=p["pay_days"])).isoformat()
@@ -181,13 +186,12 @@ def issue(con, user, vid, f):
             cust = _customer(con, p, old["pos"])
             pct = to_dec(v["retention_pct"]) if v["retention_pct"] else (to_dec(v["retention"]) * 100 / v["taxable"]).quantize(to_dec("0.0001"))
             t = _figures(con, cust, lines, pct, v["advance"])
-            if [x["amount"] for x in lines] != [x["amount"] for x in rows] or json.dumps(cust) != v["customer"]:
+            if [x["amount"] for x in lines] != [x["amount"] for x in rows] or json.dumps(cust) != v["customer"] or any(t[k] != v[k] for k in ("cgst", "sgst", "igst")):      # the last: the Company's own state was changed
                 con.execute("DELETE FROM invoice_lines WHERE invoice_id = ?", (vid,))
                 _write_lines(con, vid, lines)
                 con.execute("UPDATE invoices SET customer=?, taxable=?, cgst=?, sgst=?, igst=?, round_off=?, grand=?, retention=? WHERE id=?", (json.dumps(cust), t["taxable"], t["cgst"], t["sgst"], t["igst"], t["round_off"], t["grand"], t["retention"], vid))
                 v, rows = one(con, "invoices", vid, "invoice"), lines_of(con, vid)
-            held = advance_held(con, p["id"])
-            if v["advance"] > sum(held.values()):
+            if v["advance"] > advance_free(con, p["id"]):
                 raise Problem("The advance adjusted on this bill exceeds the advance held. Open the draft and correct it.")
         else:
             _credit_room(con, v, rows)
@@ -573,7 +577,7 @@ def refund(con, user, pid, f):
     with tx(con):
         books.open_day(con, dated)
         p = one(con, "projects", pid, "project")
-        if amount > sum(advance_held(con, pid).values()) - waiting_on(con, "refund", pid):
+        if amount > advance_free(con, pid):
             raise Problem("The amount exceeds the advance held for this project.")
         wait = amount >= paise(to_dec(get_setting(con, "limits")["pay_value"]))
         mid = con.execute("INSERT INTO moneys (number, kind, party_kind, party_id, project_id, dated, account, amount, mode, ref, note, status, entered_by, status_at, created_at) VALUES (?,'Payment','customer',?,?,?,?,?,?,?,?,'Waiting For Approval',?,?,?)",

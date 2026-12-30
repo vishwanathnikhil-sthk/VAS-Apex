@@ -73,14 +73,14 @@ def running(data):
         return None
 
 
-def stop(data, wait=20):
+def stop(data, wait=40):
     """Asks it to finish what it is doing and close. True when nothing is running any more."""
     d = running(data)
     if not d:
         return True
     with contextlib.suppress(OSError):
         _DIRECT.open(urllib.request.Request(f"http://127.0.0.1:{d['port']}/stop", b"", {"X-Stop": d["token"]}), timeout=5).close()
-    end = time.monotonic() + (300 if d.get("shared") else wait)      # the last sending to OneDrive comes first
+    end = time.monotonic() + (300 if d.get("shared") else wait)      # the last sending to OneDrive comes first. Without it, run() takes up to half a minute
     while time.monotonic() < end:
         if not _note(data).exists() and not running(data):
             return True

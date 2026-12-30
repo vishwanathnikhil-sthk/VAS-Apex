@@ -48,7 +48,8 @@ def add(app):
         from core import masters
         c = con()
         name = request.args.get("vendor", "")[:200]
-        v = c.execute("SELECT * FROM vendors WHERE ext = ?", ("n:" + masters.customer_key(app.config["TRADE"].store().name_now("vendor", name)),)).fetchone() if name.strip() else None
+        now = app.config["TRADE"].store().name_now("vendor", name.strip())
+        v = c.execute("SELECT * FROM vendors WHERE ext = ? OR name = ? COLLATE NOCASE ORDER BY ext = ? DESC, id LIMIT 1", (key := "n:" + masters.customer_key(now), now, key)).fetchone() if now else None
         if not v:
             return jsonify(known=False)
         if not v["tds_kind"]:

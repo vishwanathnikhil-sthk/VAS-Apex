@@ -149,10 +149,11 @@ class StartPages:
                         raise Problem("Do this on the main PC, which has the records. On this PC, choose Open The Records There." if now["use"] == "join" else "The records are in OneDrive already.")
                     if begin:
                         shared.empty(folder, pc.data_folder())     # nothing is closed for a folder that cannot be used
+                    joined = None if begin else shared.join(folder, pc.data_folder())      # Windows asks nothing for a folder that cannot be used
                     if not pc.office_open():                       # every PC may have the records open one day, and the others must reach it then
                         pc.open_office()
-                    if not begin:
-                        return go(shared.join(folder, pc.data_folder()))
+                    if joined:
+                        return go(joined)
                     if not take():
                         return redirect(url_for("wait", key=self.key))
                     try:

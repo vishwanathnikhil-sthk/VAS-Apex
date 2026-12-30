@@ -415,6 +415,10 @@ class _ItemBuilder:
         # the person's own choices in the preview: delete a row, or make it an item / section / sub-section
         self.over = {int(k): v for k, v in (options.get("row_over") or {}).items()}
         self.merges = [sorted({int(x) for x in g if str(x).isdigit() and header_row < int(x) < len(parsed["rows"])}) for g in (options.get("merges") or []) if len(g) > 1]
+        taken = set()                                                # a row is in one group at most, or its price would count twice
+        for n, g in enumerate(self.merges):
+            self.merges[n] = [x for x in g if x not in taken]
+            taken.update(g)
         self.merges = [g for g in self.merges if len(g) > 1]
         self.merge_of = {x: gi for gi, g in enumerate(self.merges) for x in g}
         self.kinds = {}
@@ -545,8 +549,7 @@ class _ItemBuilder:
     def _no_qty(self, ridx, r, m, src_row, desc, label, amt):
         """no Qty and no Rate: an amount-only line (1 Lot), a heading, or text carrying on the line above"""
         if amt is not None and desc:
-            self.items.append(_item(desc, r, m, self.cols, Decimal(1), amt, self.default_gst, self.gst_all_frac,
-                                    self.disc_all_frac, src_row, unit="Lot"))
+            self.items.append(self._new(desc, r, m, Decimal(1), amt, src_row, unit="Lot"))
             self.flag(src_row, "warn", f"Only an amount was given - taken as 1 Lot x {fmt_inr(amt)}. Please check.")
             self.items[-1]["_ri"] = ridx
             self.kinds[ridx] = "item"
@@ -561,6 +564,14 @@ class _ItemBuilder:
         else:
             self.heading(text, ridx, src_row, r)
 
+    def _new(self, text, r, m, qty, rate, src_row, unit=None):
+        it = _item(text, r, m, self.cols, qty, rate, self.default_gst, self.gst_all_frac, self.disc_all_frac, src_row, unit)
+        if it["gst_pct"] is None:                                    # words where the rate should be, such as NA or TBD
+            said = next(str(r[i]).strip() for i in self.cols["gst_pct"] if r[i] not in (None, ""))
+            it["gst_pct"] = D0 if re.match(r"nil|exempt|zero", said, re.I) else self.default_gst
+            self.flag(src_row, "warn", f"GST is '{said[:30]}' in the sheet, which is not a rate. {it['gst_pct']:f}% is used: please check.")
+        return it
+
     def _item_row(self, ridx, r, m, src_row, text, qty, rate, amt, amt_incl, nocache):
         merged = ridx in self.merge_of
         if nocache and qty is not None and rate is not None:
@@ -570,8 +581,7 @@ class _ItemBuilder:
             self.flag(src_row, "warn", f"{'Qty' if qty is None else 'Rate'} is blank - row imported with 0; please fill it in."
                       + (" If one price covers this and the rows around it, select them and choose "
                          "Merge into one line." if rate is None and qty is not None else ""))
-        it = _item(text, r, m, self.cols, qty if qty is not None else (D0 if not merged else Decimal(1)),
-                   rate or D0, self.default_gst, self.gst_all_frac, self.disc_all_frac, src_row)
+        it = self._new(text, r, m, qty if qty is not None else (D0 if not merged else Decimal(1)), rate or D0, src_row)
         it["_ri"] = ridx
         it["_amt"] = amt
         self.items.append(it)

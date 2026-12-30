@@ -90,7 +90,8 @@ def pay_now(con, user, pid, f):
     acct = str(f.get("paid_by") or "").removeprefix("acct:")
     mode = "Cash" if acct == str(books.CASH) else f.get("mode")
     return bill.save_money(con, user, "Payment", {"dated": v["dated"], "account": acct, "mode": mode, "amount": f.get("amount"), "ref": f.get("ref"), "note": v["note"] + _bill_of(v)}, [],
-                           [{"account": v["account"], "line": v["line"], "project_id": pid, "amount": f.get("amount")}], lambda: _once(con, v))
+                           [{"account": v["account"], "line": v["line"], "project_id": pid, "amount": f.get("amount")}],
+                           lambda: _once(con, _typed(con, f, one(con, "projects", pid, "project"))))      # looked at again: the project may have been closed since
 
 
 def may_decide(user, x):

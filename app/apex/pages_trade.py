@@ -144,7 +144,7 @@ def add(app):  # noqa: C901 - one flat list of routes
         if more:                                                  # kept here for the window to fetch once, as an address is no place for it
             t = secrets.token_urlsafe(12)
             if len(carry) > 200:
-                carry.clear()
+                carry.pop(next(iter(carry)), None)               # the oldest
             carry[t] = (key(), more)
             return redirect(f"/app/#go={quote(what, safe='')}&more={t}")
         return redirect("/app/#go=" + quote(what, safe=""))

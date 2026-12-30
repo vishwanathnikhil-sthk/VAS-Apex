@@ -116,10 +116,15 @@ class Desk:
                 self.pages.held = "wait"
             url = self.pages.url("wait")
         if self.window:
-            if self.pages.own_bar and ready:
-                self.window.agent(f" ApexWindow/{self.agent} ({_pc_name()})")
+            if ready:
+                self._name_window()
             self.window.go(url)
         return url
+
+    def _name_window(self):
+        """The pages draw the title bar buttons, and know the PC that has the records, by what the window calls itself."""
+        if self.window and self.pages.own_bar:
+            self.window.agent(f" ApexWindow/{self.agent} ({_pc_name()})")
 
     def prepare(self, conf):
         """Gets everything ready and returns the address to show."""
@@ -366,6 +371,7 @@ class Desk:
                 try:
                     url = self._shared(conf, wait=0)
                     self.own = self.own | {url.rstrip("/")}
+                    self._name_window()
                     self.pages.problem, self.pages.held, self.pages.ready_url = "", "", url
                     missed, told = 0, time.monotonic()
                 except (Trouble, Problem, link.LinkError, OSError) as e:
@@ -484,9 +490,9 @@ class Desk:
                     return ""
                 except (OSError, ValueError, sqlite3.Error, zlib.error) as e:
                     LOG.exception("Restore failed")
-                    s.close()                                  # or the turn stays open when Apex is closed now, and no other PC can go on
+                    more = s.close()                           # or the turn stays open when Apex is closed now, and no other PC can go on
                     self._follow(conf)
-                    return str(e) if isinstance(e, backup.PapersHeld) else f"The backup could not be restored. {e}"
+                    return f"{e if isinstance(e, backup.PapersHeld) else f'The backup could not be restored. {e}'} {more}".strip()
 
     def lost(self, url):
         """A page could not be reached and the window shows an empty error page."""

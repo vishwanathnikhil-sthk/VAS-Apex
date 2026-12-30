@@ -10,6 +10,7 @@ Masters: Customers, Vendors, Products & prices.
   from the documents themselves, never typed, so they cannot drift.
 """
 import re
+import unicodedata
 
 KINDS = {
     "customer": {
@@ -71,10 +72,16 @@ def norm(s):
 from core.num import D     # noqa: E402,F401  (one copy for every module)
 
 
+def words(s):
+    """As norm, with the letters of every script: a name in Telugu or Hindi is a name too. For plain English letters it gives what norm gives."""
+    kinds = ((ch, unicodedata.category(ch)) for ch in unicodedata.normalize("NFC", str(s or "")).casefold())
+    return " ".join("".join(ch if k[0] in "LM" or k == "Nd" else "" if k == "Cf" else " " for ch, k in kinds).split())
+
+
 def customer_key(name):
-    n = norm(name)
+    n = words(name)
     n = re.sub(r"\b(pvt|private|ltd|limited|llp|the|co|company|india)\b", " ", n)
-    return " ".join(n.split()) or norm(name)                     # a name made only of such words is still a name
+    return " ".join(n.split()) or words(name)                     # a name made only of such words is still a name
 
 
 def product_key(it):
@@ -82,7 +89,7 @@ def product_key(it):
     if it.get("model") and mm:
         return "mm:" + mm
     first = (it.get("desc") or "").strip().split("\n")[0]
-    return "d:" + norm(first)[:90]
+    return "d:" + (norm(first) or words(first))[:90]
 
 
 def first_line(it):
