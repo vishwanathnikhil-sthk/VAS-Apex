@@ -2,7 +2,7 @@
 
 ## 1.4.8, 30-Dec-2026: a Checks box on every order page
 
-**Checks.** Quotation, sales order, vendor quotation, vendor PO, proforma, tax invoice and credit note each have a Checks box, like PO Checks. It shows what is needed before saving, what is needed before issue, and what to check. The fields it names have a red outline. Click a message to go to its field.
+**Checks.** Quotation, sales order, vendor quotation, vendor PO, proforma, tax invoice and credit note each have a Checks box, like PO Checks. It shows what is needed before saving (for a quotation, before sending), what is needed before issue, and what to check. The fields it names have a red outline. Click a message to go to its field.
 **PO Checks.** The table of margin and quantity stays as it was.
 **Records.** Their layout is not changed.
 

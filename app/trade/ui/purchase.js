@@ -168,11 +168,12 @@ const checkBox = w => w.row !== undefined ? $(`#itemsTable tr[data-i="${w.row}"]
 function paintChecks(warnings) {
   const box = $('#docChecks');
   $$('#view-editor .needed').forEach(el => el.classList.remove('needed'));
+  const step = S.kind === 'quote' ? 'sending' : 'saving';            // a quotation can be saved half filled in
   box.innerHTML = CHECK_GROUP.map(([level, cls, head]) => {
     const rows = warnings.map((w, i) => [w, i]).filter(([w]) => w.level === level);
-    return rows.length ? `<h4 class="ckh">${head}</h4>` + rows.map(([w, i]) => { const go = !!checkBox(w); return `<div class="alert ${cls} small">${go ? `<button type="button" class="link" data-check="${i}">${esc(w.msg)}</button>` : esc(w.msg)}</div>`; }).join('') : '';
+    return rows.length ? `<h4 class="ckh">${head.replace('saving', step)}</h4>` + rows.map(([w, i]) => { const go = !!checkBox(w); return `<div class="alert ${cls} small">${go ? `<button type="button" class="link" data-check="${i}">${esc(w.msg)}</button>` : esc(w.msg)}</div>`; }).join('') : '';
   }).join('');
-  if (!warnings.some(w => w.level === 'error')) box.insertAdjacentHTML('afterbegin', `<div class="alert ok small">${warnings.length ? 'Nothing is needed before saving.' : 'No problems found.'}</div>`);
+  if (!warnings.some(w => w.level === 'error')) box.insertAdjacentHTML('afterbegin', `<div class="alert ok small">${warnings.length ? `Nothing is needed before ${step}.` : 'No problems found.'}</div>`);
   warnings.filter(w => w.level === 'error').forEach(w => { const el = checkBox(w); if (el) el.classList.add('needed'); });
   box.onclick = ev => { const b = ev.target.closest('[data-check]'), el = b && checkBox(warnings[+b.dataset.check]); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } };
 }

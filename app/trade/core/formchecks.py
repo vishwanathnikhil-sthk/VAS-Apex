@@ -1,6 +1,6 @@
 """What a document on screen still needs: shown in its Checks box while it is filled in. Pure functions, and nothing here refuses a save:
 the steps that save do that themselves, and the messages at level "error" are about the same things.
-  error  Apex does not save without it
+  error  Apex does not save without it. A quotation is saved without a customer name, but needs one before it is sent
   warn   it can be saved, but look at it first. `field` is where it is on the document, `row` the line
 """
 from core.calc import validate_gstin
@@ -39,7 +39,7 @@ def needed(kind, doc):
     if not text("name"):
         out.append(_say("error", f"Enter the {who.lower()} name.", "customer.name"))
     if not doc.get("date"):
-        out.append(_say("error", "Select the date.", "date"))
+        out.append(_say("warn", "Date is empty.", "date"))
     if (kind == "so" or kind == "inv" and not doc.get("so_id")) and no_service_line(doc):
         out.append(_say("error", "Select the service line. The accounts and the project are kept by it.", "sline"))
     if kind in ("inv", "cn"):      # the checks before issue say the rest

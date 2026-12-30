@@ -341,10 +341,10 @@ def test_the_checks_box_marks_what_is_needed_before_saving(server, browser):
     for title, new in (("Sales Order Checks", "newOrder()"), ("PO Checks", vendor % ("vendor_po", "po")), ("Quotation Checks", "newQuote()"), ("Vendor Quotation Checks", vendor % ("vendor_quote", "vq")),
                        ("Proforma Checks", bill % ("proforma", "pi")), ("Invoice Checks", bill % ("invoice", "inv"))):
         g.evaluate(new)
-        g.wait_for_function("t => $('#checksTitle').textContent === t && $('#docChecks').textContent.includes('Needed before saving')", arg=title)
+        g.wait_for_function("t => $('#checksTitle').textContent === t && $('#docChecks').textContent.includes('Needed before s')", arg=title)
         assert g.evaluate("$$('.needed').map(e => e.id)") == ["c_name"], title
         g.fill("#c_name", "Trial Hotels")
-        g.wait_for_function("() => $('#docChecks').textContent.includes('Nothing is needed before saving') && !$('.needed')")
+        g.wait_for_function("() => $('#docChecks').textContent.includes('Nothing is needed before s') && !$('.needed')")
     g.evaluate("newOrder().then(() => { S.q.items = [{ type: 'item', desc: 'Panel', hsn: '8531', qty: '1', unit: 'Nos', rate: '100', gst_pct: '18' }]; renderItems(); recalc(); })")
     g.wait_for_selector("#q_sline.needed")
     g.select_option("#q_sline", "it")
