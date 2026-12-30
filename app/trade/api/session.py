@@ -591,9 +591,9 @@ class SessionMixin:
         """Each line's cost (internal, never printed): kept from the last save for people who cannot see costs,
         otherwise as typed; empty costs come from the product list's last purchase rate."""
         see = users.has(self._roles(), "see_margins")
-        prev = {}
+        prev = {}                                                # by product, in the order of the lines: the same product may stand twice at two costs
         for it in (old or {}).get("items") or []:
-            prev[masters.product_key(it)] = it.get("cost")
+            prev.setdefault(masters.product_key(it), []).append(it.get("cost"))
         buy = {}
         try:
             for r in self.list_master("product")["data"]["rows"]:
@@ -606,8 +606,10 @@ class SessionMixin:
             if it.get("type") == "section":
                 continue
             k = masters.product_key(it)
+            was = prev.get(k) or [""]
+            cost = was.pop(0) if len(was) > 1 else was[0]
             if not see or "cost" not in it:
-                it["cost"] = prev.get(k) or ""
+                it["cost"] = cost or ""
             if not str(it.get("cost") or "").strip() and buy.get(k):
                 it["cost"], it["cost_src"] = str(buy[k]), "last purchase"
 

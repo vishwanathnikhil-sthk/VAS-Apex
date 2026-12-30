@@ -73,14 +73,14 @@ def running(data):
         return None
 
 
-def stop(data, wait=20):
+def stop(data, wait=40):
     """Asks it to finish what it is doing and close. True when nothing is running any more."""
     d = running(data)
     if not d:
         return True
     with contextlib.suppress(OSError):
         _DIRECT.open(urllib.request.Request(f"http://127.0.0.1:{d['port']}/stop", b"", {"X-Stop": d["token"]}), timeout=5).close()
-    end = time.monotonic() + (300 if d.get("shared") else wait)      # the last sending to OneDrive comes first
+    end = time.monotonic() + (300 if d.get("shared") else wait)      # the last sending to OneDrive comes first. Without it, run() takes up to half a minute
     while time.monotonic() < end:
         if not _note(data).exists() and not running(data):
             return True
@@ -178,9 +178,10 @@ def run(data, port=PORTS["pages"], office=True, ready=None, stop_event=None, lin
     if shared:
         def in_use():
             return time.monotonic() - asked[0] < HELD or bool(host and host.in_use())
-        sender = threading.Thread(target=shared.work, args=(over, wake, in_use, lambda: [x for x in look_round(1, find_port) if x["office"] == shared.card["id"]] if office else []), daemon=True)
+        sender = threading.Thread(target=shared.work, args=(over, wake, in_use, lambda: [x for x in look_round(1, find_port) if shared.proves(x)] if office else []), daemon=True)
         sender.start()
-    threading.Thread(target=daily_backup, args=(app, over), daemon=True).start()
+    copies = threading.Thread(target=daily_backup, args=(app, over), daemon=True)
+    copies.start()
     note = _note(data)
     files.private(note, json.dumps({"port": port, "version": __version__, "token": app.config["STOP_TOKEN"], "pid": os.getpid(), "run": app.config["RUN"], "shared": bool(shared)}))
     LOG.info("Apex %s is keeping the records in %s, port %s", __version__, data, port)
@@ -206,6 +207,7 @@ def run(data, port=PORTS["pages"], office=True, ready=None, stop_event=None, lin
             web.trigger.pull_trigger(web.close)                 # by the thread that uses it, so the port is free again
         if shared:
             sender.join(180)
+        copies.join(20)                                         # a backup that is being written is finished before anybody else opens the records
         words = shared.close() if shared else ""                # before anybody else may open the records of this PC
         with contextlib.suppress(OSError):
             note.unlink(missing_ok=True)

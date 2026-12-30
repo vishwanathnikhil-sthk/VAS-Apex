@@ -143,6 +143,7 @@ case "$*" in
   *have_libraries.py*) exit "$LIBS" ;;
   *build_mac.py*) [ -z "$BROKEN" ] || exit 1; mkdir -p "$3"; echo image > "$3/Apex-9.9.9-Mac-Intel.dmg" ;;
   -p) exit "$TOOLS" ;;
+  "-info /bin/ls") [ -z "$XCODE" ] || [ "$XCODE" = "$DEVELOPER_DIR" ] || exit 72 ;;
   "") echo Darwin ;;
   -m) echo x86_64 ;;
 esac
@@ -151,7 +152,8 @@ esac
 
 @pytest.mark.skipif(os.name == "nt", reason="needs bash")
 @pytest.mark.parametrize(("lacks", "more", "says"), [
-    (None, {}, "DONE"), (None, {"LIBS": "1"}, "DONE"), ("python", {}, "python.org"), (None, {"TOOLS": "2"}, "Command Line Tools"), (None, {"BROKEN": "1"}, "BUILD FAILED"), ("file", {}, "incomplete")])
+    (None, {}, "DONE"), (None, {"LIBS": "1"}, "DONE"), ("python", {}, "python.org"), (None, {"TOOLS": "2"}, "Command Line Tools"), (None, {"BROKEN": "1"}, "BUILD FAILED"), ("file", {}, "incomplete"),
+    (None, {"XCODE": "/Library/Developer/CommandLineTools"}, "DONE"), (None, {"XCODE": "none"}, "do not work")])
 def test_build_mac_command(tmp_path, lacks, more, says):
     """Every way through the file, with stand-ins for Python and for the tools of the Mac. The real ones run in the workflow."""
     top, tools, log = tmp_path / "Apex source", tmp_path / "tools", tmp_path / "log.txt"
@@ -161,7 +163,7 @@ def test_build_mac_command(tmp_path, lacks, more, says):
         shutil.copy(ROOT / f, top / "app" / f)
     if lacks == "file":
         (top / "app" / "README-MAC.txt").unlink()
-    for n in ("uname", "xcode-select", "open", *(["python3.13"] if lacks != "python" else [])):
+    for n in ("uname", "xcode-select", "lipo", "open", *(["python3.13"] if lacks != "python" else [])):
         (tools / n).write_text(FAKE)
         (tools / n).chmod(0o755)
     words = (package.PACK / "BUILD-MAC.command").read_text(encoding="utf-8")

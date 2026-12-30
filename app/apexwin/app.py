@@ -39,8 +39,9 @@ class Desk:
         self.practice, self.ask, self.window, self.guest, self.agent = practice, ask, None, None, "guest"
         self.conf, self.over = {"use": "practice"} if practice else pc.load(), threading.Event()
         self.watching = threading.Event()                      # set to end the present watch
-        self.pages = StartPages(self.choose, self.bring_back, self.address)
+        self.pages = StartPages(self.choose, self.bring_back, self.address, at_rest=self.at_rest)
         self.look, self.opening = (PORTS["find"], None), threading.RLock()       # the second is held while the records are opened, closed or joined
+        self.told = ""                                         # the last words about work that was set aside
         self.own = {self.pages.root}                           # where this window's own pages come from
 
     # ---------------- opening
@@ -115,16 +116,41 @@ class Desk:
                 self.pages.held = "wait"
             url = self.pages.url("wait")
         if self.window:
-            if self.pages.own_bar and ready:
-                self.window.agent(f" ApexWindow/{self.agent} ({_pc_name()})")
+            if ready:
+                self._name_window()
             self.window.go(url)
         return url
+
+    def _name_window(self):
+        """The pages draw the title bar buttons, and know the PC that has the records, by what the window calls itself."""
+        if self.window and self.pages.own_bar:
+            self.window.agent(f" ApexWindow/{self.agent} ({_pc_name()})")
 
     def prepare(self, conf):
         """Gets everything ready and returns the address to show."""
         self.watching.set()                                    # or it would start again what is stopped here
         with self.opening:
             return self._prepare(dict(conf))
+
+    def _goes_on(self, was):
+        """A step did not succeed, so this PC stays what it was."""
+        if was.get("use") == "main":
+            self._watch_on(pc.data_folder())
+        elif was.get("use") == "shared":
+            self._follow(was)
+
+    @contextlib.contextmanager
+    def at_rest(self):
+        """The record keeper of this PC is closed meanwhile. When the step fails, it goes on."""
+        self.watching.set()                                    # or it would start again what is stopped here
+        with self.opening:
+            try:
+                if not server.stop(pc.data_folder()):
+                    raise Problem("Apex on this PC did not close, so nothing was changed. Restart it and try again.")
+                yield
+            except BaseException:
+                self._goes_on(pc.load())
+                raise
 
     def _prepare(self, conf):
         use, was = conf["use"], pc.load()
@@ -133,9 +159,10 @@ class Desk:
         if use == "shared":
             take = conf.pop("take", False)
             if conf != was:                                    # kept first: also while the records are elsewhere, this PC belongs to that folder
-                self._leave()
                 if not server.stop(pc.data_folder()):
+                    self._goes_on(was)
                     raise Trouble("Apex on this PC did not close, so nothing was changed. Restart it and try again.")
+                self._leave()
                 pc.keep(conf)
             self.conf = conf
             try:
@@ -145,15 +172,23 @@ class Desk:
         elif use == "join":
             if was.get("use") in ("main", "shared"):
                 if not server.stop(pc.data_folder()):
+                    self._goes_on(was)
                     if was["use"] == "main":
-                        self._watch_on(pc.data_folder())
                         raise Trouble("Apex on this PC did not close, so this PC is still the main PC. Restart it and try again.")
                     raise Trouble("Apex on this PC did not close, so nothing was changed. Restart it and try again.")
-                pc.with_windows(False)
-            url = self._join(conf["main"])
+            try:
+                url = self._join(conf["main"])
+            except BaseException:                              # it stays what it was, and goes on
+                self._goes_on(was)
+                raise
+            pc.with_windows(False)
         else:
             if was.get("use") == "shared":
-                self._end_sharing(was)
+                try:
+                    self._end_sharing(was)
+                except BaseException:
+                    self._goes_on(was)
+                    raise
                 pc.keep(conf)                                  # the record keeper reads it when it starts
             self._leave()
             url = self._main()
@@ -232,10 +267,19 @@ class Desk:
                 guest.here()
 
     # ---------------- records in a OneDrive folder (see shared.py)
-    def _near(self, office):
-        """The PC of the office that has the records open and answers on this network."""
-        found = [x for x in link.look_round(1.5, *self.look) if x["office"] == office and x.get("turn")]
-        return min(found, key=lambda x: shared._rank(*x["turn"]), default=None)
+    def _near(self, s, conf):
+        """The PC of the office that has the records open and answers on this network. Anyone can answer, so it must know the secret of the folder."""
+        found = [x for x in link.look_round(1.5, *self.look) if x["office"] == s.card["id"] and x.get("turn")]
+        for x in sorted(found, key=lambda x: (not s.proves(x), *shared._rank(*x["turn"])))[:3]:
+            if s.proves(x):
+                return x
+            try:                                               # an Apex before 1.4.4 proves it only when it is asked
+                link.enter(x["address"], x["port"], s.card["secret"], conf["pc"], pc.pc_name())
+                return x
+            except link.LinkError as e:
+                if e.refused:                                  # it knows the secret, and does not let this PC in
+                    return x
+        return None
 
     def _shared(self, conf, take=False, wait=180):
         """Joins the PC that has the records open, or opens them here. `take`: the person decided to go on without the other PC."""
@@ -251,8 +295,9 @@ class Desk:
             end = time.monotonic() + wait
             while True:
                 look = s.look()
-                if near := self._near(s.card["id"]):
-                    s.saw(near["turn"])
+                if near := self._near(s, conf):
+                    if s.proves(near):
+                        s.saw(near["turn"])
                     main = link.enter(near["address"], near["port"], s.card["secret"], conf["pc"], pc.pc_name())
                     pc.with_windows(False)
                     return self._join(main, remember=False)
@@ -267,20 +312,32 @@ class Desk:
             try:
                 now = self._begin(data, 360, *(["--take"] if take else []))
             except Trouble as e:
-                if s.look()["state"] in ("held", "coming"):    # another PC was a moment earlier
+                try:
+                    first = s.look()["state"] in ("held", "coming")      # another PC was a moment earlier
+                except Problem:                                # the folder cannot be read now. What went wrong here is what the person must see
+                    first = False
+                if first:
                     raise shared.Elsewhere(str(e)) from e
                 raise
         self.agent = "main"
         pc.with_windows(False)                                 # the records are open only while somebody uses them
-        self._tell(data)
         return f"http://127.0.0.1:{now['port']}/"
 
     def _tell(self, data):
         """Work of this PC that is not in the records was set aside, and the person has not been told yet."""
         f = data / "set-aside.txt"
-        if f.exists():
+        try:
             words = f.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return
+        except (OSError, ValueError):                          # held by another program: with the next round
+            LOG.debug("%s cannot be read yet", f, exc_info=True)
+            return
+        new, self.told = words != self.told, words             # once, also when the file cannot be removed
+        with contextlib.suppress(OSError):
             f.unlink()
+            self.told = ""
+        if new:
             threading.Thread(target=pc.say, args=(words,), daemon=True).start()
 
     def _follow(self, conf):
@@ -293,6 +350,7 @@ class Desk:
         """While the window is open: the records stay open on this PC, or this PC stays with the one that has them. When that one is done, this one goes on."""
         missed, told = 0, time.monotonic()
         while not end.wait(TICK) and not self.over.is_set():
+            self._tell(pc.data_folder())                       # here, because it can be written while another PC has the records already
             if self.agent == "main":
                 missed = 0 if server.running(pc.data_folder()) else missed + 1
             elif self.guest:
@@ -313,6 +371,7 @@ class Desk:
                 try:
                     url = self._shared(conf, wait=0)
                     self.own = self.own | {url.rstrip("/")}
+                    self._name_window()
                     self.pages.problem, self.pages.held, self.pages.ready_url = "", "", url
                     missed, told = 0, time.monotonic()
                 except (Trouble, Problem, link.LinkError, OSError) as e:
@@ -327,7 +386,7 @@ class Desk:
         data = pc.data_folder()
         s = shared.Shared(conf, data, pc.pc_name())
         s.look()
-        near = self._near(s.card["id"])
+        near = self._near(s, conf)
         if near and near["turn"][1] != conf["pc"]:
             raise Trouble(f"The records are open on {near['name']}. Close Apex there first, and on every other PC.")
         if not server.stop(data):
@@ -351,8 +410,10 @@ class Desk:
             return
         held, s = self._own_turn(conf)
         with contextlib.closing(held):
-            s.end(f"{pc.pc_name()} is the main PC now. Join it with a join code.")
-            s.close()
+            try:
+                s.end(f"{pc.pc_name()} is the main PC now. Join it with a join code.")
+            finally:
+                s.close()                                      # or the turn would stay with this PC, and no other could go on
 
     def _leave(self):
         if self.guest:
@@ -405,7 +466,7 @@ class Desk:
                 backup.restore(file, data / "apex.db", papers=papers)
             except (OSError, ValueError, sqlite3.Error, zlib.error) as e:
                 LOG.exception("Restore failed")
-                problem = f"The backup could not be restored. {e}"
+                problem = str(e) if isinstance(e, backup.PapersHeld) else f"The backup could not be restored. {e}"
             finally:
                 held.close()
         if problem and goes_on:
@@ -419,7 +480,7 @@ class Desk:
         import zlib
         with self.opening:
             try:
-                held, _s = self._own_turn(conf)
+                held, s = self._own_turn(conf)
             except (Trouble, Problem) as e:
                 self._follow(conf)
                 return str(e)
@@ -429,8 +490,9 @@ class Desk:
                     return ""
                 except (OSError, ValueError, sqlite3.Error, zlib.error) as e:
                     LOG.exception("Restore failed")
+                    more = s.close()                           # or the turn stays open when Apex is closed now, and no other PC can go on
                     self._follow(conf)
-                    return f"The backup could not be restored. {e}"
+                    return f"{e if isinstance(e, backup.PapersHeld) else f'The backup could not be restored. {e}'} {more}".strip()
 
     def lost(self, url):
         """A page could not be reached and the window shows an empty error page."""

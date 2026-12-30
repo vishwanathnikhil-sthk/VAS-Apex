@@ -192,4 +192,4 @@ def test_advances_come_off_the_forecast(s):
     s.pay(SUBCON, None, "3000", day(-1), "UTR-ADV")
     rows, later, _held = expected.forecast(s.con)
     at = lambda f, k: sum(r["by"][k] for r in f[0]) + f[1]["by"][k]  # noqa: E731
-    assert at(ref, "orders_out") - at((rows, later), "orders_out") == 300000
+    assert at(ref, "orders_out") - at((rows, later), "orders_out") == int(300000 / 1.18)      # the orders are counted without GST (RV-34 in 1.4.3)

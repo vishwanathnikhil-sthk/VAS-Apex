@@ -40,7 +40,7 @@ def service_line_missing(name, args, api):
     if name == "save_app_settings" and args and isinstance(args[0], dict) and api._person.get("apex_role") != "Owner":
         now_ = api._app_settings()
         same = lambda a, b: isinstance(a, bool) == isinstance(b, bool) and (a == b or (to_dec(a) is not None and to_dec(a) == to_dec(b)))  # noqa: E731 - for Python True is 1, for a limit it is not
-        if any(not same(v, now_.get(k)) for k, v in args[0].items() if k in now_ and (k.startswith("appr_") or k == "min_margin_pct")):
+        if any(not same(v, now_.get(k)) for k, v in args[0].items() if k.startswith("appr_") or k == "min_margin_pct"):
             return "Only the Owner can change approval limits."
     d = args[1] if name in ("save_bill", "save_vendor_doc") and len(args) > 1 else args[0] if args else None
     if not isinstance(d, dict):
@@ -144,7 +144,7 @@ def add(app):  # noqa: C901 - one flat list of routes
         if more:                                                  # kept here for the window to fetch once, as an address is no place for it
             t = secrets.token_urlsafe(12)
             if len(carry) > 200:
-                carry.clear()
+                carry.pop(next(iter(carry)), None)               # the oldest
             carry[t] = (key(), more)
             return redirect(f"/app/#go={quote(what, safe='')}&more={t}")
         return redirect("/app/#go=" + quote(what, safe=""))
@@ -152,8 +152,11 @@ def add(app):  # noqa: C901 - one flat list of routes
     @app.get("/app-more/<t>")
     @need("home")
     def more_of(t):
-        who, more = carry.pop(t, ("", None))
-        return Response(host.as_json(more if who == key() else None), mimetype="application/json")
+        who, more = carry.get(t, ("", None))
+        if who != key():                                          # it stays for the person it is for
+            return Response(host.as_json(None), mimetype="application/json")
+        carry.pop(t, None)
+        return Response(host.as_json(more), mimetype="application/json")
 
     @app.before_request
     def _moved():
@@ -299,7 +302,7 @@ def add(app):  # noqa: C901 - one flat list of routes
             r = _bill_row(ext)
             if not f:
                 raise Problem("Choose the file you downloaded from the portal.")
-            v = bill.read_reply(con(), g.user, r["id"], f.read(2_000_000), keep=False)      # the document keeps it, and the copy in the accounts follows
+            v = bill.read_reply(con(), g.user, r["id"], f.read(bill.REPLY + 1), keep=False)      # the document keeps it, and the copy in the accounts follows
             kind = (trade.store().get_doc("invoices", ext) or {}).get("kind")
             if not kind:
                 raise Problem("The bill itself is missing. Restore the latest backup, or ask for help.")
@@ -420,8 +423,9 @@ def add(app):  # noqa: C901 - one flat list of routes
         args = request.get_json(silent=True)
         if not isinstance(args, list) or len(args) > 12:
             abort(400)
-        m = SEEN.search(request.headers.get("User-Agent", ""))
-        r = trade.call(key(), g.user, m[1] if m else "Apex", name, args)
+        m, link_ = SEEN.search(request.headers.get("User-Agent", "")), app.config.get("HOST")
+        pc = (link_.name_at(request.environ.get("REMOTE_PORT")) if link_ else "").replace("#", " ") or (m[1] if m else "Apex")      # the link knows which PC it is. What a browser says of itself is asked only without one
+        r = trade.call(key(), g.user, pc, name, args)
         if r["ok"] and name == "init":                            # Apex's own pages that this person may open, and the lists its fields need
             r["data"] = {**r["data"], "shared_folder": "", "apex": [p for p in menu.own(g.user) if not modules.of_path(p)], "lines": LINES, "tds_kinds": list(TDS_KINDS), "costs": cost_accounts() if can(g.user, "buy.view") else []}
         if r["ok"] and name == "search_all" and args and isinstance(args[0], str):

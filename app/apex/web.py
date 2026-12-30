@@ -325,7 +325,7 @@ def _pages(app):  # noqa: C901 - one flat list of routes
     @app.post("/sign-out")
     def sign_out():
         con().execute("DELETE FROM sessions WHERE token = ?", (access.mark(session.get("t")),))
-        app.config["TRADE"].shut(session.get("t", ""))
+        app.config["TRADE"].shut(access.mark(session.get("t")))
         session.clear()
         flash("You are signed out.", "ok")
         return redirect(url_for("sign_in"))
@@ -357,9 +357,9 @@ def _pages(app):  # noqa: C901 - one flat list of routes
     @app.post("/password/others")
     @need("home")
     def others_out():
-        n = con().execute("DELETE FROM sessions WHERE user_id = ? AND token <> ?", (g.user["id"], access.mark(session.get("t")))).rowcount
         with db.tx(con()):
-            db.log(con(), g.user, "user", g.user["id"], "Signed out other sessions", str(n))
+            db.log(con(), g.user, "user", g.user["id"], "Signed out other sessions", str(n := con().execute("DELETE FROM sessions WHERE user_id = ? AND token <> ?", (g.user["id"], access.mark(session.get("t")))).rowcount))
+        app.config["TRADE"].shut_person(g.user["id"], but=access.mark(session.get("t")))
         flash(f"{n} other session{'s are' if n != 1 else ' is'} signed out." if n else "There are no other sessions.", "ok")
         return redirect(url_for("password"))
 

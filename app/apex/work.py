@@ -134,6 +134,8 @@ def tick(con, user, wid, f):
     """The checklist, by the person doing the task."""
     with tx(con):
         w = get(con, user, wid)
+        if f.get("rev"):                                          # a page opened before the list was changed would tick the wrong lines
+            same_rev(w, f.get("rev"), "task")
         if user["id"] != w["owner_id"] or w["status"] not in ("Assigned", "In Progress", "On Hold"):
             raise Problem("Only the person the task is assigned to can update its checklist.")
         rows, on = json.loads(w["checklist"]), set(_list(f, "ok"))
@@ -323,6 +325,8 @@ def drop_template(con, user, tid, rev):
 def use_template(con, user, tid, f):
     """All the tasks of a template at once. `for` names what they are for, such as the new employee."""
     t = one(con, "work_templates", tid, "template")
+    if not t["active"]:
+        raise Problem("This template was removed.")
     what, start = text(f.get("for"), "Reference", 100), day(f.get("start"), "Start date", not_before=db.today())
     usual = staff(con, f.get("owner_id"), "Assigned to")
     off, n = plan.off_days(con), 0

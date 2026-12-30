@@ -69,5 +69,6 @@ def test_n04_a_reversal_dated_later_leaves_last_months_tax_due_now(s):
     tds(s, OLD, 5000)
     e = tds(s, day(0), 10000)
     assert dues(s) == (5000, 10000)
-    books.reverse(s.con, s.who("owner"), e, {"dated": (FIRST + timedelta(days=40)).isoformat(), "reason": "Entered twice"})
+    with db.tx(s.con):                                            # as a journal with a reversal in the next month does. A person cannot choose such a date (1.4.5, R-14)
+        books._undo(s.con, s.who("owner"), e, (FIRST + timedelta(days=40)).isoformat(), "Entered twice")
     assert dues(s) == (5000, 0), "with a date limit on the reversal alone, last month's tax would move to the next month"

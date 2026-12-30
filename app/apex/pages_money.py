@@ -6,7 +6,7 @@ import re
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-from flask import Response, current_app, flash, g, jsonify, redirect, render_template, request, url_for
+from flask import Response, abort, current_app, flash, g, jsonify, redirect, render_template, request, url_for
 from openpyxl import load_workbook
 
 from . import bill, books, db, desk, expected, export, files, plan, printing, sales, tax
@@ -94,7 +94,7 @@ def add(app):  # noqa: C901 - one flat list of routes
         c, err = con(), None
         if request.method == "POST":
             if not can(g.user, "bills.draft"):
-                return Response(status=403)
+                abort(403)
             try:
                 vid = bill.save_invoice(c, g.user, p["id"], request.form, grid_rows(("order_line_id", "hsn", "qty")), v0["id"] if v0 else None)
                 flash("Draft saved. Check it, then issue it.", "ok")
@@ -193,7 +193,7 @@ def add(app):  # noqa: C901 - one flat list of routes
             f = request.files.get("file")
             if not f or not f.filename:
                 raise Problem("Choose the file you downloaded from the portal.")
-            return bill.read_reply(con(), g.user, rid, f.read(2_000_000))
+            return bill.read_reply(con(), g.user, rid, f.read(bill.REPLY + 1))
         return act(go, "The invoice reference number and QR code are saved, and print on the invoice.", url_for("invoice", rid=rid))
 
     # ---------------- receipts and payments
@@ -376,6 +376,8 @@ def add(app):  # noqa: C901 - one flat list of routes
         rows = [{"cells": [{"t": r["name"], "url": f"/accounts/ledger/{r['account']}", "sub": str(r["account"])}, ALL[r["line"]], r["proj"] or "", r["party"] or "", amt(r["amount"]) if r["amount"] > 0 else "", amt(-r["amount"]) if r["amount"] < 0 else ""]} for r in c.execute(
             "SELECT l.*, a.name, p.title proj, COALESCE(cu.name, v.name) party FROM entry_lines l JOIN accounts a ON a.code = l.account LEFT JOIN projects p ON p.id = l.project_id LEFT JOIN customers cu ON l.party_kind = 'customer' AND cu.id = l.party_id "
             "LEFT JOIN vendors v ON l.party_kind = 'vendor' AND v.id = l.party_id WHERE l.entry_id = ? ORDER BY l.amount < 0, l.id", (rid,))]
+        if e["kind"] == "vcredit":                                # its page is that of the bill
+            e = {**e, "kind": "vbill", "ref_id": c.execute("SELECT vbill_id FROM vcredits WHERE id = ?", (e["ref_id"],)).fetchone()[0]}
         return render_template("entry.html", e=e, rows=rows, back=c.execute("SELECT * FROM entries WHERE reverses = ?", (rid,)).fetchone(), of=c.execute("SELECT * FROM entries WHERE id = ?", (e["reverses"] or 0,)).fetchone(),
                                doc=url_for(DOCS[e["kind"]], rid=e["ref_id"]) if e["kind"] in DOCS and e["ref_id"] else "", hist=db.history(c, "entry", rid))
 
@@ -421,7 +423,8 @@ def add(app):  # noqa: C901 - one flat list of routes
                                                          *([{"cells": ["Supplies on which the recipient pays the tax (reverse charge)", amt(r["by_customer"]), "0.00", "0.00", "0.00"]}] if r["by_customer"] else []), {"cells": ["Tax payable under reverse charge"] + [amt(x) or "0.00" for x in r["rcm"]]},
                                                          {"cells": ["Eligible input tax credit (ITC)", ""] + [amt(x) or "0.00" for x in r["credit"]]}, {"cells": ["ITC pending in GSTR-2B", ""] + [amt(x) or "0.00" for x in r["wait"]]}]),
                   ("Sales to registered customers", [("Invoice", ""), ("Date", "nowrap"), ("GSTIN", ""), ("Customer", ""), ("Place of supply", ""), ("Rate", "num"), *four], [{"cells": [{"t": v["number"], "url": url_for("invoice", rid=v["id"])}, show_date(v["dated"]), k["gstin"], k["name"], STATES.get(k["pos"], k["pos"]), x["rate"] + "%", *T(x)]} for v, k, t in r["b2b"] for x in t]),
-                  ("Sales to unregistered customers", [("Place of supply", ""), ("Rate", "num"), *four], [{"cells": [STATES.get(k[0], k[0]), k[1] + "%", *[amt(x) for x in t]]} for k, t in sorted(r["b2c"].items())]),
+                  *([("Sales to unregistered customers in other states, invoices above Rs 1,00,000", [("Invoice", ""), ("Date", "nowrap"), ("Customer", ""), ("Place of supply", ""), ("Rate", "num"), *four], [{"cells": [{"t": v["number"], "url": url_for("invoice", rid=v["id"])}, show_date(v["dated"]), k["name"], STATES.get(k["pos"], k["pos"]), x["rate"] + "%", *T(x)]} for v, k, t in r["b2cl"] for x in t])] if r["b2cl"] else []),
+                  ("Sales to unregistered customers, less credit notes", [("Place of supply", ""), ("Rate", "num"), *four], [{"cells": [STATES.get(k[0], k[0]), k[1] + "%", *[amt(x) for x in t]]} for k, t in sorted(r["b2c"].items())]),
                   ("Credit notes", [("Note", ""), ("Date", "nowrap"), ("Customer", ""), ("Rate", "num"), *four], [{"cells": [{"t": v["number"], "url": url_for("invoice", rid=v["id"])}, show_date(v["dated"]), k["name"], x["rate"] + "%", *T(x)]} for v, k, t in r["notes"] for x in t]),
                   ("By HSN or SAC", [("HSN or SAC", ""), ("Unit", ""), ("Rate", "num"), ("Quantity", "num"), ("Taxable", "num")], [{"cells": [k[0], bill.UQC.get(k[1].lower(), "OTH"), k[2] + "%", f"{v[0]:.2f}", amt(v[1])]} for k, v in sorted(r["hsn"].items())]),
                   ("TDS by vendor, this financial year", [("Vendor", "roomy"), ("Kind", ""), ("Billed and advanced", "num"), ("TDS due", "num"), ("Deducted to date", "num"), ("Balance to be deducted", "num")], tds),
@@ -522,7 +525,7 @@ def add(app):  # noqa: C901 - one flat list of routes
     def chart():
         if request.method == "POST":
             if not can(g.user, "books.edit"):
-                return Response(status=403)
+                abort(403)
             return act(lambda: books.save_account(con(), g.user, sales.as_id(request.form.get("code"), "Account"), request.form), "Account saved.", url_for("chart"))
         return render_template("chart.html", rows=con().execute("SELECT * FROM accounts ORDER BY code").fetchall(), split={"line": "By service line", "company": "Company only", "either": "Either"})
 

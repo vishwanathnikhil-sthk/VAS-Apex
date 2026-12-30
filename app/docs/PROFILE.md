@@ -5,7 +5,7 @@
 | Purpose | Run VijethaArc's work from enquiry to payment, and keep its accounts by service line |
 | Used by | VijethaArc Synergies Private Limited only |
 | Users | Owner, Admin, Sales, Project Manager, Site Engineer, Accountant. Up to 25 people |
-| Runs on | Windows 10 and 11, as a program with its own window. One main PC keeps the records and the others join it over the office network |
+| Runs on | Windows 10 and 11 and on a Mac, as a program with its own window. The records are on one main PC, or in a OneDrive folder that one PC at a time opens. The other PCs join that PC over the office network |
 | Smallest screen | 1280 x 720 |
 | Data | One SQLite file and a folder of photos and papers. See DATA-LAYOUT.md |
 | Recovery limits | At most one working day of data lost, at most four hours down |
@@ -18,7 +18,7 @@
 4. Books: opening balances, documents, bank statement, month-end entry, month close.
 
 ## Decisions taken
-1. One main PC keeps the records, not a shared folder. A shared folder cannot stop two people overwriting each other. By the Owner's decision of 25-Dec-2026, Apex is a program on each PC and is not opened in a browser, on a phone or over the internet.
+1. One PC at a time has the records open, and the others work through it. A shared folder alone cannot stop two people overwriting each other. Since 1.4.0 the records can be kept in OneDrive: then the PCs take turns, and each turn sends whole, checked copies. By the Owner's decision of 25-Dec-2026, Apex is a program on each PC and is not opened in a browser, on a phone or over the internet.
 2. Margin is a share of the selling rate after discount.
 3. Approval is needed below 15% margin on any item or the whole, with any missing cost, or from Rs 25,00,000 before GST. The Owner can change these.
 4. Whoever prepared or submitted any part of a quotation cannot approve it, even in a later round.

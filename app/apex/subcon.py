@@ -10,7 +10,8 @@ PAY = ",".join(map(str, PAYABLES))
 
 
 def work_orders(con, pid=None):
-    """[{id, ext, number, vendor, status, due, value, measured, billed, to_bill, payable, held}] in paise, without GST except payable. No project: of every project."""
+    """[{id, ext, number, vendor, status, due, value, measured, billed, to_bill, payable, held}] in paise, without GST except payable. No project: of every project.
+    billed is after the vendor's credit notes. to_bill is work that no bill covers: a credit note takes back a charge, and leaves nothing to be billed a second time (as for customers, plan.billed_work)."""
     out = []
     for o in con.execute("SELECT o.*, v.name vend, p.title proj FROM pos o JOIN vendors v ON v.id = o.vendor_id LEFT JOIN projects p ON p.id = o.project_id WHERE o.kind = 'Work' AND o.status NOT IN ('Draft', 'Cancelled') "
                          "AND (? IS NULL OR o.project_id = ?) ORDER BY o.dated DESC, o.id DESC", (pid, pid)).fetchall():

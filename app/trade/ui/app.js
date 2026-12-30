@@ -253,7 +253,7 @@ async function loadRegister() {
     $('#custList').innerHTML = S.customers.map(c => `<option value="${esc(c.name)}">`).join('');
     const fys = [...new Set(S.rows.map(r => r.fy).filter(Boolean))].sort().reverse();
     const cur = $('#fFY').value;
-    $('#fFY').innerHTML = '<option value="">All Financial Years</option>' + fys.map(f => `<option value="${f}">FY 20${f.replace('-', '–20')}</option>`).join('');
+    $('#fFY').innerHTML = '<option value="">All Financial Years</option>' + fys.map(f => `<option value="${esc(f)}">FY 20${esc(f.replace('-', '–20'))}</option>`).join('');
     if (cur && fys.includes(cur)) $('#fFY').value = cur; else if (!cur && fys.length && $('#fFY').dataset.init !== '1') { $('#fFY').value = fys[0]; $('#fFY').dataset.init = '1'; }
     renderRegister();
   } catch (e) { uiErr(e, 'app.loadRegister'); /* toast already shown */ }
@@ -297,7 +297,7 @@ function renderRegister() {
   const ent = id => (S.init.entities.find(e => e.id === id) || {}).short || id;
   $('#regTable tbody').innerHTML = rows.map(r => {
     const expired = r.expired;
-    return `<tr data-id="${r.id}">
+    return `<tr data-id="${esc(r.id)}">
       <td style="white-space:nowrap"><span class="qno" data-act="open">${esc(r.quote_no || '(no number)')}</span>${r.duplicate_no ? ' <span class="flag-dup" title="Same number exists twice">DUPLICATE No.</span>' : ''}${r.conflict_copy ? ' <span class="flag-dup">SYNC COPY</span>' : ''}</td>
       <td style="white-space:nowrap">${dfmt(r.date)}</td>
       <td>${esc(r.customer)}${r.contact ? `<div class="small muted">${esc(r.contact)}</div>` : ''}</td>

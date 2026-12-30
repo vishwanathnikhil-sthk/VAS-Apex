@@ -1,9 +1,10 @@
 """Apex API: Delivery challans, goods received, PDF copies, follow-ups, customer view.
 Part of class Api (main.py); moved from main.py in v5.2.2 without changes to behaviour."""
 import copy
+import hashlib
 import json
 
-from api.base import (D, Decimal, StorageError, gstin_or_fail, _full_path, _valid_date, api_method, atomic_write_json, billing,
+from api.base import (ConflictError, D, Decimal, StorageError, gstin_or_fail, _full_path, _valid_date, api_method, atomic_write_json, billing,
     calc, csvsafe, date, datetime, day_or_fail, fy_folder, local_config_dir, log_error, logipdf, logistics, masters, measurement, now_iso,
     open_with_os, orders, os, purchase, re, read_json, reports, safe_filename, users, uuid, v43, v4extra, zipfile)  # noqa: F401
 from core import payables as AP
@@ -62,6 +63,8 @@ class LogisticsMixin:
             for k in ("status", "status_history", "doc_no", "items", "so_id", "so_no", "customer", "entity_id", "date", "purpose", "project_id"):      # sent: only the transport details change
                 if k in disk:
                     d[k] = disk[k]
+                else:
+                    d.pop(k, None)
             d = logistics.clean_dc(d)
         if not str(d["customer"].get("name") or "").strip():
             raise StorageError("Enter the customer before saving the challan.")
@@ -73,6 +76,9 @@ class LogisticsMixin:
                 d["so_no"] = o.get("doc_no") or d.get("so_no")
         if not d.get("entity_id"):
             d["entity_id"] = self._entity(None).get("id")
+        if d.get("id") and not disk and expected_version:        # refused here, before a number is used
+            raise ConflictError("This delivery challan was deleted by another user after you opened it. Copy the required details into a new one.", other={})
+        self._store_guard("dcs", "save", d, disk)
         if not d.get("doc_no"):
             d["doc_no"] = self._allocate("delivery_challan", d.get("entity_id"), d.get("date") or date.today().isoformat())
             d["fy"] = calc.financial_year(d.get("date") or date.today().isoformat())
@@ -522,8 +528,22 @@ class LogisticsMixin:
                 "proformas": [d for d in s.load_docs("proforma", None)[0] if d.get("kind") == "proforma"],
                 "receipts": self._all_receipts(), "dcs": self._dc_list_all()}
 
+    @staticmethod
+    def _notes_key(name):
+        return v4extra._key(name) or " ".join(str(name or "").lower().split())      # a name in another script has no letters a to z
+
     def _notes_path(self, name):
-        return self._v4_file("notes-" + (re.sub(r"[^a-z0-9]+", "-", v4extra._key(name))[:60] or "x") + ".json")
+        key = self._notes_key(name)                              # the end tells apart two long names that begin alike
+        return self._v4_file(f"notes-{re.sub(r'[^a-z0-9]+', '-', key)[:60]}-{hashlib.sha256(key.encode()).hexdigest()[:12]}.json")
+
+    def _read_notes(self, name):
+        """The notes on this customer. Up to 1.4.4 the file had only the start of the name: it goes on with the customer that it names."""
+        n = read_json(self._notes_path(name), default=None)
+        if n is None:
+            n = read_json(self._v4_file("notes-" + (re.sub(r"[^a-z0-9]+", "-", v4extra._key(name))[:60] or "x") + ".json"), default={}) or {}
+            if self._notes_key(n.get("customer")) != self._notes_key(name):
+                n = {}
+        return n
 
     @api_method
     def customer_view(self, customer):
@@ -539,7 +559,7 @@ class LogisticsMixin:
         res["customer"] = {k: rec.get(k, "") for k in ("name", "contact", "phone", "email", "address", "gstin", "state_code", "payment_terms")} \
             if rec else {"name": name}
         res["in_master"] = bool(rec)
-        res["notes"] = (read_json(self._notes_path(name), default={}) or {}).get("notes") or []
+        res["notes"] = self._read_notes(name).get("notes") or []
         return res
 
     @api_method
@@ -548,8 +568,7 @@ class LogisticsMixin:
         if not text or not str(customer or "").strip():
             raise StorageError("Write the note first.")
         with self._store.lock("v4-notes"):
-            path = self._notes_path(customer)
-            n = read_json(path, default={}) or {}
+            path, n = self._notes_path(customer), self._read_notes(customer)
             note = {"id": uuid.uuid4().hex[:10], "text": text, "by": self._uname(), "at": now_iso()}
             n["customer"] = customer
             n["notes"] = ([note] + [x for x in n.get("notes") or [] if isinstance(x, dict)])[:500]
@@ -559,8 +578,7 @@ class LogisticsMixin:
     @api_method
     def delete_note(self, customer, key):
         with self._store.lock("v4-notes"):
-            path = self._notes_path(customer)
-            n = read_json(path, default={}) or {}
+            path, n = self._notes_path(customer), self._read_notes(customer)
             hit = next((x for x in n.get("notes") or [] if x.get("id") == key), None)
             if hit and hit.get("by") != self._uname() and not users.has((self._me or {}).get("roles"), "system"):
                 raise StorageError("Only the person who wrote a note (or Admin) can delete it.")
@@ -708,12 +726,15 @@ class LogisticsMixin:
         folder = self._store.p("exports")
         os.makedirs(folder, exist_ok=True)
         out = os.path.join(folder, safe_filename(f"{self.EMAIL_KINDS[kind][0]} PDFs {datetime.now().strftime('%Y-%m-%d %H%M')}") + ".zip")
-        done, failed = 0, []
+        done, failed, names = 0, [], set()
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
             for did in ids:
                 try:
                     d, pdf = self._doc_pdf(kind, did)
-                    z.write(pdf, os.path.basename(pdf))
+                    stem, ext = os.path.splitext(os.path.basename(pdf))
+                    name = next(x for x in (stem + (f" ({n})" if n else "") + ext for n in range(len(ids) + 1)) if x.lower() not in names)      # two documents without a number may have the same name
+                    names.add(name.lower())
+                    z.write(pdf, name)
                     done += 1
                 except Exception as e:
                     failed.append(f"{did[:8]}: {str(e)[:120]}")
@@ -725,7 +746,8 @@ class LogisticsMixin:
 
     @api_method
     def report_list(self):
-        return [{"key": k, "label": l, "hint": h} for k, l, h in reports.REPORTS]
+        mine = users.reports_for(self._roles(), [x[0] for x in reports.REPORTS])
+        return [{"key": k, "label": l, "hint": h} for k, l, h in reports.REPORTS if k in mine]
 
     def _report_ok(self, name):
         """v5.2.5: a report is refused here too, not only left out of the menu, when the person's role does not have it"""

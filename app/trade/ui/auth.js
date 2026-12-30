@@ -370,7 +370,7 @@ async function loadUsers() {
   $('#uCount').textContent = `${on} active${AU.users.length > on ? `, ${AU.users.length - on} inactive` : ''}`;
   $('#uTable tbody').innerHTML = AU.users.map(u => `<tr class="${u.active ? '' : 'muted'}">
     <td><span class="av sm">${esc(u.initials)}</span> <b>${esc(u.name)}</b>${u.id === me().id ? ' <span class="chip">You</span>' : ''}</td><td class="code">${esc(u.username)}</td>
-    <td>${u.roles.map(r => `<span class="chip rl-${r}">${esc((AU.roles.find(x => x.key === r) || {}).label || r)}</span>`).join(' ')}</td>
+    <td>${u.roles.filter(r => r !== 'deputy').map(r => `<span class="chip rl-${r}">${esc((AU.roles.find(x => x.key === r) || {}).label || r)}</span>`).join(' ')}</td>
     <td>${esc(u.email)}</td><td class="small">${u.pcs.map(p => `<span class="code">${esc(p)}</span> <a href="#" data-forget="${esc(u.id)}|${esc(p)}" title="Stop remembering on this PC">✕</a>`).join('<br>') || '<span class="muted">–</span>'}</td>
     <td>${u.active ? '<span class="chip st-Won">Active</span>' : '<span class="chip st-Cancelled">Inactive</span>'}</td>
     <td class="right"><button class="btn sm" data-uedit="${esc(u.id)}">Edit</button> <button class="btn sm" data-upin="${esc(u.id)}" title="Lift a PIN lockout on every PC, and set a new PIN if they have forgotten it">Unlock / Reset PIN</button></td></tr>`).join('');

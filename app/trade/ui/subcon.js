@@ -71,6 +71,7 @@ function measureRows(g) {
   const ed = (g.status || 'Draft') === 'Draft' && can('po', 'E'), rows = $$('#grLines tbody tr');
   if (ed && g.so_id) measureLines(g.so_id);
   (g.items || []).forEach((it, i) => {
+    if (!rows[i]) return;                                       // the page is being painted anew
     const [no, item] = rows[i].children, so = MS.lines.find(l => l.line === it.for_line);
     no.innerHTML = ed && g.so_id ? `<select data-gl="${i}" data-k="for_line" aria-label="Sales order line" style="width:104px"><option value="">Select</option>${MS.lines.map(l => `<option value="${esc(l.line)}"${l.line === it.for_line ? ' selected' : ''}>${esc(l.sno)}. ${esc(l.desc)}</option>`).join('')}</select>` : esc(it.so_sno || '—');
     const name = (so || {}).desc || it.so_desc || it.desc;

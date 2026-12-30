@@ -16,7 +16,9 @@ def add(app):
         if request.method == "POST":
             if not can(g.user, "vendors.edit"):
                 abort(403)
-            if request.form.get("goods_form"):
+            if request.form.get("goods_form"):                 # for every vendor, so it is a setting of the company
+                if not can(g.user, "settings.edit"):
+                    abort(403)
                 with db.tx(c):
                     db.put_setting(c, g.user, "tax", {"goods_tds": request.form.get("goods_tds") == "1"})
                 flash("Saved. TDS on purchase of goods is " + ("applied." if request.form.get("goods_tds") == "1" else "not applied."), "ok")
@@ -46,7 +48,8 @@ def add(app):
         from core import masters
         c = con()
         name = request.args.get("vendor", "")[:200]
-        v = c.execute("SELECT * FROM vendors WHERE ext = ?", ("n:" + masters.customer_key(app.config["TRADE"].store().name_now("vendor", name)),)).fetchone() if name.strip() else None
+        now = app.config["TRADE"].store().name_now("vendor", name.strip())
+        v = c.execute("SELECT * FROM vendors WHERE ext = ? OR name = ? COLLATE NOCASE ORDER BY ext = ? DESC, id LIMIT 1", (key := "n:" + masters.customer_key(now), now, key)).fetchone() if now else None
         if not v:
             return jsonify(known=False)
         if not v["tds_kind"]:

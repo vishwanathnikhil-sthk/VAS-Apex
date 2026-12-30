@@ -327,7 +327,7 @@ function paintP2P() {
       <span class="n">${i + 1}</span><span class="l keepcase">${esc(s.label)}</span><span class="c">${s.count}</span><span class="v small">₹ ${money(s.value)}</span></button>`).join('<span class="p2parrow" aria-hidden="true">›</span>');
   const s = r.stages.find(x => x.key === P2P.stage);
   $('#p2pList').innerHTML = `<h3>${esc(s.label)} <span class="small muted">· ${esc(s.hint)}</span></h3>` + (s.items.length
-    ? `<table class="tbl"><thead><tr><th>Document</th><th>Customer / vendor</th><th>Detail</th><th class="num">Value (₹)</th><th class="num">Days</th></tr></thead><tbody>${s.items.map(x => `<tr class="clk" data-p2open="${x.kind}|${x.id}">
+    ? `<table class="tbl"><thead><tr><th>Document</th><th>Customer / vendor</th><th>Detail</th><th class="num">Value (₹)</th><th class="num">Days</th></tr></thead><tbody>${s.items.map(x => `<tr class="clk" data-p2open="${esc(x.kind)}|${esc(x.id)}">
         <td><b>${esc(x.doc_no)}</b>${x.approval === 'pending' ? ' <span class="chip apchip ap-wait">Pending approval</span>' : ''}</td><td>${esc(x.party)}</td><td class="small">${esc(x.sub)}</td><td class="num">${money(x.value)}</td><td class="num${x.days > 14 ? ' errc' : ''}">${x.days ?? ''}</td></tr>`).join('')}</tbody></table>`
     : `<div class="state first">${icon('check')}<div>No records at this stage.</div></div>`);
 }

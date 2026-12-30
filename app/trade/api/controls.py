@@ -669,6 +669,8 @@ class ControlsMixin:
                 d = next((x for x in pool if x.get("id") == rid), None)
                 if not d:
                     raise StorageError("That document is not available.")
+                if d.get("status") in ("Cancelled", "Draft"):    # as in v43.match_lines
+                    raise StorageError(f"{d.get('doc_no') or 'That document'} is {'cancelled' if d['status'] == 'Cancelled' else 'a draft'}, so no money of it is in the bank.")
                 if (kind, rid) in self._bank_taken(skip=did) or any((x.get("match") or {}).get("id") == rid and x is not ln for x in st["lines"]):
                     raise StorageError(f"{d.get('doc_no') or 'That document'} is already matched to another bank line.")
                 ln["match"] = {"kind": kind, "id": rid, "doc_no": d.get("doc_no") or "", "date": str(d.get("date") or "")[:10],

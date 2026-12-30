@@ -9,7 +9,7 @@ from flask import abort, g, render_template, request
 from . import db, desk, files, sales, work
 from .access import can
 from .db import Problem, history
-from .pages_work import everyone, grid_rows, talk_of, with_work
+from .pages_work import RIGHTS_FOR, everyone, grid_rows, talk_of, with_work
 from .web import act, con, listing, need, rid_of
 
 BACK = {"todo": "To Do", "assigned": "Assigned By Me", "informed": "For Information", "completed": "Completed", "recurring": "Recurring", "templates": "Templates", "kpis": "My KPIs"}
@@ -95,6 +95,7 @@ def add(app):  # noqa: C901 - one flat list of routes
         base = {"tabs": tabs(view), "view": view, "people": with_work() if can(g.user, "team.view") else [], "who": user, "me": me}
         if view == "todo":
             rows, decide, notes = own_work(app, user, me)
+            notes = [n for n in notes if can(g.user, RIGHTS_FOR[n["kind"]][0])]      # a comment is read by those who may open its page
             return render_template("workspace.html", groups=cut(rows), decide=decide, notes=notes, link=note_link, **base)
         if view == "kpis":
             days = _days()

@@ -14,7 +14,7 @@ from .books import CREDITS, CUST_ADVANCE, CUSTOMERS, GST_TDS_IN, HQ, OUT, PAYABL
 from .db import Problem, get_setting, log, next_number, now, today, tx
 from .plan import D, line_weights, live, order_lines, worth
 from .rules.calc import D0, D100, STATES, financial_year, to_dec
-from .rules.pricing import inr, paise
+from .rules.pricing import inr, paise, whole
 from .sales import as_id, choice, day, hsn, number, one, same_rev, show_date, text
 from .words import official
 
@@ -85,7 +85,7 @@ def _figures(con, cust, lines, ret_pct, advance):
     intra = get_setting(con, "company")["gstin"][:2] == cust["pos"]
     c, s, i, table = gst([(x["amount"], x["gst_pct"]) for x in lines], intra)
     rnd, grand = to_rupee(base + c + s + i)
-    ret = int(base * to_dec(ret_pct) / D100)
+    ret = whole(base * to_dec(ret_pct) / D100)
     if ret + advance > grand:
         raise Problem("Retention and advance adjustment exceed the bill value.")
     return {"taxable": base, "cgst": c, "sgst": s, "igst": i, "round_off": rnd, "grand": grand, "retention": ret, "advance": advance, "table": table, "to_pay": grand - ret - advance}
@@ -94,6 +94,11 @@ def _figures(con, cust, lines, ret_pct, advance):
 def advance_held(con, pid):
     """Customer advances not yet taken off bills, by service line, in paise."""
     return {r[0]: -r[1] for r in con.execute("SELECT line, SUM(amount) FROM entry_lines WHERE account = ? AND project_id = ? GROUP BY line HAVING SUM(amount) < 0", (CUST_ADVANCE, pid))}
+
+
+def advance_free(con, pid):
+    """What a new document can use of the customer's advances: not what a refund that waits for approval will pay back."""
+    return sum(advance_held(con, pid).values()) - waiting_on(con, "refund", pid)
 
 
 def save_invoice(con, user, pid, f, rows, vid=None):
@@ -108,7 +113,7 @@ def save_invoice(con, user, pid, f, rows, vid=None):
             raise Problem(f"Invoice date cannot be before the order date, {show_date(p['po_date'])}.")
         lines, cust = _lines(con, p, rows, supply), _customer(con, p, pos)
         adv = books.money_in(f.get("advance"), "Less: Advance adjusted", need=False)
-        if adv > sum(advance_held(con, pid).values()):
+        if adv > advance_free(con, pid):
             raise Problem("The amount exceeds the advance held for this project.")
         t = _figures(con, cust, lines, ret, adv)
         due = day(f.get("due"), "Due date", not_before=dated) if f.get("due") else (D(dated) + timedelta(days=p["pay_days"])).isoformat()
@@ -181,13 +186,12 @@ def issue(con, user, vid, f):
             cust = _customer(con, p, old["pos"])
             pct = to_dec(v["retention_pct"]) if v["retention_pct"] else (to_dec(v["retention"]) * 100 / v["taxable"]).quantize(to_dec("0.0001"))
             t = _figures(con, cust, lines, pct, v["advance"])
-            if [x["amount"] for x in lines] != [x["amount"] for x in rows] or json.dumps(cust) != v["customer"]:
+            if [x["amount"] for x in lines] != [x["amount"] for x in rows] or json.dumps(cust) != v["customer"] or any(t[k] != v[k] for k in ("cgst", "sgst", "igst")):      # the last: the Company's own state was changed
                 con.execute("DELETE FROM invoice_lines WHERE invoice_id = ?", (vid,))
                 _write_lines(con, vid, lines)
                 con.execute("UPDATE invoices SET customer=?, taxable=?, cgst=?, sgst=?, igst=?, round_off=?, grand=?, retention=? WHERE id=?", (json.dumps(cust), t["taxable"], t["cgst"], t["sgst"], t["igst"], t["round_off"], t["grand"], t["retention"], vid))
                 v, rows = one(con, "invoices", vid, "invoice"), lines_of(con, vid)
-            held = advance_held(con, p["id"])
-            if v["advance"] > sum(held.values()):
+            if v["advance"] > advance_free(con, p["id"]):
                 raise Problem("The advance adjusted on this bill exceeds the advance held. Open the draft and correct it.")
         else:
             _credit_room(con, v, rows)
@@ -267,7 +271,9 @@ def save_credit(con, user, inv_id, f, rows):
                 full = to_dec(x["qty"])
                 if q0 + q > full:
                     raise Problem(f"Only {full - q0:f} is left to credit on {x['descr'][:50]}.")
-                amt = x["amount"] - a0 if q0 + q == full else int(x["amount"] * q / full)
+                amt = x["amount"] - a0 if q0 + q == full else min(whole(x["amount"] * q / full), x["amount"] - a0)
+                if amt <= 0:
+                    raise Problem(f"{x['descr'][:50]}: earlier credit notes already cover its full amount, or this quantity is worth less than a paisa.")
             if a0 + amt > x["amount"] or amt <= 0:
                 raise Problem(f"The amount exceeds the balance on {x['descr'][:50]}.")
             out.append({**x, "qty": f"{q:f}", "amount": amt})
@@ -325,7 +331,8 @@ def einvoice(con, v):
             stop.append(f"{who} needs a city and a 6-digit PIN code")
     if stop:
         raise Problem(". ".join(stop) + ". Correct it, then create the file again.")
-    inter, per = bool(v["igst"]), {}
+    rc = v["reverse_charge"]                                        # the bill states that tax and does not charge it: the file has it by item and in total, and not in the values
+    inter, per = bool(v["igst"]) or bool(rc) and co["gstin"][:2] != (c.get("pos") or c["state_code"]), {}
     for r in {x["gst_pct"] for x in rows}:
         same = {i: x["amount"] for i, x in enumerate(rows) if x["gst_pct"] == r}
         cg, _, ig, _ = gst([(sum(same.values()), r)], not inter)
@@ -345,21 +352,27 @@ def einvoice(con, v):
         q = to_dec(x["qty"]) or D100 / D100
         items.append({"SlNo": str(i + 1), "PrdDesc": re.sub(r"\s+", " ", x["descr"])[:300], "IsServc": "Y" if x["hsn"].startswith("99") else "N", "HsnCd": x["hsn"], "Qty": float(q.quantize(to_dec("0.001"), ROUND_HALF_UP)), "Unit": UQC.get(x["unit"].lower(), "OTH"),
                       "UnitPrice": float((to_dec(x["amount"]) / 100 / q).quantize(to_dec("0.001"), ROUND_HALF_UP)), "TotAmt": _rs(x["amount"]), "Discount": 0, "AssAmt": _rs(x["amount"]), "GstRt": float(to_dec(x["gst_pct"])), "IgstAmt": _rs(ig), "CgstAmt": _rs(cg), "SgstAmt": _rs(cg),
-                      "TotItemVal": _rs(x["amount"] + ig + 2 * cg)})
-    out = {"Version": "1.1", "TranDtls": {"TaxSch": "GST", "SupTyp": "B2B", "RegRev": "Y" if v["reverse_charge"] else "N", "IgstOnIntra": "N"},
+                      "TotItemVal": _rs(x["amount"] + (0 if rc else ig + 2 * cg))})
+    cgst, igst = (sum(per[i][k] for i in per) for k in (0, 1)) if rc else (v["cgst"], v["igst"])
+    out = {"Version": "1.1", "TranDtls": {"TaxSch": "GST", "SupTyp": "B2B", "RegRev": "Y" if rc else "N", "IgstOnIntra": "N"},
            "DocDtls": {"Typ": "INV" if v["kind"] == "Invoice" else "CRN", "No": v["number"], "Dt": D(v["dated"]).strftime("%d/%m/%Y")},
            "SellerDtls": {"Gstin": co["gstin"], "LglNm": co["name"][:100], **addr(co["address"]), "Loc": co["city"][:50], "Pin": int(co["pin"]), "Stcd": co["gstin"][:2]},
            "BuyerDtls": {"Gstin": c["gstin"], "LglNm": c["name"][:100], "Pos": c["pos"], **addr(c["address"]), "Loc": c["city"][:50], "Pin": int(c["pin"]), "Stcd": c["gstin"][:2]},
            "ItemList": items,
-           "ValDtls": {"AssVal": _rs(v["taxable"]), "CgstVal": _rs(v["cgst"]), "SgstVal": _rs(v["sgst"]), "IgstVal": _rs(v["igst"]), "Discount": 0, "OthChrg": 0, "RndOffAmt": _rs(v["round_off"]), "TotInvVal": _rs(v["grand"])}}
+           "ValDtls": {"AssVal": _rs(v["taxable"]), "CgstVal": _rs(cgst), "SgstVal": _rs(cgst if rc else v["sgst"]), "IgstVal": _rs(igst), "Discount": 0, "OthChrg": 0, "RndOffAmt": _rs(v["round_off"]), "TotInvVal": _rs(v["grand"])}}
     if v["against_id"]:
         a = one(con, "invoices", v["against_id"], "invoice")
         out["RefDtls"] = {"PrecDocDtls": [{"InvNo": a["number"], "InvDt": D(a["dated"]).strftime("%d/%m/%Y")}]}
     return [out]
 
 
+REPLY = 2_000_000                                                  # bytes of an answer file; the pages read one more, so that a longer one is known
+
+
 def read_reply(con, user, vid, raw, keep=True):
     """Takes the portal's answer file and keeps the invoice's reference number and signed QR code. With keep=False it only checks and returns them."""
+    if len(raw) > REPLY:
+        raise Problem("This file is too large to be the portal's answer for one invoice.")
     try:
         d = json.loads(raw.decode("utf-8-sig"))
     except (ValueError, UnicodeDecodeError):
@@ -463,8 +476,9 @@ def advance_left(con, side, party_id):
     return (-v if side == "Receipt" else v) - used
 
 
-def save_money(con, user, side, f, docs, spends=()):
-    """docs: [(kind, id, rupees)] being settled. spends: [{account, line, project_id, amount}] for payments that are not to a vendor."""
+def save_money(con, user, side, f, docs, spends=(), check=None):
+    """docs: [(kind, id, rupees)] being settled. spends: [{account, line, project_id, amount}] for payments that are not to a vendor.
+    check(): asked while nobody else can save; it raises when this must not be entered."""
     pk, kinds, _ = SIDES[side]
     dated = day(f.get("dated"), "Date")
     if dated > today():
@@ -477,6 +491,8 @@ def save_money(con, user, side, f, docs, spends=()):
     ref, note = text(f.get("ref"), "Reference", 60, need=mode != "Cash" and amount > 0), text(f.get("note"), "Note", 300)
     with tx(con):
         books.open_day(con, dated)
+        if check:
+            check()
         rows, project = [], as_id(f["project_id"], "Project") if f.get("project_id") else None
         if spends:
             party, pname = None, note
@@ -561,7 +577,7 @@ def refund(con, user, pid, f):
     with tx(con):
         books.open_day(con, dated)
         p = one(con, "projects", pid, "project")
-        if amount > sum(advance_held(con, pid).values()) - waiting_on(con, "refund", pid):
+        if amount > advance_free(con, pid):
             raise Problem("The amount exceeds the advance held for this project.")
         wait = amount >= paise(to_dec(get_setting(con, "limits")["pay_value"]))
         mid = con.execute("INSERT INTO moneys (number, kind, party_kind, party_id, project_id, dated, account, amount, mode, ref, note, status, entered_by, status_at, created_at) VALUES (?,'Payment','customer',?,?,?,?,?,?,?,?,'Waiting For Approval',?,?,?)",
@@ -611,6 +627,11 @@ def _spread(con, side, party, k, i, amount):
     return share(amount, room)
 
 
+def _of_bills(con, mid):
+    """The projects of the bills that a payment settles."""
+    return {r[0] for r in con.execute("SELECT DISTINCT l.project_id FROM money_for f JOIN entry_lines l ON l.doc_kind = f.doc_kind AND l.doc_id = f.doc_id WHERE f.money_id = ? AND f.doc_kind NOT IN ('advance', 'spend', 'refund') AND l.project_id IS NOT NULL", (mid,))}
+
+
 def _post_money(con, user, mid, approver):
     m = one(con, "moneys", mid, "payment")
     side, sign = m["kind"], 1 if m["kind"] == "Receipt" else -1
@@ -641,7 +662,11 @@ def _post_money(con, user, mid, approver):
             held = {x: v_ for x, v_ in held.items() if v_ > 0}
             if -a > sum(held.values()):
                 raise Problem("The advance has been fully adjusted. Reverse this entry and record it again.")
-            out += [ln(x[0], x[1], sign * p, x[2], party, ("advance", x[3])) for x, p in share(-a, held).items()]
+            own = _of_bills(con, mid)                               # the advances of the projects of these bills first, then the others
+            first = {x: v_ for x, v_ in held.items() if x[3] in own}
+            take = min(-a, sum(first.values()))
+            for n, room in ((take, first), (-a - take, {x: v_ for x, v_ in held.items() if x not in first})):
+                out += [ln(x[0], x[1], sign * p, x[2], party, ("advance", x[3])) for x, p in share(n, room).items() if p] if n else []
         else:
             proj = con.execute("SELECT project_id FROM entry_lines WHERE doc_kind = ? AND doc_id = ? AND party_kind = ? LIMIT 1", (k, r["doc_id"], m["party_kind"])).fetchone()
             out += [ln(x[1], x[0], -sign * p, proj[0] if proj else None, party, (k, r["doc_id"])) for x, p in _spread(con, side, party, k, r["doc_id"], a).items()]

@@ -123,12 +123,15 @@ def refunded(con, mid, pid, amount):
 
 
 def of_period(con, since, upto):
-    """([taxable, cgst, sgst, igst] received, the same adjusted or refunded), for GSTR-1 table 11 and GSTR-3B."""
+    """([taxable, cgst, sgst, igst] received, the same adjusted or refunded), for GSTR-1 table 11 and GSTR-3B.
+    A bill or refund of an earlier period that is cancelled in this one lowers what is adjusted, so that part can be below zero."""
     out = ([0] * 4, [0] * 4)
-    for r in con.execute("SELECT SUM(l.amount) v, a.* FROM entry_lines l JOIN entries e ON e.id = l.entry_id JOIN advance_tax a ON a.money_id = l.doc_id WHERE l.account = ? AND l.doc_kind = 'advance_tax' AND e.dated BETWEEN ? AND ? "
-                         "GROUP BY l.id HAVING v <> 0", (PAID, since, upto)):
-        t, v = out[r["v"] < 0], abs(r["v"])
-        t[0] += int((Decimal(v) * r["taxable"] / (r["cgst"] + r["sgst"] + r["igst"])).to_integral_value(rounding=ROUND_HALF_UP))
+    # for each receipt, what its own entries come to in this period (one that is cancelled in the same period leaves nothing), and apart from it what bills and refunds do to it
+    for r in con.execute("SELECT SUM(l.amount) v, e.kind = 'money' AND e.ref_id = a.money_id own, a.* FROM entry_lines l JOIN entries e ON e.id = l.entry_id JOIN advance_tax a ON a.money_id = l.doc_id WHERE l.account = ? AND l.doc_kind = 'advance_tax' AND e.dated BETWEEN ? AND ? "
+                         "GROUP BY a.money_id, own HAVING v <> 0 ORDER BY a.money_id", (PAID, since, upto)):
+        new = r["own"] and r["v"] > 0                           # only a receipt itself is an advance received
+        t, v, sign = out[0 if new else 1], abs(r["v"]), 1 if new or r["v"] < 0 else -1
+        t[0] += sign * int((Decimal(v) * r["taxable"] / (r["cgst"] + r["sgst"] + r["igst"])).to_integral_value(rounding=ROUND_HALF_UP))
         for i, x in enumerate((0, 0, v) if r["igst"] else (v // 2, v - v // 2, 0), 1):
-            t[i] += x
+            t[i] += sign * x
     return out

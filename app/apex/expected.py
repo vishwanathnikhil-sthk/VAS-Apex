@@ -8,6 +8,7 @@ from datetime import date, timedelta
 from . import bill, books, buy, expense, plan, tax
 from .books import CUSTOMERS, PAYABLES, RETENTION, SUB_RETENTION, cash_now
 from .db import log, now, tx
+from .rules.calc import to_dec
 from .rules.pricing import inr
 from .sales import choice, day, one, text
 
@@ -56,13 +57,21 @@ def _open_bills(con, put):
         put(*(("bills_in", date.today().isoformat(), r["v"]) if r["doc_kind"] == "copening" else ("bills_out", date.today().isoformat(), -r["v"])))
 
 
+def _without_gst(lines, amount):
+    """The part of an advance that pays for work or goods. It comes off bills with their GST, and what is still to be billed is counted without. lines: [(value, GST %)]."""
+    worth = sum(v for v, _p in lines)
+    gst = sum(v * to_dec(p) for v, p in lines)
+    return int(amount * worth * 100 / (worth * 100 + gst)) if worth > 0 else amount
+
+
 def _orders(con, put):
     """Work and purchases agreed and not yet billed. Without GST: what is collected on one side is paid or credited on the other."""
     today = date.today()
     billed = plan.billed_work(con)
     for p in con.execute("SELECT * FROM projects WHERE status IN ('Live', 'Handed Over') AND kind = 'Order'").fetchall():
-        done = sum(plan.worth(o, o["done"]) for o in plan.order_lines(con, p["id"]))
-        was, held = billed.get(p["id"], 0), sum(bill.advance_held(con, p["id"]).values())                # an advance received is in the bank already
+        lines = plan.order_lines(con, p["id"])
+        done = sum(plan.worth(o, o["done"]) for o in lines)
+        was, held = billed.get(p["id"], 0), _without_gst([(o["value"], o["gst_pct"]) for o in lines], sum(bill.advance_held(con, p["id"]).values()))                # an advance received is in the bank already
         rest = max(0, p["value"] + p["extra_value"] - max(was, done))
         put("work_in", (today + timedelta(days=CREDIT)).isoformat(), max(0, done - was - max(0, held - rest)))        # it comes off the work ahead first, then off the work measured
         left = max(0, rest - held)
@@ -70,11 +79,15 @@ def _orders(con, put):
         for i, v in books.share(left // 100, dict.fromkeys(range(weeks), 1)).items():       # in whole rupees: it is an estimate
             put("work_in", (today + timedelta(days=CREDIT + 7 * i)).isoformat(), v * 100)
     paid = {r[0]: r[1] for r in con.execute("SELECT party_id, SUM(amount) FROM entry_lines WHERE party_kind = 'vendor' AND account IN (?, ?) GROUP BY 1", (books.VEND_ADVANCE, books.SUB_ADVANCE))}
-    left_on = buy.unbilled(con)
+    left_on, rates = buy.unbilled(con), {}
+    for r in con.execute("SELECT po_id, qty, rate, gst_pct FROM po_lines").fetchall():
+        rates.setdefault(r["po_id"], []).append((to_dec(r["qty"]) * to_dec(r["rate"]), r["gst_pct"]))
     for o in con.execute("SELECT id, due, vendor_id FROM pos ORDER BY due, id").fetchall():
         v = left_on.get(o["id"], 0)
-        used = min(v, max(0, paid.get(o["vendor_id"], 0)))          # an advance paid to this vendor comes off its orders
-        paid[o["vendor_id"]] = paid.get(o["vendor_id"], 0) - used
+        adv = max(0, paid.get(o["vendor_id"], 0))                   # an advance paid to this vendor comes off its orders
+        net = _without_gst(rates.get(o["id"], []), adv)
+        used = min(v, net)
+        paid[o["vendor_id"]] = adv - (adv * used // net if net else 0)
         put("orders_out", (max(today, date.fromisoformat(o["due"])) + timedelta(days=CREDIT)).isoformat(), v - used)
 
 

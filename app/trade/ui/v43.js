@@ -272,7 +272,7 @@ const _loadHome_x43 = loadHome;
 loadHome = async function (...a) {
   const r = await _loadHome_x43.apply(this, a);
   const box = $('#hmAttn'); if (!box || !me()) return r;
-  const chip = (txt, go) => { if (box.querySelector(`[data-x43chip="${go}${txt.slice(0, 6)}"]`)) return; const ok = box.querySelector('.attnok'); if (ok) ok.remove(); box.insertAdjacentHTML('beforeend', `<button class="attnchip warn" data-x43chip="${go}${txt.slice(0, 6)}" data-hgo="${go}">${esc(txt)}<span class="chev">›</span></button>`); };
+  const chip = (txt, go) => { const key = go + txt.slice(0, 6); if ([...box.querySelectorAll('[data-x43chip]')].some(b => b.dataset.x43chip === key)) return; const ok = box.querySelector('.attnok'); if (ok) ok.remove(); box.insertAdjacentHTML('beforeend', `<button class="attnchip warn" data-x43chip="${esc(key)}" data-hgo="${esc(go)}">${esc(txt)}<span class="chev">›</span></button>`); };
   if (hasF('close_period')) {
     const p = await callRaw('period_status');
     if (p && p.ok && (!p.data.lock_upto || p.data.lock_upto < p.data.suggest)) chip(`Close the books up to ${x43d(p.data.suggest)}`, 'apex:/accounts/close');

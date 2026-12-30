@@ -30,6 +30,7 @@ LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"          # none that look alike
 CODE_MINUTES, WRONG_CODES = 30, 20
 IDLE, HALF, LAST = 300, 20, 2                          # seconds: a link on which nothing moves, one whose window has closed its side and waits for an answer, and one whose answer has begun
 HELLO, GRACE = 10, 1                                   # seconds for the whole first message, and for the answer on its way when a PC is removed
+ASKS, ASKERS, ASKING = 40, 100, 20                       # answers a second to one address, addresses answered in a second, and PCs that wait for approval
 ASK = b"APEX1?"
 
 
@@ -226,6 +227,11 @@ def office(con, make=True):
     return v
 
 
+def turn_mark(secret, office_id, turn):
+    """Shows that a PC with the secret of the OneDrive folder said this. Anyone on the network can answer a call."""
+    return hmac.new(bytes.fromhex(secret), f"turn {office_id} {int(turn[0])} {turn[1]}".encode(), hashlib.sha256).hexdigest()
+
+
 def new_code(con, user):
     """A code that lets PCs join for half an hour."""
     code = "".join(secrets.choice(LETTERS) for _ in range(12))
@@ -263,6 +269,7 @@ class Host:
     def __init__(self, path, page_port, name, version, port=PORT, find_port=FIND_PORT, address="", turn=None):
         self.turn, self.heard = turn, {}                       # turn: [number, PC] when the records are in OneDrive. heard: when each PC last said that it is there
         self.path, self.page_port, self.name, self.version = path, page_port, name[:60], version
+        self.names, self.told, self.asked = {}, 0, {}            # which PC each connection to the pages is of, and how many asked for this PC in the present second
         self.live, self.guard, self.wrong, self.seen, self.knocking = {}, threading.Lock(), {}, {}, threading.BoundedSemaphore(100)
         self.cuts, self.gone, self.inside = {}, set(), 0        # how to end each link, PCs removed since the start, and links past their first message
         self.on = True
@@ -275,7 +282,8 @@ class Host:
             LOG.warning("Port %s is in use, so other PCs cannot find this one automatically", find_port)
             self.find.close()
         with contextlib.closing(db.connect(path)) as con:
-            self.office = office(con)["id"]
+            v = office(con)
+        self.office, self.proof = v["id"], turn_mark(v["secret"], v["id"], turn) if turn and v.get("secret") else ""
         for f in (self._accept, self._answer):
             threading.Thread(target=f, daemon=True).start()
 
@@ -343,6 +351,7 @@ class Host:
             ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)        # one for each connection, so the name offered is known for sure
             ctx.maximum_version = ctx.minimum_version = ssl.TLSVersion.TLSv1_2          # keys without certificates need 1.2
             ctx.set_ciphers(CIPHERS)
+            ctx.options |= ssl.OP_NO_RENEGOTIATION               # so that reading never waits for writing, nor writing for reading (_pump)
 
             def key(name):
                 who["id"] = name
@@ -378,6 +387,8 @@ class Host:
 
     def _wrong_code(self, where):
         """Counted for each address, so one bad PC on the network cannot take the code away from the others."""
+        if self._barred(where):                                  # its half hour runs already, and does not begin again with each try
+            return
         try:
             with contextlib.closing(db.connect(self.path)) as con:
                 if not code_now(con):
@@ -416,15 +427,22 @@ class Host:
         _say(s, ok=True, id=n, key=key, office=self.office, name=self.name)
 
     def _enter(self, s, m):
-        """A PC of the OneDrive folder. It is added by itself the first time. One that was removed stays out."""
+        """A PC of the OneDrive folder. It is added by itself the first time. One that was removed stays out, and could come back under another name:
+        so once a PC was removed, one that is not known waits until the Owner or an Admin lets it in."""
         name, pc = "".join(c for c in str(m.get("name") or "PC") if c.isprintable())[:60].strip() or "PC", str(m.get("pc") or "")
         with contextlib.closing(db.connect(self.path)) as con, db.tx(con):
             v = office(con, make=False)
             key = pc_key(v["secret"], pc)
             r = con.execute("SELECT id FROM pcs WHERE key = ? AND removed_at IS NULL", (key,)).fetchone()
             by = con.execute("SELECT * FROM users WHERE active = 1 AND role = 'Owner' ORDER BY id LIMIT 1").fetchone()
-            why = "" if r else "removed" if key in v.get("out", {}).values() or not re.fullmatch(r"[0-9a-f]{16}", pc) else "" if by else "empty"
+            ask = v.get("ask", {})
+            why = "" if r else "removed" if key in v.get("out", {}).values() or not re.fullmatch(r"[0-9a-f]{16}", pc) else "empty" if not by else "ask" if v.get("out") else ""
             n = r["id"] if r else None
+            if why == "ask" and key not in ask:
+                if len(ask) >= ASKING:                           # those that wait keep their place, however many come after them
+                    why = "full"
+                else:
+                    db.put_quiet(con, "office", {**v, "ask": {**ask, key: name}})
             if not r and not why:
                 n = con.execute("INSERT INTO pcs (name, key, added_by, created_at) VALUES (?,?,?,?)", (name, key, by["id"], db.now())).lastrowid
                 db.log(con, None, "pc", n, "Joined", f"{name}, through the OneDrive folder")
@@ -444,14 +462,16 @@ class Host:
         cut = _Cut()
         try:
             with self.guard, contextlib.closing(db.connect(self.path)) as con:      # it may have been removed since its key was checked
-                ok = self.on and n not in self.gone and con.execute("SELECT 1 FROM pcs WHERE id = ? AND removed_at IS NULL", (n,)).fetchone()
+                ok = self.on and n not in self.gone and con.execute("SELECT name FROM pcs WHERE id = ? AND removed_at IS NULL", (n,)).fetchone()
                 if ok:
+                    self.names[up.getsockname()[1]] = ok["name"]
                     self.live[s], self.cuts[s] = n, cut
             _say(s, ok=bool(ok))
             if ok:
                 _pump(s, up, cut=cut)
         finally:
             with self.guard:
+                self.names.pop(up.getsockname()[1], None)
                 self.live.pop(s, None)
                 self.cuts.pop(s, None)
             up.close()
@@ -474,12 +494,33 @@ class Host:
                 if x == n:
                     self.cuts[s].now(GRACE)
 
+    def name_at(self, port):
+        """The name of the PC whose link carries this connection to the pages. Empty for a window on this PC."""
+        with self.guard:
+            return self.names.get(int(port or 0), "")
+
+    def in_use_now(self):
+        """The numbers of the PCs that have a page open or on its way."""
+        with self.guard:
+            return set(self.live.values())
+
+    def _often(self, where):
+        """This address, or all together, asked too often in this second. A PC that looks for this one asks a few times."""
+        now = int(time.monotonic())
+        if now != self.told:
+            self.told, self.asked = now, {}
+        n = self.asked.get(where, 0) + 1
+        if n > ASKS or len(self.asked) >= ASKERS and where not in self.asked:
+            return True
+        self.asked[where] = n
+        return False
+
     def _answer(self):
         while self.on:
             try:
                 m, where = self.find.recvfrom(64)
-                if m == ASK:
-                    self.find.sendto(json.dumps({"apex": 1, "name": self.name, "office": self.office, "port": self.port, **({"turn": self.turn} if self.turn else {})}).encode(), where)
+                if m == ASK and not self._often(where[0]):
+                    self.find.sendto(json.dumps({"apex": 1, "name": self.name, "office": self.office, "port": self.port, **({"turn": self.turn, "proof": self.proof} if self.turn else {})}).encode(), where)
             except ConnectionError:                              # Windows says so when a PC that asked has gone
                 continue
             except OSError:
@@ -535,7 +576,7 @@ def look_round(seconds=1.5, find_port=FIND_PORT, to=None):
                 if m.get("apex") == 1:
                     at = {"name": str(m["name"])[:60], "office": str(m["office"])[:64], "address": where[0], "port": int(m["port"])}
                     if m.get("turn"):
-                        at["turn"] = [int(m["turn"][0]), str(m["turn"][1])[:32]]
+                        at["turn"], at["proof"] = [int(m["turn"][0]), str(m["turn"][1])[:32]], str(m.get("proof") or "")[:64]
                     if 0 < at["port"] < 65536 and len(out) < 50:
                         out[at["office"], at["address"], at["port"]] = at
             except (OSError, ValueError, KeyError, TypeError, AttributeError):
@@ -548,6 +589,7 @@ def _open(address, port, who, key, seconds=6):
     ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE         # there are no certificates: the shared key proves both sides
     ctx.maximum_version = ctx.minimum_version = ssl.TLSVersion.TLSv1_2
     ctx.set_ciphers(CIPHERS)
+    ctx.options |= ssl.OP_NO_RENEGOTIATION
     ctx.set_psk_client_callback(lambda _hint: (who, key))
     raw = socket.create_connection((address, port), timeout=seconds)
     try:
@@ -588,7 +630,11 @@ def enter(address, port, secret, pc, name):
             _say(s, do="enter", pc=pc, name=name)
             m = _hear(s)
             if not m.get("ok"):
-                raise LinkError(f"First create the Owner in Apex on {str(m.get('name'))[:60]}." if m.get("why") == "empty" else "This PC was removed from Apex. Ask the Owner or an Admin.")
+                e = LinkError({"empty": f"First create the Owner in Apex on {str(m.get('name'))[:60]}.", "ask": "This PC is not approved yet. Ask the Owner or an Admin to approve it in Apex, under PCs. It then opens by itself.",
+                                 "full": "Too many PCs are waiting for approval. Ask the Owner or an Admin to clear the list in Apex, under PCs."}.get(
+                    m.get("why"), "This PC was removed from Apex. Ask the Owner or an Admin."))
+                e.refused = True
+                raise e
             return {"id": int(m["id"]), "key": pc_key(secret, pc), "office": str(m["office"]), "name": str(m["name"]), "address": address, "port": port}
     except (OSError, ValueError, KeyError, TypeError) as e:
         raise LinkError("The PC that has the records open did not answer. Try again.") from e
@@ -599,6 +645,7 @@ class Guest:
 
     def __init__(self, main, page_port, cannot, remember=None, find_port=FIND_PORT, to=None):
         self.main, self.cannot, self.remember, self.find_port, self.to = dict(main), cannot, remember, find_port, to
+        self.room = threading.BoundedSemaphore(200)
         self.guard, self.search = threading.Lock(), threading.Lock()     # the second is held while the network is searched, so pages that find the main PC go on meanwhile
         self.sock = socket.create_server(("127.0.0.1", page_port), backlog=64)
         self.page_port = self.sock.getsockname()[1]
@@ -656,9 +703,22 @@ class Guest:
                 s, _ = self.sock.accept()
             except OSError:
                 return
-            threading.Thread(target=self._one, args=(s,), daemon=True).start()
+            if not self.room.acquire(blocking=False):
+                s.close()
+                continue
+            try:
+                threading.Thread(target=self._one, args=(s,), daemon=True).start()
+            except RuntimeError:                                 # no more threads for the moment
+                self.room.release()
+                s.close()
 
     def _one(self, s):
+        try:
+            self._carry(s)
+        finally:
+            self.room.release()
+
+    def _carry(self, s):
         try:
             s.settimeout(120)
             first = s.recv(65536)

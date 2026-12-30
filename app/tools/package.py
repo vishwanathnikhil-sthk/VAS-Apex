@@ -26,7 +26,7 @@ def main(folder=ROOT / "dist"):
             to.external_attr, to.compress_type, to.create_system = (0o100755 if mac else 0o100644) << 16, zipfile.ZIP_DEFLATED, 3
             z.writestr(to, words if mac else words.replace("\n", "\r\n"))
         for f in sorted(ROOT.rglob("*")):
-            if f.is_file() and not LEAVE & set(f.relative_to(ROOT).parts) and not f.name.startswith(".env") and not f.name.endswith((".db", ".db-wal", ".db-shm", ".key", ".pem", ".pfx", ".pyc", ".log", ".part")):
+            if f.is_file() and not LEAVE & set(f.relative_to(ROOT).parts) and not f.name.startswith(".env") and not f.name.endswith((".db", ".db-wal", ".db-shm", ".key", ".pem", ".pfx", ".p12", ".cer", ".crt", ".pyc", ".log", ".part")):
                 z.write(f, Path(f"Apex-v{__version__}-Source") / "app" / f.relative_to(ROOT))
     print(out)
 

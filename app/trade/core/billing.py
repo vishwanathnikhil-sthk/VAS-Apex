@@ -388,9 +388,8 @@ def RECOVERED(_receipt_id):                              # noqa: N802 - the same
 
 def party_name_key(name):
     """a customer name for exact matching: case, spacing and punctuation do not count ("M/s. ABC & Co" = "m/s abc and co")"""
-    n = str(name or "").lower().replace("&", " and ")
-    n = re.sub(r"[^\w\s]", " ", n)
-    return " ".join(n.split())
+    from .masters import words
+    return words(str(name or "").replace("&", " and "))
 
 
 def same_party(a, b):

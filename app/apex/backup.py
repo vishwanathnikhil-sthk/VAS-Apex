@@ -8,6 +8,7 @@ import os
 import shutil
 import sqlite3
 import threading
+import time
 import zlib
 from datetime import datetime
 from pathlib import Path
@@ -16,6 +17,10 @@ from . import db
 from .db import Problem
 
 LOG = logging.getLogger("apex.backup")
+
+
+class PapersHeld(OSError):
+    """The records are back. Some of the papers beside them are not."""
 
 
 def _copy(a, b):
@@ -229,8 +234,19 @@ def papers(folder):
             yield f
 
 
-def copy_files(folder, second):
-    """Photos and documents in the second place too. They never change, so only new ones are copied."""
+def _let_go(do, tries=5):
+    """A PDF reader or a virus scanner can hold a file for a moment."""
+    for n in range(tries):
+        try:
+            return do()
+        except PermissionError:
+            if n + 1 == tries:
+                raise
+            time.sleep(.1 * 2 ** n)
+
+
+def copy_files(folder, second, held=None):
+    """Photos and documents in the second place too. They never change, so only new ones are copied. held: takes the names of files that another program does not let go; without it, that is an error."""
     n = 0
     for f in papers(folder):
         to = Path(second) / f.relative_to(folder)
@@ -239,7 +255,13 @@ def copy_files(folder, second):
             part = to.with_name(to.name + ".part")
             try:
                 _copy(f, part)
-                part.replace(to)
+                _let_go(lambda part=part, to=to: part.replace(to))
+            except PermissionError:
+                if held is None:
+                    raise
+                LOG.exception("%s could not be put back", to)
+                held.append(to.name)
+                continue
             finally:
                 part.unlink(missing_ok=True)
             n += 1
@@ -283,8 +305,24 @@ def restore(copy, db_path, papers=False):
     finally:
         part.unlink(missing_ok=True)
     if (papers or (copy.parent / MARK).is_file()) and copy.parent.resolve() != (db_path.parent / "backups").resolve() and any((copy.parent / k).is_dir() for k in ("files", "business")) and copy.parent.resolve() != db_path.parent.resolve():      # a restore from the second place brings the photos, papers and PDFs back
-        copy_files(copy.parent, db_path.parent)
+        copy_files(copy.parent, db_path.parent, held := [])
+        if held:
+            raise PapersHeld(f"The records are restored, but {len(held)} of the photos, papers and PDFs could not be put back, because another program has them open: {', '.join(held[:5])}. Close that program, or restart this PC, then restore the same backup again.")
     return kept
+
+
+def _second(app, b):
+    daily(app.config["DB"], app.config["DATA"] / "backups", b["folder"], b["keep"])
+    if b["folder"]:
+        copy_files(app.config["DATA"], b["folder"])
+        mark_second(b["folder"])
+
+
+def _in_onedrive(app, b):
+    """The OneDrive folder that holds the records has one a day too."""
+    to = app.config.get("TURN_BACKUPS")
+    if to and not any(p.name.startswith(f"apex-{datetime.now():%Y%m%d}-") for p in listing(to)):
+        daily(app.config["DB"], app.config["DATA"] / "backups", to, b["keep"])
 
 
 def daily_backup(app, stop: threading.Event, every=1800):
@@ -294,17 +332,13 @@ def daily_backup(app, stop: threading.Event, every=1800):
             c = db.connect(app.config["DB"])
             try:
                 b = db.get_setting(c, "backup")
-                try:
-                    daily(app.config["DB"], app.config["DATA"] / "backups", b["folder"], b["keep"])
-                    if app.config.get("TURN_BACKUPS") and not any(p.name.startswith(f"apex-{datetime.now():%Y%m%d}-") for p in listing(app.config["TURN_BACKUPS"])):                   # the OneDrive folder that holds the records has one a day too
-                        daily(app.config["DB"], app.config["DATA"] / "backups", app.config["TURN_BACKUPS"], b["keep"])
-                    if b["folder"]:
-                        copy_files(app.config["DATA"], b["folder"])
-                        mark_second(b["folder"])
-                except OSError as e:
-                    LOG.exception("Daily backup failed")
-                    if not c.execute("SELECT 1 FROM errors WHERE page = 'Daily backup' AND at >= ?", (db.today(),)).fetchone():
-                        c.execute("INSERT INTO errors (at, who, page, detail) VALUES (?, 'Apex', 'Daily backup', ?)", (db.now(), str(e)))
+                for part in (_second, _in_onedrive):                    # a USB disk that is not there must not stop the one in OneDrive, and the other way round
+                    try:
+                        part(app, b)
+                    except OSError as e:
+                        LOG.exception("Daily backup failed")
+                        if not c.execute("SELECT 1 FROM errors WHERE page = 'Daily backup' AND at >= ?", (db.today(),)).fetchone():
+                            c.execute("INSERT INTO errors (at, who, page, detail) VALUES (?, 'Apex', 'Daily backup', ?)", (db.now(), str(e)))
             finally:
                 c.close()
         except sqlite3.Error:

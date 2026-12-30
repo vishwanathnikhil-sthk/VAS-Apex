@@ -93,7 +93,7 @@ $('#miIssue').onclick = async () => {
   MI.d = r.data; paintMir(); toast(`Inspection request ${MI.d.doc_no} issued`); v4pdf('export_mir_pdf', MI.d.id);
 };
 $('#miResult').onclick = async () => {
-  const d = MI.d, opt = (v, empty) => (empty ? '<option value="">Select</option>' : '') + MI_RESULTS.map(r => `<option${r === v ? ' selected' : ''}>${r}</option>`).join('');
+  const d = MI.res || MI.d, opt = (v, empty) => (empty ? '<option value="">Select</option>' : '') + MI_RESULTS.map(r => `<option${r === v ? ' selected' : ''}>${r}</option>`).join('');
   const p = dialog('Result of the inspection', `<p class="small muted" style="margin-top:0">Enter it as marked and signed on the request.</p>
     <div style="max-height:46vh;overflow:auto"><table class="tbl"><thead><tr><th>#</th><th>Material</th><th class="num">Qty</th><th>Result</th><th>Remarks</th></tr></thead><tbody>${d.items.map((it, i) => `<tr><td>${i + 1}</td><td>${esc(it.desc)}</td><td class="num">${esc(it.qty)}</td><td><select data-mir="${i}" aria-label="Result of item ${i + 1}">${opt(it.result, true)}</select></td><td><input type="text" data-min="${i}" value="${esc(it.remarks || '')}" aria-label="Remarks on item ${i + 1}"></td></tr>`).join('')}</tbody></table></div>
     <div class="row" style="margin:8px 0"><button type="button" class="btn sm" id="miAll">Mark all accepted</button></div>
@@ -101,9 +101,10 @@ $('#miResult').onclick = async () => {
     <label class="f">Comments<textarea id="miNote" rows="2">${esc(d.result_note || '')}</textarea></label><div id="miResErr"></div>`,
     [{ label: 'Cancel', value: null }, { label: 'Save result', cls: 'primary', value: () => ({ results: d.items.map((_, i) => ({ result: $(`[data-mir="${i}"]`).value, remarks: $(`[data-min="${i}"]`).value })), result: $('#miRes').value, inspected_by: $('#miBy').value, inspected_on: $('#miOn').value, result_note: $('#miNote').value }) }], { wide: true });
   $('#miAll').onclick = () => { $$('[data-mir]').forEach(s => { s.value = 'Accepted'; }); $('#miRes').value = 'Accepted'; };
+  MI.res = null;
   const v = await p; if (!v) return;
   const r = await api('set_mir_status', d.id, 'Inspected', v);
-  if (!r.ok) { toast(r.error, true, 7000); v.results.forEach((x, i) => Object.assign(d.items[i], x)); Object.assign(d, { result: v.result, inspected_by: v.inspected_by, inspected_on: v.inspected_on, result_note: v.result_note }); return $('#miResult').onclick(); }      // what was entered stays in the boxes
+  if (!r.ok) { toast(r.error, true, 7000); MI.res = { ...d, items: d.items.map((it, i) => ({ ...it, ...v.results[i] })), result: v.result, inspected_by: v.inspected_by, inspected_on: v.inspected_on, result_note: v.result_note }; return $('#miResult').onclick(); }      // what was entered stays in the boxes, and the request itself as it was saved
   MI.d = r.data; paintMir(); toast('Result of the inspection saved');
 };
 async function mirCancel() {

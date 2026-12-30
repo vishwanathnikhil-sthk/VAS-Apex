@@ -11,6 +11,11 @@ def paise(d):
     return int(r2(d) * 100)
 
 
+def whole(p):
+    """A part of an amount in paise, to the nearest paisa."""
+    return int(p.to_integral_value(rounding="ROUND_HALF_UP"))
+
+
 def cost_of(parts, wastage_pct):
     """Wastage is added to material only."""
     mat = sum((to_dec(p.get("amount"), D0) for p in parts if p.get("kind") == "Material"), D0)

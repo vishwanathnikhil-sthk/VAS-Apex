@@ -297,7 +297,7 @@ def _compute(quote: dict) -> dict:
         if both:
             warnings.append(f"Row {idx + 1}: both Discount % and Discount amount are filled - only the % is used. "
                             f"Clear one of them.")
-        if disc > base and base > 0:
+        if disc > base >= 0:
             warnings.append(f"Row {idx + 1}: discount exceeds line value - the line is taken as zero.")
             disc = base
         sno += 1

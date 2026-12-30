@@ -453,16 +453,9 @@ class OrdersMixin:
                 r["buy"], r["last_buy"] = [], None
         return {"rows": rows, "issues": issues}
 
-    @api_method
-    def save_master(self, kind, rec):
-        k = masters.KINDS.get(kind)
-        if not k:
-            raise StorageError("Unknown list")
-        rec = {f: (str(rec.get(f)) if rec.get(f) is not None else "").strip() for f, _ in k["fields"]} | \
-            {"id": rec.get("id") or None, "version": rec.get("version")}
-        key_field = "desc" if kind == "product" else "name"
-        if not rec[key_field]:
-            raise StorageError(f"Enter the {'description' if kind == 'product' else 'name'}.")
+    @staticmethod
+    def _check_master(kind, rec):
+        """What one entry of a list must meet, typed or imported. The state comes from the GSTIN."""
         if kind == "product":                                   # v4.2 (C4 E11): a list rate carries the date it is valid from
             if rec.get("list_rate") and v43.D(rec["list_rate"]) <= 0:
                 raise StorageError("List rate: a rupee amount, for example 1250.")
@@ -475,6 +468,18 @@ class OrdersMixin:
             g = calc.validate_gstin(rec["gstin"])
             if g.get("state_code"):
                 rec["state_code"] = g["state_code"]
+
+    @api_method
+    def save_master(self, kind, rec):
+        k = masters.KINDS.get(kind)
+        if not k:
+            raise StorageError("Unknown list")
+        rec = {f: (str(rec.get(f)) if rec.get(f) is not None else "").strip() for f, _ in k["fields"]} | \
+            {"id": rec.get("id") or None, "version": rec.get("version")}
+        key_field = "desc" if kind == "product" else "name"
+        if not rec[key_field]:
+            raise StorageError(f"Enter the {'description' if kind == 'product' else 'name'}.")
+        self._check_master(kind, rec)
         mkey = masters.product_key(rec) if kind == "product" else masters.customer_key(rec["name"])
         for other in self._store.load_docs(k["folder"], None)[0]:
             okey = masters.product_key(other) if kind == "product" else masters.customer_key(other.get("name"))
@@ -527,26 +532,31 @@ class OrdersMixin:
         existing = self._store.load_docs(k["folder"], None)[0]
         keyf = (lambda r: masters.product_key(r)) if kind == "product" else (lambda r: masters.customer_key(r.get("name")))
         by_key = {keyf(r): r for r in existing}
+        former = {} if kind == "product" else {masters.customer_key(n): r for r in existing for n in r.get("former") or []}
         added = updated = 0
+        problems = []                                            # a row that cannot be taken is named, and the others go on
         for rec in recs:
             rec.pop("rate", None)
-            cur = by_key.get(keyf(rec))
-            if cur:
-                changed = False
-                for f, v in rec.items():
-                    if v and cur.get(f) != v:
-                        cur[f] = v
-                        changed = True
-                if changed:
-                    self._store.save_doc(k["folder"], cur, None, True, k["label"])
-                    updated += 1
-            else:
+            key = keyf(rec)
+            cur = by_key.get(key)
+            new = {**(cur or {}), **{f: v for f, v in rec.items() if v}}
+            if new == cur:
+                continue
+            try:
+                if not cur and key in former:
+                    raise StorageError(f"This is the earlier name of {former[key].get('name')}, and its documents carry it.")
+                self._check_master(kind, new)
                 if kind == "product":
-                    rec["key"] = keyf(rec)
-                saved = self._store.save_doc(k["folder"], rec, None, True, k["label"])
-                by_key[keyf(saved)] = saved
+                    new["key"] = key
+                by_key[key] = self._store.save_doc(k["folder"], new, cur.get("version") if cur else None, False, k["label"])
+            except StorageError as e:
+                problems.append(f"{(rec.get('name') or rec.get('desc') or '').splitlines()[0][:60]}: {e}")
+                continue
+            if cur:
+                updated += 1
+            else:
                 added += 1
-        return {"added": added, "updated": updated, "skipped": 0}
+        return {"added": added, "updated": updated, "skipped": len(problems), "problems": problems[:50]}
 
     @api_method
     def product_search(self, query, limit=30):

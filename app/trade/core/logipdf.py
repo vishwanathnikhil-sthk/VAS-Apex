@@ -121,7 +121,7 @@ def delivery_challan(dc, entity, out_path, logo=None, sig=None, show_value=True)
     worth = f" Value for transport, without GST: {esc(money(dc.get('total_value') or 0))}" if value else ""
     purpose = dc.get("purpose") or "Supply"
     story += [px.grid(cols, rows, "dots"), gap(2.5), *px.note(dc.get("notes")),
-              KeepTogether([table([[px.P(f"{bold(count + '.')}{worth}<br/>{grey(esc(_PURPOSE.get(purpose, purpose)))}", 8.2, raw=True, lead=1.5), px.ours(space=8)]], [w * 0.64, w * 0.36]), gap(2), *_received(px, dc, cu, items, no, ship)])]
+              KeepTogether([table([[px.P(f"{bold(esc(count, True) + '.')}{worth}<br/>{grey(esc(_PURPOSE.get(purpose, purpose)))}", 8.2, raw=True, lead=1.5), px.ours(space=8)]], [w * 0.64, w * 0.36]), gap(2), *_received(px, dc, cu, items, no, ship)])]
     return px.build(out_path, story, "Delivery Challan", no, stamp=stamp_of(dc))
 
 

@@ -22,6 +22,8 @@ def private(path, words):
     try:
         with os.fdopen(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
             f.write(words)
+            f.flush()
+            os.fsync(f.fileno())
         part.replace(path)
     finally:
         part.unlink(missing_ok=True)

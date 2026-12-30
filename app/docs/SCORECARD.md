@@ -1,5 +1,7 @@
 # Scorecard of Apex 0.3.0 against C4 v3.0 (0.4.0 is not rated yet)
 
+**Out of date.** These ratings were made for 0.3.0 and were not made again for any later version. They say nothing about the present one.
+
 Rated 25-Dec-2026 by Claude, who also built it. The Owner should check the ratings.
 
 **75 of 96 points, 78%.** Met 28, Partly 19, Not met 1, Not applicable 1.

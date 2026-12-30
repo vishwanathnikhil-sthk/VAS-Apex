@@ -20,6 +20,13 @@ class BillingMixin:
             raise StorageError(f"Unknown billing document: {kind}")
         return self.BK[kind]
 
+    def _of_kind(self, kind, did):
+        """The document, or None. Three kinds are in one folder and have their own rights and approvals, so the kind that was asked for must be the kind it is."""
+        d = self._store.get_doc(self._bk(kind)["folder"], did)
+        if d and d.get("kind") != kind:
+            raise StorageError("That is another kind of document. Nothing was changed.")
+        return d
+
     def _all_bills(self):
         return [d for d in self._store.load_docs("invoices", None)[0] if d.get("kind") in billing.TAX_KINDS]
 
@@ -248,7 +255,7 @@ class BillingMixin:
         k = self._bk(kind)
         if kind == "receipt":
             return self._get_receipt(did)
-        d = self._store.get_doc(k["folder"], did)
+        d = self._of_kind(kind, did)
         if not d:
             raise StorageError(f"{k['label']} not found (it may have been deleted by a colleague).")
         self._link_master(d, "customer", (d.get("status") or "Draft") == "Draft")
@@ -416,7 +423,7 @@ class BillingMixin:
         k = self._bk(kind)
         s = self._store
         with s.lock("issue"):                                    # one bill at a time, so two people cannot get the same number
-            d = s.get_doc(k["folder"], did)
+            d = self._of_kind(kind, did)
             if not d:
                 raise StorageError("Save the document first.")
             if kind == "proforma":
@@ -492,7 +499,7 @@ class BillingMixin:
     def update_irn(self, kind, did, tally):
         """The e-invoice details of an issued bill, added or corrected. Nothing else on it changes."""
         k = self._bk(kind)
-        d = self._store.get_doc(k["folder"], did)
+        d = self._of_kind(kind, did)
         if not d or d.get("status") != "Issued" or kind == "proforma":
             raise StorageError("Only an issued bill has e-invoice details.")
         t = dict(d.get("tally") or {})
@@ -625,7 +632,7 @@ class BillingMixin:
     @api_method
     def delete_bill(self, kind, did):
         k = self._bk(kind)
-        d = self._store.get_doc(k["folder"], did)
+        d = self._of_kind(kind, did)
         if not d:
             return True
         if kind == "receipt":
@@ -693,7 +700,7 @@ class BillingMixin:
     @api_method
     def export_bill_pdf(self, kind, did, open_after=True, voucher=False):
         k = self._bk(kind)
-        d = self._store.get_doc(k["folder"], did)
+        d = self._of_kind(kind, did)
         if not d:
             raise StorageError("Save the document first.")
         if voucher and not d.get("rv_no"):

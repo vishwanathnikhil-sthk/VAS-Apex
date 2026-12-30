@@ -1,5 +1,55 @@
 # What's new in Apex
 
+## 1.4.6, 30-Dec-2026: corrections from an outside review
+
+**GST report.** A credit note to an unregistered customer lowers the sales to unregistered customers. Invoices above Rs 1,00,000 to unregistered customers in other states are listed one by one.
+**TDS.** A credit note on a bill that is paid no longer raises the value on which TDS is cut. TDS taken back on a bill of last year is not counted in this year.
+**Names in another script.** Two customers, vendors or products whose names are in Telugu, Hindi or another script are no longer taken for one.
+**Projects.** A project does not close while a vendor bill waits for approval. An advance that is being refunded cannot be used on a bill.
+**Import of an item list.** Words such as NA in the GST column give the usual rate and a warning. They gave 0% until now.
+**Comments.** In the workspace of another person, only comments on pages that you may open are shown.
+**Window.** An older WebView2 keeps find, print and reload. The title bar buttons are there when the records in OneDrive become free while Apex waits.
+**Records.** Their layout is not changed. docs/REVIEW-1.4.5.md answers each point of the review.
+
+## 1.4.5, 30-Dec-2026: corrections from an outside review
+
+**E-invoice under reverse charge.** The file states the tax for each item and in total, and leaves it out of the values. A customer in another state has IGST. Try the first such file on the portal's trial site.
+**Import of customers, vendors and products.** Each row is checked like one that is typed. Rows that are left out are listed with the reason, and what a colleague saves meanwhile stays.
+**Notes on a customer.** Customers whose long names begin alike, or whose names are in another script, no longer share their notes.
+**Records in OneDrive.** When Apex closes and a photo or PDF could not be sent, it says so.
+**Small ones.** Two people cannot pay the same bill at the same moment. A journal cannot be reversed on a day to come. The same product at two costs keeps both in a quotation. The layout of the records is not changed. docs/REVIEW-1.4.4.md answers each point of the review.
+
+## 1.4.4, 30-Dec-2026: corrections from an outside review
+
+**TDS on goods.** Only the Owner or an Admin can set whether TDS on purchase of goods applies. It is one setting for the whole company.
+**Records in OneDrive.** A PC stops for another one on the network only when that one proves that it has the folder. Install this version on every PC. Apex closes the records before it copies them to OneDrive, and a step that fails leaves the folder empty and the PC as it was. Papers of a PC whose work was not taken over go to Set Aside.
+**PCs.** When 20 PCs wait for approval, the next one is told so. Clear The List empties the list.
+**Accounts.** When a bill that used an advance is cancelled in a later month, GSTR-1 shows less adjusted, not a new advance received. A closed month uses no number of a vendor bill, payment, challan or debit note. Notes and the reference of a paid payment can be changed while its bill is disputed. A bank line cannot be matched with a cancelled receipt or a draft payment.
+**Small ones.** Invoices, RA bills and credit notes are opened only as what they are. A Site Engineer comments only on their own expenses. The layout of the records is not changed. docs/REVIEW-1.4.3.md answers each point of the review.
+
+## 1.4.3, 30-Dec-2026: corrections from an outside review
+
+**Only the Owner reopens.** A won or lost quotation, a closed sales order and a closed vendor PO can be reopened by the Owner only, as the list of rights says. An Admin could do it too until now.
+**A removed PC stays out.** With records in OneDrive, once a PC has been removed, a PC that is new to the office waits until the Owner or an Admin approves it under PCs. The PCs in the list go on as before.
+**Accounts.** A payment uses the advance of its own project first. An advance that was cancelled in the same period is not in GSTR-1. Retention and credit notes go to the nearest paisa. Bills of a closed month stay as they are after an upgrade. The forecast takes advances off without their GST, so it shows a little more to come in, and to go out, than before.
+**Records in OneDrive.** A photo or PDF that was open is sent with the next round. A damaged file in the folder no longer stops every PC. Set Aside lists only what was not sent. A change that fails leaves the PC as it was.
+**Restoring.** When a PDF is open while a backup is restored, Apex says that the records are restored and which files are not.
+**Small ones.** Limits on the office link, serial numbers and units with special signs, inspection requests with a wrong date, checklists that were changed meanwhile, and downloads on a Mac. The layout of the records is not changed. docs/REVIEW-1.4.2.md answers each point of the review.
+
+## 1.4.2, 30-Dec-2026: more corrections of records in OneDrive
+
+**Being told.** When work of a PC was put in Set Aside and another PC had the records by then, the first PC did not say so until it opened the records itself. Now it says so within seconds.
+**OneDrive a second time.** An office that went back to a main PC and later put its records in OneDrive again could find the other PCs waiting for records that never come. They go on now.
+**Safer sending.** Whatever goes wrong with one sending, the next one is tried. Another PC on the network that has the records is noticed also while the OneDrive folder cannot be read. Work that a very slow request saved after the last sending goes to Set Aside. Large records are sent every 15 minutes at least.
+**Small ones.** A PDF that is open in a reader no longer keeps the records from opening. The daily backup in OneDrive and the one in the second place no longer stop each other.
+**With a main PC** nothing else changes, and the layout of the records is not changed. docs/BUGS-FIXED.md has the list.
+
+## 1.4.1, 30-Dec-2026: corrections of records in OneDrive
+
+**Records in OneDrive.** A write-protected photo or paper no longer stops being sent. A damaged document no longer stops the list for Set Aside: it is named in it. A damaged or far too large file of records is refused before it fills the disk. A folder with its own icon on a Mac counts as empty.
+**Building on a Mac.** When Xcode on that Mac does not work, the build uses Apple's Command Line Tools instead, or says what to do. A failed build speaks of the internet only when that can be the reason.
+**Everything else** is as in 1.4.0, and the layout of the records is not changed. docs/BUGS-FIXED.md has the list.
+
 ## 1.4.0, 29-Dec-2026: records in OneDrive, without a main PC
 
 **Records In OneDrive.** The records can now be in a OneDrive folder that every PC has, so no PC has to stay on. One PC at a time has them open, and the others on the office network work through it. When it closes Apex, the next one goes on by itself. README.txt has the steps under Records in OneDrive.

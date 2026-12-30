@@ -35,6 +35,10 @@ class Wait(db.Problem):
     """Something this document leans on is not posted yet. It is tried again after the others."""
 
 
+class Closed(Exception):  # noqa: N818 - not an error: the document stays as it was posted in a closed month
+    """(kind, record number)"""
+
+
 class Bridge:
     def __init__(self, path, trade=None):
         self.path, self.trade, self._back, self._late = path, trade, None, ""
@@ -140,6 +144,10 @@ class Bridge:
                         con.execute("INSERT INTO mirror (folder, ext, ref_id, sig, ver, number, problem, at) VALUES (?,?,?,?,?,?,'',?) ON CONFLICT(folder, ext) DO UPDATE SET ref_id = excluded.ref_id, sig = excluded.sig, ver = excluded.ver, number = excluded.number, problem = '', at = excluded.at",
                                     (f, i, ref, sig, ver(d), name_of(d), now()))
                     stuck = 0
+                except Closed as e:                               # nothing of it is changed, so the lists here agree with what was posted
+                    LOG.warning("Retained as posted in a closed period: %s %s", *e.args)
+                    con.execute("UPDATE mirror SET ver = ?, problem = '', at = ? WHERE folder = ? AND ext = ?", (ver(d), now(), f, i))
+                    stuck = 0
                 except Wait as e:
                     stuck += 1
                     if stuck <= len(todo):
@@ -166,9 +174,10 @@ class Bridge:
             return sig
         shut = books.get_setting(con, "books")["locked_to"]
         if make and shut and self._posted(con, kind, ref) and facts_date(facts) <= shut:
-            if not self._late or details:                         # only looked at again after an upgrade: a closed month stays as it was closed
-                LOG.warning("Retained as posted in a closed period: %s %s", kind, ref)
+            if details:                                           # these are saved, and no figure of the bill is another one
                 return old["sig"] if old else sig
+            if not self._late:                                    # only looked at again after an upgrade: a closed month stays as it was closed
+                raise Closed(kind, ref)
             raise db.Problem(f"It is dated in a month that is closed (up to {books.show_date(shut)}). Correct it with a credit or debit note dated now, or ask the Owner to reopen the month.")
         for (eid, dated) in con.execute("SELECT id, dated FROM entries WHERE kind = ? AND ref_id = ? AND reverses IS NULL AND id NOT IN (SELECT reverses FROM entries WHERE reverses IS NOT NULL)", (kind, ref)).fetchall():
             # it must be matched again by a person. A statement of a closed month stays matched as it was closed: the entry it shows did happen, and what takes it back is dated now
@@ -194,7 +203,7 @@ class Bridge:
         name = self.trade.store().name_now(table[:-1], name, str(p.get("master_id") or ""))       # renamed since the document was made: it is the same customer or vendor
         key, gstin = "n:" + masters.customer_key(name), str(p.get("gstin") or "").strip().upper()
         r = con.execute(f"SELECT * FROM {table} WHERE ext = ?", (key,)).fetchone() or (con.execute(f"SELECT * FROM {table} WHERE gstin = ? ORDER BY ext = '', id LIMIT 1", (gstin,)).fetchone() if gstin else None) \
-            or con.execute(f"SELECT * FROM {table} WHERE name = ? COLLATE NOCASE AND ext = ''", (name,)).fetchone()  # noqa: S608 - fixed table names
+            or con.execute(f"SELECT * FROM {table} WHERE name = ? COLLATE NOCASE ORDER BY ext <> '', id LIMIT 1", (name,)).fetchone()  # noqa: S608 - fixed table names
         return r, key, name, gstin
 
     def _party(self, con, table, p, extra=None):
@@ -205,7 +214,7 @@ class Bridge:
                 "phone": str(p.get("phone") or "")[:30], "email": str(p.get("email") or "")[:80], **(extra or {})}
         if r:
             sets = {k: v for k, v in vals.items() if v and v != r[k] and k != "name"}
-            if not r["ext"]:
+            if not r["ext"] or r["ext"] != key and r["name"].lower() == name.lower():      # the key of a name in another script was a shorter one before 1.4.6
                 sets["ext"] = key
             if sets:
                 con.execute(f"UPDATE {table} SET {', '.join(k + ' = ?' for k in sets)}, rev = rev + 1 WHERE id = ?", (*sets.values(), r["id"]))  # noqa: S608
@@ -218,7 +227,7 @@ class Bridge:
     def _record(self, con, table, d, old):
         """A customer or vendor saved in its own list: the accounts follow it, a new name and details that were removed included."""
         if not d:
-            return old["ref_id"], old["sig"]
+            return (old["ref_id"], old["sig"]) if old else (None, "")
         from core import masters
         was = con.execute(f"SELECT * FROM {table} WHERE id = ?", (old["ref_id"],)).fetchone() if old and old["ref_id"] else None  # noqa: S608 - fixed table names
         if not was and d.get("former"):
@@ -647,11 +656,11 @@ class Bridge:
         total, ret = base + gst + rnd, P(d.get("retention"))
         gone = d.get("retention_releases") or []
         ours = books.get_setting(con, "company")["gstin"][:2]
+        rc = not gst and bool(to_dec(v["rcm_pct"] or 0))              # the vendor charges no GST: we pay it ourselves, and take the credit
         if not ours or (v["gstin"][:2] or v["state_code"]) == ours:   # CGST and SGST are always equal: an odd paisa goes to rounding
             tax, rnd, gst = (gst // 2, gst // 2, 0), rnd + gst % 2, gst - gst % 2
         else:
             tax = (0, 0, gst)
-        rc = not gst and bool(to_dec(v["rcm_pct"] or 0))              # the vendor charges no GST: we pay it ourselves, and take the credit
         if rc:
             tax = reverse_tax(v, base, ours)
         rows = self._bill_rows(con, d, o, base)

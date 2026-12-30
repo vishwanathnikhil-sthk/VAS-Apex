@@ -10,7 +10,7 @@ from .books import HQ, INPUT_WAIT, PAYABLES, RCM, ROUND, SUB_RETENTION, TDS_KIND
 from .db import Problem, get_setting, log, next_number, now, today, tx
 from .plan import D, live, made_by
 from .rules.calc import D0, D100, STATES, financial_year, tax_type, to_dec, validate_gstin
-from .rules.pricing import LINES, MOST, inr, paise
+from .rules.pricing import LINES, MOST, inr, paise, whole
 from .sales import as_id, choice, day, hsn, number, one, same_rev, show_date, text
 from .words import official
 
@@ -488,7 +488,7 @@ def _check(con, o, mine, lines, base, ret):
             out.append(f"GST rate differs from the order: {p['descr'][:60]}")
         if x["account"] != p["account"] or x["line"] != p["line"]:
             out.append(f"Account head or service line differs from the order: {p['descr'][:60]}")
-    want = int(base * to_dec(o["retention_pct"]) / D100)
+    want = whole(base * to_dec(o["retention_pct"]) / D100)
     if ret + 100 < want:
         out.append(f"Retention is less than the {o['retention_pct']}% agreed")
     return list(dict.fromkeys(out))
@@ -607,7 +607,7 @@ def credit_bill(con, user, bid, f):
         if amt + before > b["taxable"]:
             raise Problem(f"The balance on this bill is {inr(b['taxable'] - before)}, excluding GST.")
         # worked out on the running total, so credits for the whole bill take back exactly its whole GST
-        part = lambda k: int(to_dec(b[k]) * (amt + before) / b["taxable"]) - sum(x[k] for x in old)  # noqa: E731
+        part = lambda k: whole(to_dec(b[k]) * (amt + before) / b["taxable"]) - sum(x[k] for x in old)  # noqa: E731
         c, s, i = part("cgst"), part("sgst"), part("igst")
         gross = amt + (0 if b["reverse_charge"] else c + s + i)
         rnd, total = to_rupee(gross)

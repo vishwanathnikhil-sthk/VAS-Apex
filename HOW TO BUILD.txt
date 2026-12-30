@@ -41,6 +41,7 @@ ON A MAC
  3. Type  bash  and a space. Drag BUILD-MAC.command from Finder into the Terminal window, and press Return.
     (A double-click works too, but the Mac stops a file from the internet once. See Privacy & Security, Open Anyway.)
  4. If the Mac offers to install the Command Line Tools, press Install. When that is finished, do step 3 again.
+    If Xcode on the Mac is damaged, the build uses the Command Line Tools instead, or says what to do.
  5. When it says DONE, the .dmg file is next to BUILD-MAC.command. Give it to people with that kind of Mac.
 
  The first run takes about 10 minutes. After that it is quicker. The finished program is tested before the .dmg is made.

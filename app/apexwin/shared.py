@@ -16,10 +16,12 @@ In the folder:
 """
 import contextlib
 import hashlib
+import hmac
 import json
 import logging
 import os
 import random
+import re
 import secrets
 import shutil
 import sqlite3
@@ -37,7 +39,8 @@ from apex.db import Problem
 
 LOG = logging.getLogger("apex.shared")
 CARD, GUIDE = "Apex Office.json", "READ ME - Apex records.txt"
-EVERY, BEAT, KEPT = 180, 300, 10                      # seconds between two sendings and between two signs of life, and files kept
+EVERY, RARELY, BEAT, KEPT = 180, 900, 300, 10         # seconds between two sendings, the same for large records, between two signs of life, and files kept
+PC, PACK = re.compile(r"[0-9a-f]{16}"), re.compile(r"apex-\d{6,}-\d{6,}-[0-9a-f]{16}\.zip")      # the key of a PC, and the name of a file in Records
 ARRIVE = 180                                          # seconds to wait for a file that OneDrive is still bringing
 QUIET = {"users": {"fails", "locked_until", "last_seen"}, "pcs": {"seen_at"}}      # who looked in is not work: it is not sent for its own sake
 WORDS = """APEX - RECORDS OF THE OFFICE
@@ -51,6 +54,15 @@ Anyone who can open this folder can read all records of the company. Share it on
 
 class Elsewhere(Problem):
     """Another PC has the records, or its last file is not here. A person may decide to go on all the same."""
+
+
+class Damaged(OSError):
+    """A file in Turns cannot be read."""
+
+    @property
+    def words(self):
+        return (f"The file {self} in the folder Turns of OneDrive cannot be read. OneDrive may still be bringing it, so wait a moment and try again. "
+                "If it stays like this, make sure that Apex is closed on every other PC before you go on here.")
 
 
 # ------------------------------------------------------------------ files in a folder that a sync program works in
@@ -75,7 +87,8 @@ def _put(path, a=None, words=None):
             part.write_text(words, encoding="utf-8")
         else:
             shutil.copyfile(a, part)
-            shutil.copystat(a, part)
+            s = os.stat(a)
+            os.utime(part, ns=(s.st_atime_ns, s.st_mtime_ns))      # the time only: a file that is write-protected could not be replaced later
         with open(part, "rb+") as f:
             os.fsync(f.fileno())
         _again(lambda: part.replace(path))
@@ -181,7 +194,15 @@ def only_in(a, *others):
     """In words, for the person who must enter it again: what is in copy `a` and in none of the others."""
     def documents(p):
         with contextlib.closing(sqlite3.connect(p)) as con:
-            return {path: zlib.decompress(data) for path, data in con.execute("SELECT path, data FROM business_files") if not path.startswith("_System/")}
+            if not con.execute("SELECT 1 FROM sqlite_master WHERE name = 'business_files'").fetchone():
+                return {}
+            return {path: opened(data) for path, data in con.execute("SELECT path, data FROM business_files") if not path.startswith("_System/")}
+
+    def opened(blob):
+        try:
+            return backup._open_up(blob)
+        except OSError:                                        # it stays as it is, and is listed by its path
+            return blob
 
     def history(p):
         with contextlib.closing(sqlite3.connect(p)) as con:
@@ -231,6 +252,11 @@ def card(folder):
     return d
 
 
+def _mark_of(secret):
+    """Tells one folder of an office from the next: when the records went back to a main PC and later into OneDrive again, the office is the same."""
+    return hashlib.sha256(secret.encode()).hexdigest()[:16]
+
+
 def ended(folder):
     """The records left this folder for a main PC."""
     try:
@@ -239,25 +265,42 @@ def ended(folder):
         return False
 
 
-def start(folder, data, name):
-    """Puts the records of this PC, or new ones, in an empty folder. They are sent when Apex opens them. Returns what this PC must remember."""
+def empty(folder, data):
+    """The folder for the records, when they can be put in it."""
     folder = fit(folder, data)
-    if any(f.name != "desktop.ini" and not f.name.startswith(".") for f in folder.iterdir()):
+    if any(f.name not in ("desktop.ini", "Icon\r") and not f.name.startswith(".") for f in folder.iterdir()):
         raise Problem("That folder is not empty. If it holds the Apex records already, choose Open The Records There. Otherwise choose a new folder.")
+    return folder
+
+
+def start(folder, data, name):
+    """Puts the records of this PC, or new ones, in an empty folder. They are sent when Apex opens them. Returns what this PC must remember.
+    The record keeper is stopped before. When a step fails, the folder is as empty as it was."""
+    folder = empty(folder, data)
     path, office = Path(data) / "apex.db", secrets.token_hex(8)
     if path.exists():
         with contextlib.closing(db.connect(path)) as con:
             if db.version_of(con):
-                office = link.office(con)["id"]               # so the PCs that joined this one still find it
-    me = {"apex": 1, "office": office, "pc": secrets.token_hex(8), "name": name, "version": __version__, "epoch": 0, "n": 0, "line": [], "files": [], "papers": [], "open": False, "at": _now()}
+                office = link.office(con, make=False).get("id") or office      # so the PCs that joined this one still find it
+    secret = secrets.token_hex(32)
+    me = {"apex": 1, "office": office, "folder": _mark_of(secret), "pc": secrets.token_hex(8), "name": name, "version": __version__, "epoch": 0, "n": 0, "line": [], "files": [], "papers": [], "open": False, "at": _now()}
     Path(data).mkdir(parents=True, exist_ok=True)
-    for old in ("sent.db", "began.db", "seen.json"):          # from a folder used before
-        (Path(data) / old).unlink(missing_ok=True)
-    files.private(Path(data) / "turn.json", json.dumps(me))
-    files.private(Path(data) / "who.json", json.dumps({"office": office, "pc": me["pc"]}))
-    _put(folder / GUIDE, words=WORDS)
-    _put(folder / "Turns" / f"{me['pc']}.json", words=json.dumps(me))
-    _put(folder / CARD, words=json.dumps({"apex": 1, "test": TEST, "id": office, "secret": secrets.token_hex(32)}))
+    turn = folder / "Turns" / f"{me['pc']}.json"
+    try:
+        _put(folder / GUIDE, words=WORDS)                     # the folder first: when it cannot be written, this PC still knows all about the one it used before
+        _put(turn, words=json.dumps(me))
+        _put(folder / CARD, words=json.dumps({"apex": 1, "test": TEST, "id": office, "secret": secret}))
+        for old in ("sent.db", "began.db", "seen.json"):      # from a folder used before
+            (Path(data) / old).unlink(missing_ok=True)
+        files.private(Path(data) / "turn.json", json.dumps(me))
+        files.private(Path(data) / "who.json", json.dumps({"office": office, "pc": me["pc"]}))
+    except OSError:
+        for f in (folder / CARD, turn, folder / GUIDE):       # or the next try would find records there that never came
+            with contextlib.suppress(OSError):
+                f.unlink(missing_ok=True)
+        with contextlib.suppress(OSError):
+            turn.parent.rmdir()
+        raise
     return {"use": "shared", "folder": str(folder), "pc": me["pc"]}
 
 
@@ -273,6 +316,9 @@ def join(folder, data):
     Path(data).mkdir(parents=True, exist_ok=True)
     files.private(who, json.dumps({"office": office, "pc": me}))
     return {"use": "shared", "folder": str(folder), "pc": me}
+
+
+HELD = "The records are in OneDrive, but a photo or PDF could not be put there. It may be open in another program. It is saved on this PC: close that program, then open Apex on this PC again to send it."
 
 
 def _own(data):
@@ -319,23 +365,43 @@ class Shared:
         self.db, self.sent, self.began = self.data / "apex.db", self.data / "sent.db", self.data / "began.db"      # began: the records that this PC last took from another
         self.mine, self.lost, self.problem, self.closed, self.unsent = None, False, "", False, False
         self.await_, self.gate, self.card = {}, threading.RLock(), {}
+        self.unsent_papers, self.damaged = False, set()        # a paper could not be sent; files in Turns that cannot be read
 
     # ---------------- who has the turn
-    def _turns(self):
+    def _turns(self, all_=False):
+        """{PC: its turn}. A file that cannot be read may be the latest turn, so nobody takes the turn past it unless a person decides so. It does not stop the PC that has the turn. all_: also not that one."""
         out = {}
         for f in sorted((self.folder / "Turns").glob("*.json")):
-            t = _read(f)
             try:
-                if t["apex"] != 1:
-                    raise Problem("This folder was used by a newer version of Apex. Please use the newer version.")
-                t = {**t, "epoch": int(t["epoch"]), "n": int(t["n"]), "pc": str(t["pc"]), "open": bool(t["open"]), "line": [list(x) for x in t["line"]], "files": [dict(x) for x in t["files"]]}
-            except (KeyError, TypeError, ValueError) as e:
-                raise OSError(f"{f.name} is damaged") from e
+                t = self._turn_of(f)
+            except OSError as e:
+                t = self._local() if f.stem == self.me else None      # what this PC says there is written on this PC too
+                if not t:
+                    if all_ or not (self.force or self.mine):
+                        raise Damaged(f.name) from e
+                    if f not in self.damaged:
+                        self.damaged.add(f)
+                        LOG.warning("%s cannot be read, and is left out", f.name, exc_info=True)
+                    continue
+            self.damaged.discard(f)
             if t.get("office") != self.card["id"]:              # copied here from another folder
                 continue
             if t["pc"] not in out or (t["epoch"], t["n"], t.get("at", "")) > (out[t["pc"]]["epoch"], out[t["pc"]]["n"], out[t["pc"]].get("at", "")):      # OneDrive may have made a second copy
                 out[t["pc"]] = t
         return out
+
+    @staticmethod
+    def _turn_of(f):
+        t = _read(f)
+        try:
+            if t["apex"] != 1:
+                raise Problem("This folder was used by a newer version of Apex. Please use the newer version.")
+            if not PC.fullmatch(t["pc"]) or not all(PACK.fullmatch(x["name"]) for x in t["files"]):      # they become the names of files
+                raise ValueError("a name that Apex does not give")
+            return {**t, "epoch": int(t["epoch"]), "n": int(t["n"]), "pc": str(t["pc"]), "open": bool(t["open"]), "name": str(t["name"]), "line": [[int(e), int(n), str(p)] for e, n, p in t["line"]],
+                    "files": [{**x, "sha": str(x["sha"]), "size": int(x["size"]), "at": str(x["at"]), "epoch": int(x["epoch"]), "n": int(x["n"]), "pc": str(x["pc"])} for x in t["files"]]}
+        except (KeyError, TypeError, ValueError) as e:
+            raise OSError(f"{f.name} is damaged") from e
 
     def _current(self):
         """The turn that counts, as far as it is known here."""
@@ -344,16 +410,23 @@ class Shared:
             raise Elsewhere("OneDrive has not brought the records to this PC yet. Wait until it says that the files are up to date, then try again.")
         return min(turns.values(), key=lambda t: _rank(t["epoch"], t["pc"]))
 
+    def proves(self, x):
+        """An answer on the network is of a PC with the secret of this folder, and its turn is as that PC said it. Anyone can answer."""
+        return x["office"] == self.card["id"] and bool(x.get("turn")) and hmac.compare_digest(str(x.get("proof") or "").encode(), link.turn_mark(self.card["secret"], x["office"], x["turn"]).encode())
+
     def saw(self, turn):
         """A turn of another PC that answered on this network. Its files may reach this PC only later, so older ones are not taken for the latest."""
         old = self._seen()
         if not old or _rank(*turn) < _rank(*old):
-            files.private(self.data / "seen.json", json.dumps({"office": self.card["id"], "turn": turn}))
+            files.private(self.data / "seen.json", json.dumps({"office": self.card["id"], "folder": self._mark(), "turn": turn}))
+
+    def _mark(self):
+        return _mark_of(self.card["secret"])
 
     def _seen(self):
         try:
             d = json.loads((self.data / "seen.json").read_text(encoding="utf-8"))
-            return [int(d["turn"][0]), str(d["turn"][1])] if d["office"] == self.card["id"] else None
+            return [int(d["turn"][0]), str(d["turn"][1])] if d["office"] == self.card["id"] and d.get("folder", self._mark()) == self._mark() else None
         except (OSError, ValueError, KeyError, TypeError, IndexError):
             return None
 
@@ -364,6 +437,8 @@ class Shared:
 
     def _local(self):
         t = _own(self.data)
+        if t and t.get("folder", self._mark()) != self._mark() and not t["open"]:      # all it had is in the folder used before
+            return None
         new = t and not t["files"]                             # an office without records: they are made when it opens
         return t if t and t.get("office") == self.card["id"] and (new or self.db.exists()) else None
 
@@ -377,6 +452,8 @@ class Shared:
         self.card = card(self.folder)
         try:
             now, mine = self._current(), self._local()
+        except Damaged as e:
+            raise Elsewhere(e.words) from e
         except OSError as e:
             raise Problem(f"The OneDrive folder of Apex cannot be read at the moment. Check that OneDrive is running, then try again. ({e})") from e
         out = {"who": now["name"], "at": when(now.get("at")), "saved": when(now["files"][0]["at"]) if now["files"] else ""}
@@ -425,16 +502,31 @@ class Shared:
                 finally:
                     got.unlink(missing_ok=True)
                 line, new = [*now["line"], [f["epoch"], f["n"], f["pc"]]], {"files": [f, *[x for x in now["files"] if x["n"] < f["n"] or x["epoch"] < f["epoch"]]]}
-            top = max(now["epoch"], mine["epoch"] if mine else 0, seen[0] if seen else 0)
-            self.mine = {"apex": 1, "office": self.card["id"], "pc": self.me, "name": self.name, "version": __version__, "epoch": top + 1, "n": 0, "line": _short(line), **new, "papers": papers, "open": True, "at": _now()}
+            top = max(now["epoch"], mine["epoch"] if mine else 0, seen[0] if seen else 0, self._past_damaged())
+            self.mine = {"apex": 1, "office": self.card["id"], "folder": self._mark(), "pc": self.me, "name": self.name, "version": __version__, "epoch": top + 1, "n": 0, "line": _short(line), **new, "papers": papers, "open": True, "at": _now()}
             self.await_ = {x[0]: x for x in papers if not _same(self.data / x[0], x)}
             self._say()
+            self._put_damaged_aside()
         except (Problem, sqlite3.Error):
             raise
+        except Damaged as e:
+            raise Elsewhere(e.words) from e
         except OSError as e:
             LOG.exception("The turn could not be taken")
             raise Problem("The OneDrive folder of Apex cannot be used at the moment. Check that OneDrive is running and that the disk has space, then try again.") from e
         LOG.info("This PC has the records, turn %s", self.mine["epoch"])
+
+    def _past_damaged(self):
+        """The person decided to go on past a turn that cannot be read. The new one is later than any that sent a file."""
+        if not self.damaged:
+            return 0
+        return max((int(p.name.split("-")[1]) for p in (self.folder / "Records").glob("apex-*-*-*.zip") if p.name.split("-")[1].isdecimal()), default=0)
+
+    def _put_damaged_aside(self):
+        """So that the other PCs are not asked again. Only when the turn of this PC is in the folder: until then they must not go past it either."""
+        for f in self.damaged:
+            with contextlib.suppress(OSError):
+                f.replace(f.with_name(f"{f.name}.damaged"))
 
     def settle(self, path):
         """The office of the folder, in the records themselves, so that the link lets the PCs of the folder in."""
@@ -474,11 +566,14 @@ class Shared:
             if _sha(pack) != f["sha"]:
                 return None                                    # OneDrive is still writing it
             with zipfile.ZipFile(pack) as z:
+                if z.getinfo("apex.db").file_size > backup.ALL or z.getinfo("papers.json").file_size > backup.MOST:
+                    raise zipfile.BadZipFile("larger than any records")      # nothing longer than this is read either
                 papers = json.loads(z.read("papers.json"))
                 with z.open("apex.db") as a, open(out, "wb") as b:
                     shutil.copyfileobj(a, b)
-        except OSError:
+        except (OSError, KeyError, ValueError, zipfile.BadZipFile, zlib.error):
             LOG.exception("%s could not be read", f["name"])
+            out.unlink(missing_ok=True)
             return None
         finally:
             pack.unlink(missing_ok=True)
@@ -488,7 +583,7 @@ class Shared:
         with contextlib.closing(sqlite3.connect(out)) as con:
             v = int(con.execute("SELECT value FROM meta WHERE key = 'schema'").fetchone()[0])
             office = con.execute("SELECT value FROM settings WHERE key = 'office'").fetchone()
-        if v > db.SCHEMA_VERSION or link.pc_key(card(self.folder)["secret"], self.me) in (json.loads(office[0]) if office else {}).get("out", {}).values():
+        if v > db.SCHEMA_VERSION or link.pc_key(self.card["secret"], self.me) in (json.loads(office[0]) if office else {}).get("out", {}).values():
             out.unlink()
             raise Problem(f"These records were saved by a newer version of Apex (layout {v}). Install the newer version on this PC." if v > db.SCHEMA_VERSION else "This PC was removed from Apex. Ask the Owner or an Admin.")
         return out, [[str(p[0]), int(p[1]), float(p[2])] for p in papers if _inside(p[0])]
@@ -505,24 +600,28 @@ class Shared:
         for rel, _size, at in self._papers():                  # what is not in the records, or was made here and not sent, makes way too
             if rel not in belong or at > belong[rel][2] + 2:
                 to = self.data / "backups" / f"papers {datetime.now():%Y%m%d-%H%M%S}" / rel
-                to.parent.mkdir(parents=True, exist_ok=True)
-                (self.data / rel).replace(to)
+                try:
+                    to.parent.mkdir(parents=True, exist_ok=True)
+                    (self.data / rel).replace(to)
+                except OSError:                                # open in a PDF reader: one paper too many must not keep the records closed
+                    LOG.warning("%s stays where it is", rel, exc_info=True)
 
     def _set_aside(self, other, now, mine):
-        """What this PC saved and the present records do not have goes to Set Aside, with a list. True when there was any. `other`: those records, when they are here."""
+        """What this PC saved and the present records do not have goes to Set Aside, with a list. True when there was any. `other`: those records, when they are here.
+        now["line"] is None while that turn is only heard of: whether it knows what was sent is seen when this PC next takes the records."""
         head = _head(mine)
-        forked = head[2] == mine["pc"] and head[1] > 0 and not _knows(now["line"], head)      # also what it sent is not in them
-        if mine.get("aside") or not forked and not mine["open"]:
+        forked = now["line"] is not None and head[2] == mine["pc"] and head[1] > 0 and not _knows(now["line"], head)      # also what it sent is not in them
+        if mine.get("aside") or not forked and not mine["open"] and not self.sent.exists():
             return False
         copy = backup.make(self.db, self.data / "sending", "aside")
         try:
-            if not forked and self.sent.exists() and not differ(copy, self.sent):
+            if not forked and self.sent.exists() and not differ(copy, self.sent):      # also asked after a proper end: a very slow request may have saved something after the last sending
                 return False
             base = self.began if forked else self.sent
             words = only_in(copy, *[p for p in (base, other) if p and p.exists()])
             name = f"{datetime.now():%Y-%m-%d %H%M%S} {''.join(c for c in self.name if c.isalnum() or c in ' -_')[:40]} {secrets.token_hex(2)}"      # never the name of an earlier one
             _put(self.folder / "Set Aside" / f"{name}.db", copy)
-            had = {x[0]: x for x in mine["papers"]}
+            had = {x[0]: x for x in (now.get("papers", []) if forked else mine["papers"])}      # what a forked turn sent is not in the records either
             for rel, size, at in self._papers():
                 if rel not in had or size != had[rel][1] or at > had[rel][2] + 2:
                     _put(self.folder / "Set Aside" / f"{name} files" / rel, self.data / rel)
@@ -546,7 +645,7 @@ class Shared:
 
     def _exchange(self, papers):
         """Sends what is new here and fetches what other PCs added before. Returns the list that belongs to the records now."""
-        have = {x[0]: x for x in papers}
+        have, self.unsent_papers = {x[0]: x for x in papers}, False
         for rel, x in list(self.await_.items()):
             there = self.folder / rel
             if rel in have and have[rel][2] > x[2] + 2:       # made again here since
@@ -564,19 +663,20 @@ class Shared:
                 try:
                     _put(self.folder / rel, self.data / rel)
                 except OSError:                                # open in a PDF reader: with the next round
+                    self.unsent_papers = True
                     LOG.warning("%s could not be sent yet", rel, exc_info=True)
         return sorted({**have, **self.await_}.values())
 
     def send(self):
         """One whole file with the records as they are now. False when nothing is new."""
         with self.gate:
+            if self.closed:
+                return False
             t = time.monotonic()
             papers = self._exchange(self._papers())
             copy = backup.make(self.db, self.data / "sending", "turn")
             pack = copy.with_suffix(".zip")
             try:
-                if self.closed:
-                    return False
                 if self.mine["files"] and papers == self.mine["papers"] and self.sent.exists() and not differ(copy, self.sent):
                     return False
                 with zipfile.ZipFile(pack, "w", zipfile.ZIP_DEFLATED) as z:
@@ -601,7 +701,11 @@ class Shared:
 
     def _tidy(self):
         """The newest files stay, and every file that some PC still names."""
-        named = {f["name"] for t in self._turns().values() for f in t["files"]}
+        try:
+            named = {f["name"] for t in self._turns(all_=True).values() for f in t["files"]}
+        except (OSError, Problem):                             # the records are sent already. While a turn cannot be read, nothing is removed
+            LOG.warning("Old files stay for now", exc_info=True)
+            return
         for p in sorted((self.folder / "Records").glob("apex-*.zip"), reverse=True)[KEPT:]:
             if p.name not in named:
                 with contextlib.suppress(OSError):
@@ -612,13 +716,16 @@ class Shared:
         return {"folder": str(self.folder), "pc": self.me, "saved": when(self.mine["files"][0]["at"]) if self.mine and self.mine["files"] else "", "problem": self.problem, "waiting": len(self.await_)}
 
     def beaten(self, around=()):
-        """Another PC has the turn, in the folder or on this network: this one must stop."""
+        """Another PC has the turn, in the folder or on this network: this one must stop. around: answers that proved themselves (proves)."""
+        def later(t):
+            if t[1] == self.me or _rank(*t) >= _rank(self.mine["epoch"], self.me):
+                return False
+            self.saw(t)
+            return True
+        if any(later(x["turn"]) for x in around if x.get("turn")):      # first, because it counts also while the folder cannot be read
+            return True
         now = self._current()
-        for t in [x["turn"] for x in around if x.get("turn")] + [[now["epoch"], now["pc"]]]:
-            if t[1] != self.me and _rank(*t) < _rank(self.mine["epoch"], self.me):
-                self.saw(t)
-                return True
-        return False
+        return later([now["epoch"], now["pc"]])
 
     def work(self, over, wake, in_use, around):
         """Runs beside the server until `over`: sends, looks whether another PC took the turn, and ends when nobody uses Apex any more."""
@@ -636,9 +743,9 @@ class Shared:
                         LOG.warning("Another PC has the records now")
                         over.set()
                         return
-                    if t - sent_at >= (30 if self.problem else max(EVERY, self._size() * 60)):
+                    if t - sent_at >= (30 if self.problem else self.every()):
                         sent_at, mark = t, (con.execute("PRAGMA data_version").fetchone()[0], *_mark(self.data))
-                        if mark != seen or self.await_ or self.problem:
+                        if mark != seen or self.await_ or self.unsent_papers or self.problem:
                             if self.send():
                                 beat = t
                             seen, self.problem = mark, ""
@@ -649,7 +756,7 @@ class Shared:
                                 return
                             self.mine = {**self.mine, "at": _now()}
                             self._say()
-                except (OSError, Problem, sqlite3.Error, zipfile.BadZipFile) as e:
+                except Exception as e:                         # whatever it is: this must go on, or nothing would be sent any more
                     if not self.problem:
                         LOG.exception("The OneDrive folder could not be used. The work goes on, on this PC")
                     self.problem = str(e) if isinstance(e, Problem) else "The OneDrive folder cannot be reached, or is full. Check OneDrive on this PC."
@@ -665,9 +772,9 @@ class Shared:
         finally:
             con.close()
 
-    def _size(self):
-        """Megabytes of the last file: large records are sent less often."""
-        return self.mine["files"][0]["size"] / 1e6 if self.mine["files"] else 0
+    def every(self):
+        """Seconds between two sendings. Large records are sent less often: a minute for each megabyte, up to a quarter of an hour."""
+        return max(EVERY, min(RARELY, self.mine["files"][0]["size"] * 60 / 1e6 if self.mine["files"] else 0))
 
     def close(self, clean=True):
         """After the server has finished: the last sending, and the turn is free. Returns words when that did not work. clean=False: the records could not be opened."""
@@ -676,23 +783,35 @@ class Shared:
                 return ""
             try:
                 if self.lost:
-                    now = self._current()
-                    got = self._unpack(now["files"][0]) if now["pc"] != self.me and now["files"] and self._here(now["files"][0]) else None
-                    self._set_aside(got and got[0], now if now["pc"] != self.me else {"name": "another PC", "line": []}, self.mine)
-                    self.mine = {**self.mine, "aside": True}
+                    self._give_way()
                 elif clean:
                     self.send()
                 if clean or not self.unsent:
                     self.mine = {**self.mine, "open": False, "at": _now()}
                 self._say()
-                return ""
-            except (OSError, Problem, sqlite3.Error, zipfile.BadZipFile):
+                return HELD if clean and self.unsent_papers and not self.lost else ""
+            except Exception:                                  # whatever it is, the person must hear of it
                 LOG.exception("The turn could not be ended")
                 with contextlib.suppress(OSError):
                     files.private(self.data / "turn.json", json.dumps({**self.mine, "open": True}))
                 return "The latest work is saved on this PC, but it could not be put in OneDrive. Check that OneDrive is running, then open Apex on this PC again, before any other PC."
             finally:
                 self.closed = True
+
+    def _give_way(self):
+        """Another PC has the turn. What was not sent goes to Set Aside."""
+        now = self._current()
+        if now["pc"] == self.me:                               # it was heard on the network, and OneDrive has not brought its turn yet
+            if self._set_aside(None, {"name": "another PC", "line": None}, self.mine):
+                backup.make(self.db, self.data / "sending", "aside").replace(self.sent)      # so it is not listed a second time
+            return
+        got = self._unpack(now["files"][0]) if now["files"] and self._here(now["files"][0]) else None
+        try:
+            self._set_aside(got and got[0], now, self.mine)
+        finally:
+            if got:
+                got[0].unlink(missing_ok=True)
+        self.mine = {**self.mine, "aside": True}
 
     def end(self, words):
         """The office goes back to one main PC, so no PC opens this folder any more."""
@@ -723,7 +842,7 @@ def _same(path, x):
 
 def _inside(rel):
     p = Path(str(rel))
-    return not p.is_absolute() and ".." not in p.parts and "\\" not in str(rel) and ":" not in str(rel) and p.parts[:1] in (("files",), ("business",))
+    return not p.is_absolute() and ".." not in p.parts and "\\" not in str(rel) and ":" not in str(rel) and "\0" not in str(rel) and len(p.parts) > 1 and p.parts[0] in ("files", "business")
 
 
 def _mark(data):

@@ -1,3 +1,113 @@
+# Corrected in 1.4.6
+
+These come from an outside review of 1.4.5. `docs/REVIEW-1.4.5.md` answers each of its points, also those that were not a fault. The tests are in `tests/test_review_145.py` and at the end of `tests/test_shared.py`.
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 1 | TDS (H1, L6) | A credit note on a paid bill was counted as an advance, with its GST. TDS taken back on a bill of last year was counted in this year | Neither is |
+| 2 | Names (H2) | Customers, vendors and products with names in another script were taken for one | Each is its own |
+| 3 | GST report (M1) | A credit note to an unregistered customer was listed like one to a registered customer | It lowers the sales to unregistered customers |
+| 4 | Invoices (M2, L7) | An advance that was being refunded could be used on a bill. A change of the Company's own state was not saved in a draft | Corrected |
+| 5 | Projects (M4, L8) | A project could close with a vendor bill waiting for approval, or take a payment in the moment it closed | Refused |
+| 6 | Import of an item list (M6, M7) | Words in the GST column gave 0%. A row in two groups counted twice | The usual rate and a warning. It counts once |
+| 7 | Workspace (M8) | A Project Manager could read comments on payments | Only who may open the page |
+| 8 | Vendor bills, inspection, discounts (L1, L2, L5, L10) | GST of one paisa became reverse charge, a customer that was gone gave an error, an item kept an old result, a discount on nothing counted | Corrected |
+| 9 | Pages (L16, L19) | More than 200 pages waiting to open were all forgotten. The entry of a vendor's credit note led nowhere | Only the oldest goes. It leads to the bill |
+| 10 | Window and OneDrive (M11, S2, S4 to S6) | Settings of an older WebView2, words that were not shown, title bar buttons missing, a question from Windows too early, too short a wait | Corrected |
+
+# Corrected in 1.4.5
+
+These come from an outside review of 1.4.4. `docs/REVIEW-1.4.4.md` answers each of its 31 points, also those that were not a fault. The tests are in `tests/test_review_144.py` and at the end of `tests/test_shared.py`.
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 1 | E-invoice file (R-01) | Under reverse charge the items had tax and the totals had none, and a customer in another state got CGST and SGST | The items and totals agree, and the place of supply decides |
+| 2 | Records in OneDrive (R-04) | Nobody was told at the end that a photo or PDF could not be sent | The person is told |
+| 3 | Expenses (R-07) | Two people could pay the same bill at the same moment | The second one is refused |
+| 4 | Notes on a customer (R-10) | Customers with long names that begin alike, or with names in another script, shared their notes | Each has their own |
+| 5 | Import of a list (R-11) | A row was not checked, and could write over what a colleague had just saved | It is checked, and listed when it is left out |
+| 6 | Journals (R-14) | A reversal could have a date to come | Refused |
+| 7 | Quotations (R-23) | The same product at two costs got one cost for both when a person who does not see costs saved it | Both stay |
+| 8 | Pages (R-17, R-18, R-29) | A page could lose what it was to show, a long answer file was cut, and the window failed when Apex had stopped | Corrected |
+| 9 | Challans, zip of PDFs, copies of documents (R-19, R-20, R-24) | A sent challan took new particulars, two PDFs in a zip had one name, and a damaged document stopped the list | Corrected |
+| 10 | Checks (R-02, R-13, R-21, R-25, R-28) | No harm was found | Stricter |
+
+# Corrected in 1.4.4
+
+These come from an outside review of 1.4.3. `docs/REVIEW-1.4.3.md` answers each of its 26 points, also those that were not a fault. The tests are in `tests/test_review_143.py` and at the end of `tests/test_shared.py`.
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 1 | Bills (F-01) | A document could be opened, issued or deleted as another kind | Refused |
+| 2 | Vendor tax details (F-02) | Whoever can change vendors could switch TDS on goods for the company | Only who can change settings |
+| 3 | Records in OneDrive (F-03) | Any device on the network could make a PC close the records | The other PC must prove that it has the folder |
+| 4 | Start in OneDrive (F-04) | The records were copied while they were in use, and a failed start left files in the folder | They are closed first. The folder is emptied again |
+| 5 | Pages (F-05, F-14, F-26) | Some values were not written as text | They are |
+| 6 | Comments (F-06) | A Site Engineer could comment on any expense | Only on their own |
+| 7 | GSTR-1 (F-07) | A bill cancelled in a later period showed as an advance received | It lowers what is adjusted |
+| 8 | Numbers (F-08, F-20) | A vendor bill, payment, challan or debit note that was refused used a number | It does not |
+| 9 | Payments to vendors (F-10) | Notes of a paid payment could not be changed once its bill was disputed | They can |
+| 10 | Records in OneDrive (F-11, F-23) | Five cases in which a step that failed left something undone, and one in which the wrong reason was shown | Corrected |
+| 11 | Windows (F-12, F-13, F-25) | A listener stayed after each comparison of quotations. The preview was not waited for | Corrected |
+| 12 | PCs (F-15) | A PC that asked for approval pushed out one that waited | Those that wait keep their place |
+| 13 | Mac (F-16, F-22) | Small gaps with downloads and with keeping the Mac awake | Closed |
+| 14 | Work templates (F-17) | A removed one could still be used | Refused |
+| 15 | Bank (F-19) | A line could be matched with a cancelled receipt or a draft payment | Refused |
+| 16 | Reopening (F-21) | The message named an Admin | Only the Owner |
+
+# Corrected in 1.4.3
+
+These come from an outside review of 1.4.2. `docs/REVIEW-1.4.2.md` answers each of its 34 points, also those that were declined. The tests are in `tests/test_review_142.py` and at the end of `tests/test_shared.py`.
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 1 | PCs, records in OneDrive (RV-01) | A removed PC could join again as a new one | After a removal, a new PC waits for approval |
+| 2 | Closed months (RV-02) | After an upgrade that counts in another way, a bill of a closed month changed in the lists while its entry stayed | Both stay |
+| 3 | Payments (RV-03) | An advance of another project could be used first | That of the project of the bill comes first |
+| 4 | Sending (RV-04, RV-05) | A paper that was open was not sent until something else was saved. A fault while removing old files undid a sending | It is tried again. The sending stands |
+| 5 | Damaged file in `Turns` (RV-06) | Every PC stopped | The PC with the records goes on. Another one asks the person |
+| 6 | Set Aside (RV-08) | All work was listed when the other PC was only heard on the network | Only what was not sent |
+| 7 | Changing how a PC works (RV-09, RV-10, RV-24) | A step that failed left the PC half changed | It is as before |
+| 8 | Restore (RV-11) | A PDF that was open made it say that nothing was restored | It says what is restored and what is not |
+| 9 | Rights (RV-12) | An Admin could reopen what is finished | Only the Owner |
+| 10 | Link (RV-13, 14, 26, 28, 30, 31) | No limit for calls and connections, and the name of the PC came from the browser | Limits, and the link gives the name |
+| 11 | GSTR-1 (RV-16) | An advance cancelled in the same period was in 11A and 11B | In neither |
+| 12 | Amounts (RV-17) | Retention, credit notes and the GST of a vendor's credit note were cut to the paisa below | To the nearest one |
+| 13 | Record of who did what (RV-18) | When it was full, it could be replaced | Only the oldest entries make room |
+| 14 | Documents (RV-19 to RV-21) | A unit with `&` or `<` stopped the challan. A refused inspection request used a number | Corrected |
+| 15 | Sign Out and Sign Out Other Sessions (RV-29) | The state of those windows was kept for hours | It goes with the sign-in |
+| 16 | Files (RV-22, 23, 25, 27) | Small gaps when power fails, at the end, and with two windows | Closed |
+| 17 | Forecast, checklists, retention (RV-34) | Advances of customers and to vendors counted with GST. A changed checklist was ticked by position. A release of a closed month could be cancelled | Corrected |
+
+# Corrected in 1.4.2
+
+These come from an own review of 1.4.1. Each was shown with a test first. The tests are at the end of `tests/test_shared.py`.
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 1 | Set Aside | The person was told only when this PC opened the records itself, not when it joined another PC | The window looks for it all the time |
+| 2 | OneDrive, a main PC, then OneDrive again | The office stays the same, so turns of the first folder were compared with those of the second. A PC could wait for good | Turns are noted with their folder |
+| 3 | The sending beside the server | A fault of an unexpected kind ended it, and nothing was sent until Apex closed | It is written to the log, and the next round tries again |
+| 4 | Another PC takes the records | A PC heard on the network was not looked at while the folder could not be read | The network is looked at first |
+| 5 | Closing | Work saved after the last sending, by a request of more than 10 seconds, was replaced without a word | It goes to Set Aside |
+| 6 | Taking the records | A paper that a reader had open stopped the opening | It stays where it is |
+| 7 | Large records | They were sent once a minute for each megabyte, so 50 MB only every 50 minutes | Every 15 minutes at least |
+| 8 | Daily backup | A missing second place stopped the backup in OneDrive, and the other way round | Each is made on its own |
+
+# Corrected in 1.4.1
+
+These come from a review of 1.4.0, the first version with records in OneDrive, and from a build that failed on a Mac. The tests are in `tests/test_shared.py` and `tests/test_mac.py`.
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 1 | List for Set Aside (SH-01) | A document that could not be unpacked, or a copy without documents, ended the list, so the turn could not end | It is listed by its path. Unpacking has the limit of Restore |
+| 2 | Records from the folder (SH-02) | No limit for the unpacked size, and a file that is not a proper zip was not caught | 4 GB, as in Restore. It is refused, and what was half unpacked is removed |
+| 3 | Sending (SH-03) | Papers were exchanged before looking whether the turn had ended | It looks first |
+| 4 | Records from the folder (SH-04) | `Apex Office.json` was read a second time, so a moment without it could stop the start | What was read at the start is used |
+| 5 | Photos, papers and PDFs (SH-05) | Write protection was copied too. Such a file could not be sent or replaced | Only the time is copied |
+| 6 | An empty folder (SH-06) | The icon file of a Mac counted as content | It does not count |
+| 7 | BUILD-MAC.command | It only looked whether Apple's tools are there, so a damaged Xcode ended the build late, with advice about the internet | It tries them first, and uses the Command Line Tools when Xcode does not work |
+
 # Corrected in 1.3.1
 
 These come from a review of 1.3.0, the first version for the Mac, and from checking it. The tests are in `tests/test_mac.py`.

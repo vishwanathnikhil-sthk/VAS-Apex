@@ -95,13 +95,14 @@ def tds_base(rows, kind):
 
 
 def _open_advances(con, vid, since, upto):
-    """[(date, paise)] of the year's advances that no bill has taken yet, each on the day it was paid. An advance of an earlier year had its TDS in that year, and is used up first."""
+    """[(date, paise)] of the year's advances that no bill has taken yet, each on the day it was paid. An advance of an earlier year had its TDS in that year, and is used up first.
+    So is what a vendor's credit note left with the vendor: that was billed, and the note is taken off the bill already."""
     before, held = 0, []
-    for d, x in con.execute("SELECT e.dated, SUM(l.amount) FROM entry_lines l JOIN entries e ON e.id = l.entry_id WHERE l.party_kind = 'vendor' AND l.party_id = ? AND l.account IN (?, ?) AND e.dated <= ? "
+    for d, kind, x in con.execute("SELECT e.dated, e.kind, SUM(l.amount) FROM entry_lines l JOIN entries e ON e.id = l.entry_id WHERE l.party_kind = 'vendor' AND l.party_id = ? AND l.account IN (?, ?) AND e.dated <= ? "
                             "AND COALESCE((SELECT o.dated FROM entries o WHERE o.id = e.reverses), '9999') > ? AND NOT EXISTS (SELECT 1 FROM entries r WHERE r.reverses = e.id AND r.dated <= ?) "      # an advance that was cancelled, and its reversal, count for nothing
                             "GROUP BY e.id HAVING SUM(l.amount) <> 0 ORDER BY e.dated, SUM(l.amount) < 0, e.id",
                             (vid, books.VEND_ADVANCE, books.SUB_ADVANCE, upto, upto, upto)):
-        if d < since:
+        if d < since or kind == "vcredit":
             before += x
         elif x > 0:
             held.append([d, x])
@@ -126,7 +127,7 @@ def tds_of(con, v, upto):
     rows = [(r[0], r[1]) for r in con.execute("SELECT bill_date, taxable - COALESCE((SELECT SUM(x.amount) FROM vcredits x WHERE x.vbill_id = b.id AND x.status = 'Posted' AND x.dated <= ?), 0) FROM vbills b WHERE vendor_id = ? AND status = 'Posted' AND bill_date BETWEEN ? AND ?", (upto, v["id"], since, upto))]
     rows += _open_advances(con, v["id"], since, upto)
     marks = ",".join(str(a) for a in sorted(set(TDS_KINDS.values())))
-    cut = -con.execute(f"SELECT COALESCE(SUM(l.amount), 0) FROM entry_lines l JOIN entries e ON e.id = l.entry_id WHERE l.party_kind = 'vendor' AND l.party_id = ? AND l.account IN ({marks}) AND e.kind <> 'month_end' AND e.dated BETWEEN ? AND ?", (v["id"], since, upto)).fetchone()[0]  # noqa: S608 - fixed codes
+    cut = -con.execute(f"SELECT COALESCE(SUM(l.amount), 0) FROM entry_lines l JOIN entries e ON e.id = l.entry_id WHERE l.party_kind = 'vendor' AND l.party_id = ? AND l.account IN ({marks}) AND e.kind <> 'month_end' AND e.dated BETWEEN ? AND ? AND COALESCE((SELECT o.dated FROM entries o WHERE o.id = e.reverses), e.dated) >= ?", (v["id"], since, upto, since)).fetchone()[0]  # noqa: S608 - fixed codes
     base = tds_base(rows, kind) if kind and not (kind == "Goods" and not get_setting(con, "tax")["goods_tds"]) else 0      # on goods only when last year's turnover was above ₹10 crore
     due = to_rupee(int((Decimal(base) * to_dec(v["tds_pct"] or 0) / 100).quantize(Decimal(1), ROUND_HALF_UP)))[1]
     return {"billed": sum(x for _, x in rows), "base": base, "due": due, "cut": cut, "short": max(0, due - cut)}
