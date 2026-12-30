@@ -1,5 +1,13 @@
 # What's new in Apex
 
+## 1.4.4, 30-Dec-2026: corrections from an outside review
+
+**TDS on goods.** Only the Owner or an Admin can set whether TDS on purchase of goods applies. It is one setting for the whole company.
+**Records in OneDrive.** A PC stops for another one on the network only when that one proves that it has the folder. Install this version on every PC. Apex closes the records before it copies them to OneDrive, and a step that fails leaves the folder empty and the PC as it was. Papers of a PC whose work was not taken over go to Set Aside.
+**PCs.** When 20 PCs wait for approval, the next one is told so. Clear The List empties the list.
+**Accounts.** When a bill that used an advance is cancelled in a later month, GSTR-1 shows less adjusted, not a new advance received. A closed month uses no number of a vendor bill, payment, challan or debit note. Notes and the reference of a paid payment can be changed while its bill is disputed. A bank line cannot be matched with a cancelled receipt or a draft payment.
+**Small ones.** Invoices, RA bills and credit notes are opened only as what they are. A Site Engineer comments only on their own expenses. The layout of the records is not changed. docs/REVIEW-1.4.3.md answers each point of the review.
+
 ## 1.4.3, 30-Dec-2026: corrections from an outside review
 
 **Only the Owner reopens.** A won or lost quotation, a closed sales order and a closed vendor PO can be reopened by the Owner only, as the list of rights says. An Admin could do it too until now.

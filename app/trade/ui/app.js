@@ -253,7 +253,7 @@ async function loadRegister() {
     $('#custList').innerHTML = S.customers.map(c => `<option value="${esc(c.name)}">`).join('');
     const fys = [...new Set(S.rows.map(r => r.fy).filter(Boolean))].sort().reverse();
     const cur = $('#fFY').value;
-    $('#fFY').innerHTML = '<option value="">All Financial Years</option>' + fys.map(f => `<option value="${f}">FY 20${f.replace('-', '–20')}</option>`).join('');
+    $('#fFY').innerHTML = '<option value="">All Financial Years</option>' + fys.map(f => `<option value="${esc(f)}">FY 20${esc(f.replace('-', '–20'))}</option>`).join('');
     if (cur && fys.includes(cur)) $('#fFY').value = cur; else if (!cur && fys.length && $('#fFY').dataset.init !== '1') { $('#fFY').value = fys[0]; $('#fFY').dataset.init = '1'; }
     renderRegister();
   } catch (e) { uiErr(e, 'app.loadRegister'); /* toast already shown */ }

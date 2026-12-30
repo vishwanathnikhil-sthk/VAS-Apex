@@ -56,7 +56,7 @@ async function loadAnalytics() {
   const sel = $('#anEnt');
   if (sel.options.length < 2) sel.insertAdjacentHTML('beforeend', (S.init.entities || []).map(e => `<option value="${esc(e.id)}">${esc(e.short || e.name)}</option>`).join(''));
   try { AN.data = await call('analytics', AN.fy, AN.ent); } catch (e) { uiErr(e, 'v215.loadAnalytics'); return; }
-  const fs = $('#anFy'); fs.innerHTML = AN.data.fys.map(f => `<option value="${f}">${f}</option>`).join(''); fs.value = AN.data.fy;
+  const fs = $('#anFy'); fs.innerHTML = AN.data.fys.map(f => `<option value="${esc(f)}">${esc(f)}</option>`).join(''); fs.value = AN.data.fy;
   anRender();
 }
 VIEW_HOOKS.analytics = loadAnalytics;

@@ -389,7 +389,7 @@ async function loadBills() {
   try {
     const d = await call('list_bills', BL.kind); BL.rows = d.rows; BL.issues = d.issues || [];
     const fys = [...new Set(BL.rows.map(r => fyOf(r.date)).filter(Boolean))].sort().reverse(), cur = $('#bFY').value;
-    $('#bFY').innerHTML = '<option value="">All Financial Years</option>' + fys.map(f => `<option value="${f}">FY 20${f.replace('-', '–20')}</option>`).join('');
+    $('#bFY').innerHTML = '<option value="">All Financial Years</option>' + fys.map(f => `<option value="${esc(f)}">FY 20${esc(f.replace('-', '–20'))}</option>`).join('');
     if (fys.includes(cur)) $('#bFY').value = cur;
     const sts = [...new Set(BL.rows.map(R.status).filter(Boolean))], cs = $('#bStatus').value;
     $('#bStatus').innerHTML = '<option value="">All Statuses</option>' + sts.map(s => `<option>${esc(s)}</option>`).join('');
@@ -566,7 +566,7 @@ $('#raPreview').onclick = () => previewDoc(BL.ra, async () => {
 });
 
 /* ---------- print preview for documents outside the shared editor */
-async function previewDoc(...a) { runHooks('previewdoc:before'); const r = _previewDoc(...a); runHooks('previewdoc:after'); return r; }
+async function previewDoc(...a) { runHooks('previewdoc:before'); const r = await _previewDoc(...a); runHooks('previewdoc:after'); return r; }
 async function _previewDoc(doc, onSave) {
   const st = $('#pvStatus');
   st.innerHTML = '<span class="spin"></span> Building preview…'; $('#pvModal').classList.remove('hidden');

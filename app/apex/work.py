@@ -325,6 +325,8 @@ def drop_template(con, user, tid, rev):
 def use_template(con, user, tid, f):
     """All the tasks of a template at once. `for` names what they are for, such as the new employee."""
     t = one(con, "work_templates", tid, "template")
+    if not t["active"]:
+        raise Problem("This template was removed.")
     what, start = text(f.get("for"), "Reference", 100), day(f.get("start"), "Start date", not_before=db.today())
     usual = staff(con, f.get("owner_id"), "Assigned to")
     off, n = plan.off_days(con), 0

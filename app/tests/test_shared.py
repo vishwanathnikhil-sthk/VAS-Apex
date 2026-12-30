@@ -994,9 +994,17 @@ def test_rv01_after_a_removal_an_unknown_pc_waits_for_approval(w):
         assert enter("0" * 16, "STOLEN")["id"] != bad["id"], "allowed again by a person, so not asked a second time"
         w.post(c, f"/pcs/{good['id']}/remove")
         for n in range(30):
-            with pytest.raises(link.LinkError, match="not approved yet"):
+            with pytest.raises(link.LinkError, match="not approved yet" if n < link.ASKING else "Too many PCs are waiting"):
                 enter(f"{n + 100:016x}", f"N{n}")
-        assert len(db.get_setting(w.con, "office")["ask"]) == link.ASKING, "a list that a stranger cannot make longer and longer"
+        ask_ = db.get_setting(w.con, "office")["ask"]
+        assert len(ask_) == link.ASKING, "a list that a stranger cannot make longer and longer"
+        assert "N0" in ask_.values() and "N29" not in ask_.values(), "F-15: those that wait keep their place"
+        with pytest.raises(link.LinkError, match="not approved yet"):
+            enter(f"{100:016x}", "N0")
+        assert w.post(w.client("sales"), "/pcs/clear").status_code == 403
+        assert "The list is cleared" in w.post(c, "/pcs/clear", follow_redirects=True).text and not db.get_setting(w.con, "office")["ask"]
+        with pytest.raises(link.LinkError, match="not approved yet"):
+            enter(f"{129:016x}", "N29")
     finally:
         h.close()
 
@@ -1216,3 +1224,241 @@ def test_rv24_a_folder_that_cannot_be_written_leaves_the_pc_as_it_was(two, tmp_p
     with pytest.raises(OSError, match="full"):
         shared.start(tmp_path / "Other", a.data, "FRONT")
     assert {n: (a.data / n).read_bytes() for n in was} == was
+
+
+# ------------------------------------------------------------------ the review of 1.4.3 (docs/REVIEW-1.4.3.md)
+def answer(s, turn, **more):
+    """What a PC of the office says when it is called on the network."""
+    return {"office": s.card["id"], "name": "X", "address": "127.0.0.1", "port": 9, "turn": turn, "proof": link.turn_mark(s.card["secret"], s.card["id"], turn), **more}
+
+
+def test_f03_an_answer_on_the_network_must_prove_itself(two):
+    a, _ = two
+    turn = [a.s.mine["epoch"] + 5, "0" * 16]
+    good = answer(a.s, turn)
+    assert a.s.proves(good)
+    for bad in ({"proof": ""}, {"proof": None}, {"proof": "é"}, {"proof": "0" * 64}, {"turn": [turn[0] + 1, turn[1]]}, {"turn": [turn[0], "1" * 16]}, {"turn": None}, {"office": "other"}):
+        assert not a.s.proves({**good, **bad}), bad
+    del good["proof"]
+    assert not a.s.proves(good), "an Apex before 1.4.4"
+
+
+def test_f03_the_pc_that_has_the_turn_answers_with_a_proof(two):
+    from test_link import free
+    a, _ = two
+    port = free()
+    h = link.Host(a.data / "apex.db", 9, "FRONT", "9", port=0, find_port=port, address="127.0.0.1", turn=[a.s.mine["epoch"], a.s.me])
+    try:
+        got = link.look_round(.6, port, ("127.0.0.1",))
+        assert len(got) == 1 and a.s.proves(got[0]) and got[0]["turn"] == [a.s.mine["epoch"], a.s.me]
+    finally:
+        h.close()
+
+
+def test_f03_a_stranger_does_not_stop_the_pc_that_has_the_turn(two):
+    """With the real record keeper's round: the lie is heard for a while, and nothing is written down."""
+    a, _ = two
+    lie = {**answer(a.s, [10 ** 9, "0" * 16]), "proof": "0" * 64}
+    heard = []
+
+    def around():
+        heard.append(1)
+        return [x for x in [lie] if a.s.proves(x)]
+    over = threading.Event()
+    t = threading.Thread(target=a.s.work, args=(over, threading.Event(), lambda: True, around), daemon=True)
+    t.start()
+    time.sleep(.5)
+    over.set()
+    t.join(20)
+    assert not a.s.lost and not (a.data / "seen.json").exists() and a.s.beaten([lie] if a.s.proves(lie) else []) is False
+
+
+def test_f03_a_window_does_not_follow_a_stranger(desk, two, monkeypatch):
+    a, _ = two
+    a.close()
+    s = Shared(a.conf, a.data, a.name)
+    s.look()
+    lie = {**answer(s, [10 ** 9, "0" * 16]), "proof": ""}
+    tried = []
+
+    def enter(address, port, *_a):
+        tried.append(port)
+        e = link.LinkError("no")
+        e.refused = port == 7
+        if port != 8:
+            raise e
+    monkeypatch.setattr(link, "enter", enter)
+    monkeypatch.setattr(link, "look_round", lambda *_a: found)
+    found = [{**lie, "port": n} for n in (1, 2, 3, 4, 5)]
+    assert desk._near(s, a.conf) is None and len(tried) == 3, "a crowd of answers takes no more time than three"
+    old = {**lie, "turn": [4, "a" * 16], "port": 8}
+    found = [lie, old]
+    assert desk._near(s, a.conf) == old, "an Apex before 1.4.4 proves it when it is asked"
+    found = [lie, {**old, "port": 7}]
+    assert desk._near(s, a.conf)["port"] == 7, "it knows the secret and does not let this PC in, and the person must hear that"
+    new = answer(s, [5, "b" * 16])
+    found, tried[:] = [lie, new], []
+    assert desk._near(s, a.conf) == new and not tried
+
+
+def test_f04_the_record_keeper_is_closed_before_its_records_are_copied(pages, monkeypatch):
+    s, did = pages, []
+
+    @contextlib.contextmanager
+    def rest():
+        did.append("closed")
+        try:
+            yield
+        except BaseException:
+            did.append("goes on")
+            raise
+    s.at_rest = rest
+    real = shared.start
+    monkeypatch.setattr(shared, "start", lambda *x: (did.append("start"), real(*x))[1])
+    assert ask(s.url("shared"), do="start", other="x")[0] == 400 and not did, "nothing is closed for a folder that cannot be used"
+    (s.drive / "Full").mkdir()
+    (s.drive / "Full" / "a.txt").write_text("x")
+    assert ask(s.url("shared"), do="start", other=str(s.drive / "Full"))[0] == 400 and not did
+    put = shared._put
+    monkeypatch.setattr(shared, "_put", lambda p, *x, **k: (_ for _ in ()).throw(OSError(28, "full")) if p.name == CARD else put(p, *x, **k))
+    assert ask(s.url("shared"), do="start", other=str(s.drive / "New"))[0] == 400
+    assert did == ["closed", "start", "goes on"] and not s.busy and not s.got
+    monkeypatch.setattr(shared, "_put", put)
+    assert ask(s.url("shared"), do="start", other=str(s.drive / "New"))[0] == 200 and chosen(s)["use"] == "shared", "the same folder can be used now"
+
+
+@pytest.mark.parametrize("fails", ["card", "local"])
+def test_f04_a_start_that_fails_leaves_the_folder_empty(tmp_path, monkeypatch, fails):
+    data, folder = tmp_path / "data", tmp_path / "OneDrive" / "Apex Records"
+    folder.parent.mkdir()
+    create_app(data)
+    see = lambda: db.get_setting(c, "office")  # noqa: E731
+    with contextlib.closing(db.connect(data / "apex.db")) as c:
+        was = see()
+        real, private = shared._put, files.private
+        no = lambda *_a: (_ for _ in ()).throw(OSError(28, "full"))  # noqa: E731
+        if fails == "card":
+            monkeypatch.setattr(shared, "_put", lambda p, *x, **k: no() if p.name == CARD else real(p, *x, **k))
+        else:
+            monkeypatch.setattr(files, "private", lambda p, *x: no() if p.name == "who.json" else private(p, *x))
+        with pytest.raises(OSError, match="full"):
+            shared.start(folder, data, "FRONT")
+        assert not folder.exists() or not list(folder.rglob("*"))
+        assert see() == was, "and the records are as they were"
+        monkeypatch.setattr(shared, "_put", real)
+        monkeypatch.setattr(files, "private", private)
+        assert shared.start(folder, data, "FRONT")["use"] == "shared"
+
+
+@pytest.mark.parametrize("stops", [True, False])
+def test_f04_the_record_keeper_goes_on_when_the_step_fails(desk, monkeypatch, stops):
+    on, asked = [], []
+    pc.keep({"use": "main"})
+    monkeypatch.setattr(desk, "_watch_on", lambda data: on.append("main"))
+    monkeypatch.setattr(desk.program.server, "stop", lambda _: (asked.append(desk.watching.is_set()), stops)[1])
+    with pytest.raises(Problem if not stops else OSError, match="did not close" if not stops else "full"), desk.at_rest():
+        raise OSError("full")
+    assert on == ["main"] and asked == [True], "it is not started again while it is being closed"
+    monkeypatch.setattr(desk.program.server, "stop", lambda _: True)
+    with desk.at_rest():
+        pass
+    assert on == ["main"]
+
+
+def test_f11_a_damaged_turn_stays_until_this_pc_has_the_turn(damaged, monkeypatch):
+    a, _, f = damaged
+    monkeypatch.setattr(shared.time, "sleep", lambda _: None)
+    s = Shared(a.conf, a.data, a.name, True)
+    real = s._say
+    monkeypatch.setattr(s, "_say", lambda: (_ for _ in ()).throw(OSError(28, "full")))
+    with pytest.raises(Problem, match="cannot be used at the moment"):
+        s.take()
+    assert f.exists(), "the other PCs must still ask"
+    monkeypatch.setattr(s, "_say", real)
+    a.open(force=True)
+    assert not f.exists() and f.with_name(f"{f.name}.damaged").exists()
+
+
+def test_f11_papers_of_a_turn_that_lost_are_set_aside(two):
+    """A sent a paper, B went on from an older file: the records do not have the paper, although A sent it."""
+    a, b = two
+    a.s.send()
+    bring(a.drive, b.drive)
+    f = a.data / "business" / "pdf" / "2026-27" / "Q9.pdf"
+    f.parent.mkdir(parents=True)
+    f.write_bytes(b"%PDF-9")
+    a.save("Sent too late")
+    a.s.send()
+    b.join()
+    b.open(force=True)
+    b.close()
+    bring(b.drive, a.drive)
+    a.s.lost = a.s.beaten()
+    assert a.s.lost
+    a.close()
+    assert [p.read_bytes() for p in (a.drive / "Set Aside").rglob("*Q9.pdf")] == [b"%PDF-9"]
+
+
+def test_f11_a_restore_that_fails_ends_the_turn(desk, two, monkeypatch):
+    from apex import backup as b_
+    a, _ = two
+    a.close()
+    s, did = Shared(a.conf, a.data, a.name), []
+    s.take()
+    monkeypatch.setattr(desk, "_own_turn", lambda conf: (type("H", (), {"close": lambda self: did.append("free")})(), s))
+    monkeypatch.setattr(desk, "_follow", lambda conf: did.append("follow"))
+    monkeypatch.setattr(b_, "restore", lambda *x, **k: (_ for _ in ()).throw(ValueError("damaged")))
+    assert "could not be restored" in desk._bring_back_shared("x.zip", False, a.conf)
+    assert json.loads((a.drive / "Turns" / f"{s.me}.json").read_text())["open"] is False and did == ["follow", "free"]
+
+
+def test_f11_words_that_cannot_be_read_yet_do_not_stop_the_round(desk, tmp_path, monkeypatch):
+    f, said = tmp_path / "set-aside.txt", []
+    monkeypatch.setattr(desk.program.pc, "say", said.append)
+    real, no = type(f).read_text, [1]
+    monkeypatch.setattr(type(f), "read_text", lambda p, *x, **k: (_ for _ in ()).throw(PermissionError("held")) if no and p.name == f.name else real(p, *x, **k))
+    f.write_text("Look at Set Aside", encoding="utf-8")
+    desk._tell(tmp_path)
+    assert f.exists() and not said
+    no.clear()
+    gone = type(f).unlink
+    monkeypatch.setattr(type(f), "unlink", lambda p, *x, **k: (_ for _ in ()).throw(PermissionError("held")))
+    for _ in range(3):
+        desk._tell(tmp_path)
+    monkeypatch.setattr(type(f), "unlink", gone)
+    desk._tell(tmp_path)
+    time.sleep(.2)
+    assert said == ["Look at Set Aside"] and not f.exists(), "said once"
+    f.write_text("Look at Set Aside", encoding="utf-8")
+    desk._tell(tmp_path)
+    time.sleep(.2)
+    assert len(said) == 2, "the same words another day are new"
+
+
+@pytest.mark.parametrize("use", ["join", "shared", "main"])
+def test_f11_what_does_not_close_is_still_followed(desk, monkeypatch, use):
+    on = []
+    was = {"use": "shared", "folder": str(pc.data_folder().parent), "pc": "a" * 16}
+    pc.data_folder().mkdir(parents=True)
+    pc.keep(was)
+    monkeypatch.setattr(desk, "_follow", lambda conf: on.append(conf))
+    monkeypatch.setattr(desk.program.server, "stop", lambda _: False)
+    monkeypatch.setattr(desk, "_own_turn", lambda conf: (_ for _ in ()).throw(desk.program.Trouble("did not close")))
+    to = {"join": {"use": "join", "main": {"id": 1}}, "shared": {**was, "pc": "b" * 16}, "main": {"use": "main"}}[use]
+    with pytest.raises(desk.program.Trouble, match="did not close"):
+        desk.prepare(to)
+    assert on == [was] and pc.load() == was
+
+
+def test_f23_what_went_wrong_is_what_the_person_sees(desk, two, monkeypatch):
+    a, _ = two
+    a.close()
+    Trouble, n = desk.program.Trouble, []
+    monkeypatch.setattr(desk.program.pc, "data_folder", lambda: a.data)
+    monkeypatch.setattr(desk.program.server, "running", lambda _: None)
+    monkeypatch.setattr(desk, "_near", lambda *_a: None)
+    monkeypatch.setattr(desk, "_begin", lambda *_a: (_ for _ in ()).throw(Trouble("The disk is full.")))
+    real = Shared.look
+    monkeypatch.setattr(Shared, "look", lambda s: real(s) if not n and not n.append(1) else (_ for _ in ()).throw(Problem("The folder cannot be read.")))
+    with pytest.raises(Trouble, match="The disk is full"):
+        desk._shared(a.conf)

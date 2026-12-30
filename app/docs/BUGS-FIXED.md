@@ -1,3 +1,26 @@
+# Corrected in 1.4.4
+
+These come from an outside review of 1.4.3. `docs/REVIEW-1.4.3.md` answers each of its 26 points, also those that were not a fault. The tests are in `tests/test_review_143.py` and at the end of `tests/test_shared.py`.
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 1 | Bills (F-01) | A document could be opened, issued or deleted as another kind | Refused |
+| 2 | Vendor tax details (F-02) | Whoever can change vendors could switch TDS on goods for the company | Only who can change settings |
+| 3 | Records in OneDrive (F-03) | Any device on the network could make a PC close the records | The other PC must prove that it has the folder |
+| 4 | Start in OneDrive (F-04) | The records were copied while they were in use, and a failed start left files in the folder | They are closed first. The folder is emptied again |
+| 5 | Pages (F-05, F-14, F-26) | Some values were not written as text | They are |
+| 6 | Comments (F-06) | A Site Engineer could comment on any expense | Only on their own |
+| 7 | GSTR-1 (F-07) | A bill cancelled in a later period showed as an advance received | It lowers what is adjusted |
+| 8 | Numbers (F-08, F-20) | A vendor bill, payment, challan or debit note that was refused used a number | It does not |
+| 9 | Payments to vendors (F-10) | Notes of a paid payment could not be changed once its bill was disputed | They can |
+| 10 | Records in OneDrive (F-11, F-23) | Five cases in which a step that failed left something undone, and one in which the wrong reason was shown | Corrected |
+| 11 | Windows (F-12, F-13, F-25) | A listener stayed after each comparison of quotations. The preview was not waited for | Corrected |
+| 12 | PCs (F-15) | A PC that asked for approval pushed out one that waited | Those that wait keep their place |
+| 13 | Mac (F-16, F-22) | Small gaps with downloads and with keeping the Mac awake | Closed |
+| 14 | Work templates (F-17) | A removed one could still be used | Refused |
+| 15 | Bank (F-19) | A line could be matched with a cancelled receipt or a draft payment | Refused |
+| 16 | Reopening (F-21) | The message named an Admin | Only the Owner |
+
 # Corrected in 1.4.3
 
 These come from an outside review of 1.4.2. `docs/REVIEW-1.4.2.md` answers each of its 34 points, also those that were declined. The tests are in `tests/test_review_142.py` and at the end of `tests/test_shared.py`.

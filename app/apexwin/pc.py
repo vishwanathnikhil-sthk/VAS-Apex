@@ -124,7 +124,10 @@ def awake(on):
             _AWAKE["by"] = subprocess.Popen(["/usr/bin/caffeinate", "-i", "-w", str(os.getpid())], stdin=subprocess.DEVNULL)      # noqa: S603 - it ends with this process
         elif not on and now:
             _AWAKE.pop("by").terminate()
-            now.wait(5)
+            try:
+                now.wait(5)
+            except subprocess.TimeoutExpired:
+                now.kill()
     if WINDOWS:
         import ctypes
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | (0x00000001 if on else 0))

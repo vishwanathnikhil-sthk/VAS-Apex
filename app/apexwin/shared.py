@@ -16,6 +16,7 @@ In the folder:
 """
 import contextlib
 import hashlib
+import hmac
 import json
 import logging
 import os
@@ -262,26 +263,42 @@ def ended(folder):
         return False
 
 
-def start(folder, data, name):
-    """Puts the records of this PC, or new ones, in an empty folder. They are sent when Apex opens them. Returns what this PC must remember."""
+def empty(folder, data):
+    """The folder for the records, when they can be put in it."""
     folder = fit(folder, data)
     if any(f.name not in ("desktop.ini", "Icon\r") and not f.name.startswith(".") for f in folder.iterdir()):
         raise Problem("That folder is not empty. If it holds the Apex records already, choose Open The Records There. Otherwise choose a new folder.")
+    return folder
+
+
+def start(folder, data, name):
+    """Puts the records of this PC, or new ones, in an empty folder. They are sent when Apex opens them. Returns what this PC must remember.
+    The record keeper is stopped before. When a step fails, the folder is as empty as it was."""
+    folder = empty(folder, data)
     path, office = Path(data) / "apex.db", secrets.token_hex(8)
     if path.exists():
         with contextlib.closing(db.connect(path)) as con:
             if db.version_of(con):
-                office = link.office(con)["id"]               # so the PCs that joined this one still find it
+                office = link.office(con, make=False).get("id") or office      # so the PCs that joined this one still find it
     secret = secrets.token_hex(32)
     me = {"apex": 1, "office": office, "folder": _mark_of(secret), "pc": secrets.token_hex(8), "name": name, "version": __version__, "epoch": 0, "n": 0, "line": [], "files": [], "papers": [], "open": False, "at": _now()}
     Path(data).mkdir(parents=True, exist_ok=True)
-    _put(folder / GUIDE, words=WORDS)                         # the folder first: when it cannot be written, this PC still knows all about the one it used before
-    _put(folder / "Turns" / f"{me['pc']}.json", words=json.dumps(me))
-    _put(folder / CARD, words=json.dumps({"apex": 1, "test": TEST, "id": office, "secret": secret}))
-    for old in ("sent.db", "began.db", "seen.json"):          # from a folder used before
-        (Path(data) / old).unlink(missing_ok=True)
-    files.private(Path(data) / "turn.json", json.dumps(me))
-    files.private(Path(data) / "who.json", json.dumps({"office": office, "pc": me["pc"]}))
+    turn = folder / "Turns" / f"{me['pc']}.json"
+    try:
+        _put(folder / GUIDE, words=WORDS)                     # the folder first: when it cannot be written, this PC still knows all about the one it used before
+        _put(turn, words=json.dumps(me))
+        _put(folder / CARD, words=json.dumps({"apex": 1, "test": TEST, "id": office, "secret": secret}))
+        for old in ("sent.db", "began.db", "seen.json"):      # from a folder used before
+            (Path(data) / old).unlink(missing_ok=True)
+        files.private(Path(data) / "turn.json", json.dumps(me))
+        files.private(Path(data) / "who.json", json.dumps({"office": office, "pc": me["pc"]}))
+    except OSError:
+        for f in (folder / CARD, turn, folder / GUIDE):       # or the next try would find records there that never came
+            with contextlib.suppress(OSError):
+                f.unlink(missing_ok=True)
+        with contextlib.suppress(OSError):
+            turn.parent.rmdir()
+        raise
     return {"use": "shared", "folder": str(folder), "pc": me["pc"]}
 
 
@@ -385,6 +402,10 @@ class Shared:
             raise Elsewhere("OneDrive has not brought the records to this PC yet. Wait until it says that the files are up to date, then try again.")
         return min(turns.values(), key=lambda t: _rank(t["epoch"], t["pc"]))
 
+    def proves(self, x):
+        """An answer on the network is of a PC with the secret of this folder, and its turn is as that PC said it. Anyone can answer."""
+        return x["office"] == self.card["id"] and bool(x.get("turn")) and hmac.compare_digest(str(x.get("proof") or "").encode(), link.turn_mark(self.card["secret"], x["office"], x["turn"]).encode())
+
     def saw(self, turn):
         """A turn of another PC that answered on this network. Its files may reach this PC only later, so older ones are not taken for the latest."""
         old = self._seen()
@@ -477,6 +498,7 @@ class Shared:
             self.mine = {"apex": 1, "office": self.card["id"], "folder": self._mark(), "pc": self.me, "name": self.name, "version": __version__, "epoch": top + 1, "n": 0, "line": _short(line), **new, "papers": papers, "open": True, "at": _now()}
             self.await_ = {x[0]: x for x in papers if not _same(self.data / x[0], x)}
             self._say()
+            self._put_damaged_aside()
         except (Problem, sqlite3.Error):
             raise
         except Damaged as e:
@@ -487,13 +509,16 @@ class Shared:
         LOG.info("This PC has the records, turn %s", self.mine["epoch"])
 
     def _past_damaged(self):
-        """The person decided to go on past a turn that cannot be read. It is put aside, so that the other PCs are not asked again, and the new turn is later than any that sent a file."""
+        """The person decided to go on past a turn that cannot be read. The new one is later than any that sent a file."""
         if not self.damaged:
             return 0
+        return max((int(p.name.split("-")[1]) for p in (self.folder / "Records").glob("apex-*-*-*.zip") if p.name.split("-")[1].isdecimal()), default=0)
+
+    def _put_damaged_aside(self):
+        """So that the other PCs are not asked again. Only when the turn of this PC is in the folder: until then they must not go past it either."""
         for f in self.damaged:
             with contextlib.suppress(OSError):
                 f.replace(f.with_name(f"{f.name}.damaged"))
-        return max((int(p.name.split("-")[1]) for p in (self.folder / "Records").glob("apex-*-*-*.zip") if p.name.split("-")[1].isdecimal()), default=0)
 
     def settle(self, path):
         """The office of the folder, in the records themselves, so that the link lets the PCs of the folder in."""
@@ -588,7 +613,7 @@ class Shared:
             words = only_in(copy, *[p for p in (base, other) if p and p.exists()])
             name = f"{datetime.now():%Y-%m-%d %H%M%S} {''.join(c for c in self.name if c.isalnum() or c in ' -_')[:40]} {secrets.token_hex(2)}"      # never the name of an earlier one
             _put(self.folder / "Set Aside" / f"{name}.db", copy)
-            had = {x[0]: x for x in mine["papers"]}
+            had = {x[0]: x for x in (now.get("papers", []) if forked else mine["papers"])}      # what a forked turn sent is not in the records either
             for rel, size, at in self._papers():
                 if rel not in had or size != had[rel][1] or at > had[rel][2] + 2:
                     _put(self.folder / "Set Aside" / f"{name} files" / rel, self.data / rel)
@@ -683,7 +708,7 @@ class Shared:
         return {"folder": str(self.folder), "pc": self.me, "saved": when(self.mine["files"][0]["at"]) if self.mine and self.mine["files"] else "", "problem": self.problem, "waiting": len(self.await_)}
 
     def beaten(self, around=()):
-        """Another PC has the turn, in the folder or on this network: this one must stop."""
+        """Another PC has the turn, in the folder or on this network: this one must stop. around: answers that proved themselves (proves)."""
         def later(t):
             if t[1] == self.me or _rank(*t) >= _rank(self.mine["epoch"], self.me):
                 return False

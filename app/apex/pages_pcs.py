@@ -66,6 +66,18 @@ def add(app):
         flash(f"{name} can open Apex now." if name else "That PC is approved already.", "ok" if name else "bad")
         return redirect(url_for("pcs"))
 
+    @app.post("/pcs/clear")
+    @need("pcs.edit")
+    def pc_clear():
+        """Nobody on the list is let in. A PC that opens Apex again is on it again."""
+        with tx(con()):
+            v = get_setting(con(), "office")
+            if n := len(v.get("ask", {})):
+                put_quiet(con(), "office", {**v, "ask": {}})
+                log(con(), g.user, "pc", 0, "Approval list cleared", str(n))
+        flash("The list is cleared.", "ok")
+        return redirect(url_for("pcs"))
+
     @app.post("/pcs/<int:rid>/allow")
     @need("pcs.edit")
     def pc_allow(rid):

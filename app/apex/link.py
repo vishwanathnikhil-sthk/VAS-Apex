@@ -227,6 +227,11 @@ def office(con, make=True):
     return v
 
 
+def turn_mark(secret, office_id, turn):
+    """Shows that a PC with the secret of the OneDrive folder said this. Anyone on the network can answer a call."""
+    return hmac.new(bytes.fromhex(secret), f"turn {office_id} {int(turn[0])} {turn[1]}".encode(), hashlib.sha256).hexdigest()
+
+
 def new_code(con, user):
     """A code that lets PCs join for half an hour."""
     code = "".join(secrets.choice(LETTERS) for _ in range(12))
@@ -277,7 +282,8 @@ class Host:
             LOG.warning("Port %s is in use, so other PCs cannot find this one automatically", find_port)
             self.find.close()
         with contextlib.closing(db.connect(path)) as con:
-            self.office = office(con)["id"]
+            v = office(con)
+        self.office, self.proof = v["id"], turn_mark(v["secret"], v["id"], turn) if turn and v.get("secret") else ""
         for f in (self._accept, self._answer):
             threading.Thread(target=f, daemon=True).start()
 
@@ -429,10 +435,14 @@ class Host:
             key = pc_key(v["secret"], pc)
             r = con.execute("SELECT id FROM pcs WHERE key = ? AND removed_at IS NULL", (key,)).fetchone()
             by = con.execute("SELECT * FROM users WHERE active = 1 AND role = 'Owner' ORDER BY id LIMIT 1").fetchone()
+            ask = v.get("ask", {})
             why = "" if r else "removed" if key in v.get("out", {}).values() or not re.fullmatch(r"[0-9a-f]{16}", pc) else "empty" if not by else "ask" if v.get("out") else ""
             n = r["id"] if r else None
-            if why == "ask" and key not in v.get("ask", {}):
-                db.put_quiet(con, "office", {**v, "ask": dict([*v.get("ask", {}).items(), (key, name)][-ASKING:])})
+            if why == "ask" and key not in ask:
+                if len(ask) >= ASKING:                           # those that wait keep their place, however many come after them
+                    why = "full"
+                else:
+                    db.put_quiet(con, "office", {**v, "ask": {**ask, key: name}})
             if not r and not why:
                 n = con.execute("INSERT INTO pcs (name, key, added_by, created_at) VALUES (?,?,?,?)", (name, key, by["id"], db.now())).lastrowid
                 db.log(con, None, "pc", n, "Joined", f"{name}, through the OneDrive folder")
@@ -510,7 +520,7 @@ class Host:
             try:
                 m, where = self.find.recvfrom(64)
                 if m == ASK and not self._often(where[0]):
-                    self.find.sendto(json.dumps({"apex": 1, "name": self.name, "office": self.office, "port": self.port, **({"turn": self.turn} if self.turn else {})}).encode(), where)
+                    self.find.sendto(json.dumps({"apex": 1, "name": self.name, "office": self.office, "port": self.port, **({"turn": self.turn, "proof": self.proof} if self.turn else {})}).encode(), where)
             except ConnectionError:                              # Windows says so when a PC that asked has gone
                 continue
             except OSError:
@@ -566,7 +576,7 @@ def look_round(seconds=1.5, find_port=FIND_PORT, to=None):
                 if m.get("apex") == 1:
                     at = {"name": str(m["name"])[:60], "office": str(m["office"])[:64], "address": where[0], "port": int(m["port"])}
                     if m.get("turn"):
-                        at["turn"] = [int(m["turn"][0]), str(m["turn"][1])[:32]]
+                        at["turn"], at["proof"] = [int(m["turn"][0]), str(m["turn"][1])[:32]], str(m.get("proof") or "")[:64]
                     if 0 < at["port"] < 65536 and len(out) < 50:
                         out[at["office"], at["address"], at["port"]] = at
             except (OSError, ValueError, KeyError, TypeError, AttributeError):
@@ -620,8 +630,11 @@ def enter(address, port, secret, pc, name):
             _say(s, do="enter", pc=pc, name=name)
             m = _hear(s)
             if not m.get("ok"):
-                raise LinkError({"empty": f"First create the Owner in Apex on {str(m.get('name'))[:60]}.", "ask": "This PC is not approved yet. Ask the Owner or an Admin to approve it in Apex, under PCs. It then opens by itself."}.get(
+                e = LinkError({"empty": f"First create the Owner in Apex on {str(m.get('name'))[:60]}.", "ask": "This PC is not approved yet. Ask the Owner or an Admin to approve it in Apex, under PCs. It then opens by itself.",
+                                 "full": "Too many PCs are waiting for approval. Ask the Owner or an Admin to clear the list in Apex, under PCs."}.get(
                     m.get("why"), "This PC was removed from Apex. Ask the Owner or an Admin."))
+                e.refused = True
+                raise e
             return {"id": int(m["id"]), "key": pc_key(secret, pc), "office": str(m["office"]), "name": str(m["name"]), "address": address, "port": port}
     except (OSError, ValueError, KeyError, TypeError) as e:
         raise LinkError("The PC that has the records open did not answer. Try again.") from e

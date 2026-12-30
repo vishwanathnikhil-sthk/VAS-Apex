@@ -16,7 +16,9 @@ def add(app):
         if request.method == "POST":
             if not can(g.user, "vendors.edit"):
                 abort(403)
-            if request.form.get("goods_form"):
+            if request.form.get("goods_form"):                 # for every vendor, so it is a setting of the company
+                if not can(g.user, "settings.edit"):
+                    abort(403)
                 with db.tx(c):
                     db.put_setting(c, g.user, "tax", {"goods_tds": request.form.get("goods_tds") == "1"})
                 flash("Saved. TDS on purchase of goods is " + ("applied." if request.form.get("goods_tds") == "1" else "not applied."), "ok")

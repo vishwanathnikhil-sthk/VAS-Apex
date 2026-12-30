@@ -1,5 +1,6 @@
 """The pages before Apex itself: what this PC is for, joining the office, bringing back a backup, and what to say when the main PC is away.
 They are served to this window only, at an address with a secret part, and use the same look as Apex."""
+import contextlib
 import logging
 import re
 import secrets
@@ -32,9 +33,10 @@ def label(p):
 class StartPages:
     """`choose(conf)` is called when the person has decided. It works in the background and then moves the window on."""
 
-    def __init__(self, choose, bring_back, address=lambda: "", find_port=link.FIND_PORT, to=None):
+    def __init__(self, choose, bring_back, address=lambda: "", find_port=link.FIND_PORT, to=None, at_rest=contextlib.nullcontext):
         from waitress import create_server
         self.choose, self.bring_back, self.address, self.look = choose, bring_back, address, (find_port, to)
+        self.at_rest = at_rest                                 # closes the record keeper for a step, and lets it go on when the step fails
         self.own_bar, self.key, self.problem, self.lost_why = False, secrets.token_urlsafe(18), "", "Apex stopped answering."
         self.ready_url, self.guard, self.busy = "", threading.Lock(), False
         self.held, self.doing = "", ""                         # with records in OneDrive: "take" when the person may open them here, "wait" when it is only tried again; and what is being done now
@@ -145,10 +147,21 @@ class StartPages:
                 try:
                     if begin and now.get("use") in ("join", "shared"):
                         raise Problem("Do this on the main PC, which has the records. On this PC, choose Open The Records There." if now["use"] == "join" else "The records are in OneDrive already.")
-                    conf = shared.start(folder, pc.data_folder(), pc.pc_name()) if begin else shared.join(folder, pc.data_folder())
+                    if begin:
+                        shared.empty(folder, pc.data_folder())     # nothing is closed for a folder that cannot be used
                     if not pc.office_open():                       # every PC may have the records open one day, and the others must reach it then
                         pc.open_office()
-                    return go(conf)
+                    if not begin:
+                        return go(shared.join(folder, pc.data_folder()))
+                    if not take():
+                        return redirect(url_for("wait", key=self.key))
+                    try:
+                        with self.at_rest():
+                            conf = shared.start(folder, pc.data_folder(), pc.pc_name())
+                    except BaseException:
+                        self.busy = False
+                        raise
+                    return go(conf, taken=True)
                 except Problem as e:
                     err = str(e)
                 except OSError:

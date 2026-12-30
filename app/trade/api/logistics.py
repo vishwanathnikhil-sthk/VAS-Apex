@@ -3,7 +3,7 @@ Part of class Api (main.py); moved from main.py in v5.2.2 without changes to beh
 import copy
 import json
 
-from api.base import (D, Decimal, StorageError, gstin_or_fail, _full_path, _valid_date, api_method, atomic_write_json, billing,
+from api.base import (ConflictError, D, Decimal, StorageError, gstin_or_fail, _full_path, _valid_date, api_method, atomic_write_json, billing,
     calc, csvsafe, date, datetime, day_or_fail, fy_folder, local_config_dir, log_error, logipdf, logistics, masters, measurement, now_iso,
     open_with_os, orders, os, purchase, re, read_json, reports, safe_filename, users, uuid, v43, v4extra, zipfile)  # noqa: F401
 from core import payables as AP
@@ -73,6 +73,9 @@ class LogisticsMixin:
                 d["so_no"] = o.get("doc_no") or d.get("so_no")
         if not d.get("entity_id"):
             d["entity_id"] = self._entity(None).get("id")
+        if d.get("id") and not disk and expected_version:        # refused here, before a number is used
+            raise ConflictError("This delivery challan was deleted by another user after you opened it. Copy the required details into a new one.", other={})
+        self._store_guard("dcs", "save", d, disk)
         if not d.get("doc_no"):
             d["doc_no"] = self._allocate("delivery_challan", d.get("entity_id"), d.get("date") or date.today().isoformat())
             d["fy"] = calc.financial_year(d.get("date") or date.today().isoformat())

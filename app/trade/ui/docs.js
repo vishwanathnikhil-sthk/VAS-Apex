@@ -187,7 +187,7 @@ async function loadOrders() {
     const d = await call('list_orders'); DD.orders = d.rows; DD.issues = d.issues;
     const fys = [...new Set(DD.orders.map(r => r.fy).filter(Boolean))].sort().reverse();
     const cur = $('#oFY').value;
-    $('#oFY').innerHTML = '<option value="">All Financial Years</option>' + fys.map(f => `<option value="${f}">FY 20${f.replace('-', '–20')}</option>`).join('');
+    $('#oFY').innerHTML = '<option value="">All Financial Years</option>' + fys.map(f => `<option value="${esc(f)}">FY 20${esc(f.replace('-', '–20'))}</option>`).join('');
     if (cur && fys.includes(cur)) $('#oFY').value = cur;
     if (!$('#oStatus').options.length) $('#oStatus').innerHTML = '<option value="">All Statuses</option>' + SO_STATUSES.map(s => `<option>${s}</option>`).join('');
     if (!$('#oEntity').options.length) $('#oEntity').innerHTML = '<option value="">All companies</option>' + S.init.entities.map(e => `<option value="${esc(e.id)}">${esc(e.short)}</option>`).join('');

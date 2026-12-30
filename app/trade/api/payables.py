@@ -262,6 +262,7 @@ class PayablesMixin:
             b["so_no"] = po.get("so_no") or ""
         self._stamp_project(b, old)
         self._pre_save("vendor_bill", b, old, {"mismatch": AP.match(b, po, bills, self._appr().get("appr_vbill_tol_pct", 1), self._all_grns())})
+        self._store_guard(AP.BILL_FOLDER, "save", b, old)        # a closed month refuses here, before a number is used
         if not b.get("doc_no"):
             b["doc_no"] = self._allocate("vendor_bill", b.get("entity_id"), b.get("date") or date.today().isoformat())
         saved = s.save_doc(AP.BILL_FOLDER, b, expected_version, False, "vendor bill")
@@ -441,12 +442,16 @@ class PayablesMixin:
                 raise StorageError(f"{r['doc_no']}: only ₹ {calc.fmt_inr(r['balance'])} is due.")
             allocs.append({"bill_id": r["id"], "doc_no": r["doc_no"], "inv_no": r["inv_no"],
                            "amount": str(orders.r2(am)), "tds": str(orders.r2(td))})
-        if sum((D(a["amount"]) for a in allocs), Decimal(0)) > amt + Decimal("0.005"):
+        if sum((D(a["amount"]) for a in allocs), Decimal(0)) > orders.r2(amt):
             raise StorageError("More is set against bills than was paid.")
         p["allocations"] = allocs
+        self._vpay_tally(p)
+        p["fy"] = calc.financial_year(p.get("date") or date.today().isoformat())
+
+    @staticmethod
+    def _vpay_tally(p):
         t = p.get("tally") or {}
         p["tally"] = {"voucher_no": (t.get("voucher_no") or "").strip(), "date": t.get("date") or ""}
-        p["fy"] = calc.financial_year(p.get("date") or date.today().isoformat())
 
     @api_method
     def save_vendor_payment(self, p, expected_version=None):
@@ -457,10 +462,13 @@ class PayablesMixin:
         if old and old.get("status") == "Cancelled":
             raise StorageError("This payment is cancelled.")
         if old and old.get("status") == "Paid":
-            keep = {k: old.get(k) for k in ("vendor", "amount", "allocations", "date", "mode", "entity_id")}
-            p.update(keep)               # a paid payment keeps its money; only reference, Tally entry and notes change
-        self._vpay_normalise(p)
+            keep = {k: old.get(k) for k in ("kind", "fy", "vendor", "amount", "allocations", "date", "mode", "entity_id")}
+            p.update(keep)               # a paid payment keeps its money, whatever became of the bills since; only reference, Tally entry and notes change
+            self._vpay_tally(p)
+        else:
+            self._vpay_normalise(p)
         self._pre_save("vendor_payment", p, old)
+        self._store_guard(AP.PAY_FOLDER, "save", p, old)         # a closed month refuses here, before a number is used
         if not p.get("doc_no"):
             p["doc_no"] = self._allocate("vendor_payment", p.get("entity_id"), p.get("date") or date.today().isoformat())
         saved = s.save_doc(AP.PAY_FOLDER, p, expected_version, False, "payment")

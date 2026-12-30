@@ -152,6 +152,7 @@ class StockMixin:
             issues = self._serial_check("debit_note", n, "debit note")
             if issues:
                 raise StorageError("This debit note cannot be issued yet: " + " ".join(issues))
+        self._store_guard("vendor_debit_notes", "save", n, n)    # a closed month refuses here, before a number is used
         if not n.get("doc_no"):                                  # a draft has no number, so a deleted draft leaves no gap
             n["doc_no"] = self._allocate("vendor_debit_note", n.get("entity_id"), n.get("date") or date.today().isoformat())
             n["fy"] = calc.financial_year(n.get("date") or date.today().isoformat())

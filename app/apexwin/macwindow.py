@@ -47,12 +47,12 @@ def make_way(download, path):
         raise IsADirectoryError(path)
     older = f"{path}.{secrets.token_hex(4)}.older"
     os.replace(path, older)
-    _OLDER[hash(download)] = older, path
+    _OLDER[download] = older, path
 
 
 def ended(download, saved):
     """The older file goes when the new one is there, and comes back when it is not."""
-    older, path = _OLDER.pop(hash(download), (None, None))
+    older, path = _OLDER.pop(download, (None, None))
     if older:
         try:
             if saved:
@@ -69,7 +69,7 @@ class ApexSaver(Base.DownloadDelegate):
     def download_decideDestinationUsingResponse_suggestedFilename_completionHandler_(self, download, response, name, handler):
         url = where(name)
         try:
-            if url is not None and os.path.exists(url.path()):                # the person has said Replace
+            if url is not None and os.path.lexists(url.path()):                # the person has said Replace
                 make_way(download, str(url.path()))
         except OSError:
             LOG.exception("The older file could not be replaced")

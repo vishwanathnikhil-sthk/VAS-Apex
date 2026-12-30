@@ -265,8 +265,8 @@ async function compareVqs(ids) {
     });
     $('#awSum').innerHTML = `Selected: <b>₹ ${money(total)}</b> taxable → ${Object.entries(per).map(([ci, v]) => `${esc(c.cols[ci].vendor)} ₹ ${money(v)}`).join(' · ') || 'nothing'} (one draft PO per vendor).`;
   };
-  $('#dlgBody').addEventListener('change', paint); paint();
-  if (await p !== 'go') return;
+  const box = $('#dlgBody'); box.addEventListener('change', paint);
+  try { paint(); if (await p !== 'go') return; } finally { box.removeEventListener('change', paint); }      // every dialog uses the same box
   const awards = {}; c.rows.forEach((r, ri) => { const x = $(`input[name="aw${ri}"]:checked`); if (x) awards[r.key] = +x.value; });
   if (!Object.keys(awards).length) return toast('No selection', true);
   const made = await call('create_pos_from_award', ids, awards);

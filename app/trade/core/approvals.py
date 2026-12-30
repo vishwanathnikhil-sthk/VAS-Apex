@@ -83,7 +83,7 @@ def check_move(kind, old, new, can_reopen=False):
     if new in allowed_moves(kind, old, can_reopen):
         return None
     if old in REOPEN.get(kind, {}) and REOPEN[kind][old] == new:
-        return f"Reopening a {old.lower()} {LABEL.get(kind, kind)} needs the Reopen right (Owner or Admin)."
+        return f"Reopening a {old.lower()} {LABEL.get(kind, kind)} can be done only by the Owner."
     nxt = allowed_moves(kind, old, can_reopen)
     opts = (", ".join(nxt[:-1]) + " or " + nxt[-1]) if len(nxt) > 1 else (nxt[0] if nxt else "")
     return (f"A {LABEL.get(kind, kind)} that is {old} can only go to {opts}, not {new}." if nxt else

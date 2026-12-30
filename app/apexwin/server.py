@@ -178,7 +178,7 @@ def run(data, port=PORTS["pages"], office=True, ready=None, stop_event=None, lin
     if shared:
         def in_use():
             return time.monotonic() - asked[0] < HELD or bool(host and host.in_use())
-        sender = threading.Thread(target=shared.work, args=(over, wake, in_use, lambda: [x for x in look_round(1, find_port) if x["office"] == shared.card["id"]] if office else []), daemon=True)
+        sender = threading.Thread(target=shared.work, args=(over, wake, in_use, lambda: [x for x in look_round(1, find_port) if shared.proves(x)] if office else []), daemon=True)
         sender.start()
     copies = threading.Thread(target=daily_backup, args=(app, over), daemon=True)
     copies.start()

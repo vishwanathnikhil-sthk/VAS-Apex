@@ -488,7 +488,7 @@ function ltInsertBlock(html) {
 function ltInsideRange2(r, tag) { let n = r.startContainer; while (n && n !== ltB()) { if (n.nodeType === 1 && n.tagName.toLowerCase() === tag) return n; n = n.parentNode; } return null; }
 
 /* ---- photos */
-const ltImgTag = (id, w, cap) => `<img data-id="${esc(id)}" data-w="${esc(w)}"${cap ? ` data-cap="${esc(cap)}"` : ''} src="${LT.imgs[id] || ''}" alt="${esc(cap || 'Photo')}">`;
+const ltImgTag = (id, w, cap) => `<img data-id="${esc(id)}" data-w="${esc(w)}"${cap ? ` data-cap="${esc(cap)}"` : ''} src="${esc(LT.imgs[id] || '')}" alt="${esc(cap || 'Photo')}">`;
 $('#ltFile').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) ltAddPhotos(f); };
 async function ltAddPhotos(files) {
   files = files.slice(0, 20);

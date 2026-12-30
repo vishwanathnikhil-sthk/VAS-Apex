@@ -700,6 +700,8 @@ def add(app):  # noqa: C901 - one flat list of routes
         if not can(g.user, RIGHTS_FOR[kind][0]):
             abort(403)
         sales.one(con(), files.KINDS[kind], rid, "record")
+        if kind == "expense" and g.user["role"] == "Site Engineer" and not own_expense(rid):
+            abort(404)
         if kind == "work":
             work.get(con(), g.user, rid)
             return act(lambda: work.comment(con(), g.user, rid, request.form), "Comment added.", back_to(kind, rid))
