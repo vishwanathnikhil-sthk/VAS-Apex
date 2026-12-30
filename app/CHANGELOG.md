@@ -1,5 +1,13 @@
 # What's new in Apex
 
+## 1.4.2, 30-Dec-2026: more corrections of records in OneDrive
+
+**Being told.** When work of a PC was put in Set Aside and another PC had the records by then, the first PC did not say so until it opened the records itself. Now it says so within seconds.
+**OneDrive a second time.** An office that went back to a main PC and later put its records in OneDrive again could find the other PCs waiting for records that never come. They go on now.
+**Safer sending.** Whatever goes wrong with one sending, the next one is tried. Another PC on the network that has the records is noticed also while the OneDrive folder cannot be read. Work that a very slow request saved after the last sending goes to Set Aside. Large records are sent every 15 minutes at least.
+**Small ones.** A PDF that is open in a reader no longer keeps the records from opening. The daily backup in OneDrive and the one in the second place no longer stop each other.
+**With a main PC** nothing else changes, and the layout of the records is not changed. docs/BUGS-FIXED.md has the list.
+
 ## 1.4.1, 30-Dec-2026: corrections of records in OneDrive
 
 **Records in OneDrive.** A write-protected photo or paper no longer stops being sent. A damaged document no longer stops the list for Set Aside: it is named in it. A damaged or far too large file of records is refused before it fills the disk. A folder with its own icon on a Mac counts as empty.

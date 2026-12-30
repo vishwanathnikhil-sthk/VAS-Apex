@@ -287,6 +287,20 @@ def restore(copy, db_path, papers=False):
     return kept
 
 
+def _second(app, b):
+    daily(app.config["DB"], app.config["DATA"] / "backups", b["folder"], b["keep"])
+    if b["folder"]:
+        copy_files(app.config["DATA"], b["folder"])
+        mark_second(b["folder"])
+
+
+def _in_onedrive(app, b):
+    """The OneDrive folder that holds the records has one a day too."""
+    to = app.config.get("TURN_BACKUPS")
+    if to and not any(p.name.startswith(f"apex-{datetime.now():%Y%m%d}-") for p in listing(to)):
+        daily(app.config["DB"], app.config["DATA"] / "backups", to, b["keep"])
+
+
 def daily_backup(app, stop: threading.Event, every=1800):
     """Runs beside the server: one checked copy a day, and a second one in another place when that is set. Failures reach the error list."""
     while True:
@@ -294,17 +308,13 @@ def daily_backup(app, stop: threading.Event, every=1800):
             c = db.connect(app.config["DB"])
             try:
                 b = db.get_setting(c, "backup")
-                try:
-                    daily(app.config["DB"], app.config["DATA"] / "backups", b["folder"], b["keep"])
-                    if app.config.get("TURN_BACKUPS") and not any(p.name.startswith(f"apex-{datetime.now():%Y%m%d}-") for p in listing(app.config["TURN_BACKUPS"])):                   # the OneDrive folder that holds the records has one a day too
-                        daily(app.config["DB"], app.config["DATA"] / "backups", app.config["TURN_BACKUPS"], b["keep"])
-                    if b["folder"]:
-                        copy_files(app.config["DATA"], b["folder"])
-                        mark_second(b["folder"])
-                except OSError as e:
-                    LOG.exception("Daily backup failed")
-                    if not c.execute("SELECT 1 FROM errors WHERE page = 'Daily backup' AND at >= ?", (db.today(),)).fetchone():
-                        c.execute("INSERT INTO errors (at, who, page, detail) VALUES (?, 'Apex', 'Daily backup', ?)", (db.now(), str(e)))
+                for part in (_second, _in_onedrive):                    # a USB disk that is not there must not stop the one in OneDrive, and the other way round
+                    try:
+                        part(app, b)
+                    except OSError as e:
+                        LOG.exception("Daily backup failed")
+                        if not c.execute("SELECT 1 FROM errors WHERE page = 'Daily backup' AND at >= ?", (db.today(),)).fetchone():
+                            c.execute("INSERT INTO errors (at, who, page, detail) VALUES (?, 'Apex', 'Daily backup', ?)", (db.now(), str(e)))
             finally:
                 c.close()
         except sqlite3.Error:

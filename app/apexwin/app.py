@@ -272,7 +272,6 @@ class Desk:
                 raise
         self.agent = "main"
         pc.with_windows(False)                                 # the records are open only while somebody uses them
-        self._tell(data)
         return f"http://127.0.0.1:{now['port']}/"
 
     def _tell(self, data):
@@ -293,6 +292,7 @@ class Desk:
         """While the window is open: the records stay open on this PC, or this PC stays with the one that has them. When that one is done, this one goes on."""
         missed, told = 0, time.monotonic()
         while not end.wait(TICK) and not self.over.is_set():
+            self._tell(pc.data_folder())                       # here, because it can be written while another PC has the records already
             if self.agent == "main":
                 missed = 0 if server.running(pc.data_folder()) else missed + 1
             elif self.guest:

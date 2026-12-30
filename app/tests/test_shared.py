@@ -792,3 +792,158 @@ def test_a_folder_with_its_own_icon_is_empty(tmp_path):
         (a.drive / n).write_text("")
     a.start()
     assert (a.drive / CARD).exists()
+
+
+def test_a_turn_heard_on_the_network_counts_while_the_folder_cannot_be_read(two, monkeypatch):
+    a, _ = two
+    monkeypatch.setattr(a.s, "_turns", lambda: (_ for _ in ()).throw(OSError("no network drive")))
+    assert a.s.beaten([{"turn": [a.s.mine["epoch"] + 1, "0" * 16]}])
+    with pytest.raises(OSError, match="no network drive"):
+        a.s.beaten([{"turn": [a.s.mine["epoch"] - 1, "0" * 16]}])
+
+
+def test_a_paper_that_is_open_elsewhere_does_not_keep_the_records_closed(two, monkeypatch):
+    a, b = two
+    a.close()
+    bring(a.drive, b.drive)
+    b.join()
+    b.open()
+    b.close()
+    a.crash()
+    bring(b.drive, a.drive)
+    sha = a.paper("made here and open in a reader")
+    real = shared.Path.replace
+
+    def replace(self, to):
+        if self.name == sha:
+            raise PermissionError(13, "in use", str(self))
+        return real(self, to)
+    monkeypatch.setattr(shared.Path, "replace", replace)
+    a.open()
+    assert a.has() == {"First"} and files.where(a.data, sha).exists()
+
+
+def test_a_second_folder_after_the_main_pc_starts_afresh(two, tmp_path):
+    """OneDrive, then a main PC, then OneDrive again: what a PC remembers of the first folder says nothing about the second."""
+    a, b = two
+    a.close()
+    bring(a.drive, b.drive)
+    b.join()
+    b.open()
+    b.s.saw([9, a.conf["pc"]])
+    b.save("Of B")
+    b.close()
+    bring(b.drive, a.drive)
+    a.open()
+    a.s.end("FRONT is the main PC now.")
+    a.close()
+    a.drive, b.drive = (x.drive.with_name("Second") for x in two)
+    a.start()
+    a.open()
+    a.close()
+    bring(a.drive, b.drive)
+    b.join()
+    b.open()
+    assert b.has() == {"First", "Of B"} and not b.aside() and not (b.data / "set-aside.txt").exists()
+
+
+def test_unsent_work_of_the_first_folder_is_set_aside_in_the_second(two):
+    a, b = two
+    a.close()
+    bring(a.drive, b.drive)
+    b.join()
+    b.open()
+    b.save("Never sent")
+    b.crash()
+    a.open(force=True)
+    a.s.end("FRONT is the main PC now.")
+    a.close()
+    a.drive, b.drive = (x.drive.with_name("Second") for x in two)
+    a.start()
+    a.open()
+    a.close()
+    bring(a.drive, b.drive)
+    b.join()
+    b.open()
+    assert b.has() == {"First"} and "Never sent" in b.aside()
+
+
+def test_work_saved_after_the_last_sending_is_set_aside_too(two):
+    """A very slow request can still finish while Apex closes."""
+    a, b = two
+    a.close()
+    a.save("Very late")
+    bring(a.drive, b.drive)
+    b.join()
+    b.open()
+    b.close()
+    bring(b.drive, a.drive)
+    a.open()
+    assert a.has() == {"First"} and "Very late" in a.aside() and "First" not in a.aside()
+
+
+def test_the_sending_goes_on_after_any_fault(two, monkeypatch):
+    a, _ = two
+    said, over, wake, real = [], threading.Event(), threading.Event(), a.s.send
+
+    def send():
+        said.append(a.s.problem)
+        if len(said) == 1:
+            wake.set()
+            raise KeyError("name")
+        real()
+        over.set()
+    monkeypatch.setattr(a.s, "send", send)
+    times = iter(range(0, 100000, 40))
+    monkeypatch.setattr(shared, "time", type("T", (), {"monotonic": staticmethod(lambda: next(times)), "sleep": staticmethod(time.sleep)}))
+    t = threading.Thread(target=a.s.work, args=(over, wake, lambda: True, lambda: []), daemon=True)
+    t.start()
+    t.join(20)
+    assert len(said) == 2 and said[1] and over.is_set() and not a.s.problem
+
+
+def test_large_records_are_sent_every_quarter_of_an_hour_at_least(two):
+    a, _ = two
+    a.s.mine = {**a.s.mine, "files": [{"size": 80_000_000}]}
+    assert a.s.every() == 900
+    a.s.mine["files"][0]["size"] = 1_000_000
+    assert a.s.every() == shared.EVERY
+
+
+def test_the_person_is_told_of_work_set_aside_also_when_another_pc_has_the_records(tmp_path, monkeypatch):
+    monkeypatch.setenv("APEX_DATA", str(tmp_path / "data"))
+    monkeypatch.setenv("APEX_LOCAL", str(tmp_path / "local"))
+    from apexwin import app as program
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "set-aside.txt").write_text("Some work was set aside", encoding="utf-8")
+    said, done = [], threading.Event()
+    monkeypatch.setattr(program.pc, "say", lambda w: (said.append(w), done.set()))
+    monkeypatch.setattr(program, "TICK", .01)
+    desk = program.Desk()
+    desk.agent, desk.guest = "guest", type("G", (), {"here": lambda self: True})()
+    desk._follow({"use": "shared"})
+    done.wait(5)
+    desk.over.set()
+    assert said == ["Some work was set aside"] and not (tmp_path / "data" / "set-aside.txt").exists()
+
+
+def test_the_backup_in_onedrive_and_the_second_place_do_not_stop_each_other(two, tmp_path, monkeypatch):
+    a, _ = two
+    second, blocked = tmp_path / "usb", tmp_path / "file"
+    second.mkdir()
+    blocked.write_text("no folder")
+    sha = a.paper("a photo")
+    app = create_app(a.data)
+    with a.con() as c, db.tx(c):
+        db.put_quiet(c, "backup", {**db.get_setting(c, "backup"), "folder": str(second)})
+    over = threading.Event()
+    over.set()
+    app.config["TURN_BACKUPS"] = str(blocked / "Backups")
+    backup.daily_backup(app, over)
+    assert files.where(second, sha).exists() and backup.listing(second)
+    with a.con() as c, db.tx(c):
+        assert c.execute("SELECT count(*) FROM errors WHERE page = 'Daily backup'").fetchone()[0] == 1
+        db.put_quiet(c, "backup", {**db.get_setting(c, "backup"), "folder": str(blocked / "x")})
+    app.config["TURN_BACKUPS"] = str(tmp_path / "OneDrive")
+    backup.daily_backup(app, over)
+    assert backup.listing(tmp_path / "OneDrive")

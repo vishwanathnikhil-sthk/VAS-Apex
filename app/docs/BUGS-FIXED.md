@@ -1,3 +1,18 @@
+# Corrected in 1.4.2
+
+These come from an own review of 1.4.1. Each was shown with a test first. The tests are at the end of `tests/test_shared.py`.
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 1 | Set Aside | The person was told only when this PC opened the records itself, not when it joined another PC | The window looks for it all the time |
+| 2 | OneDrive, a main PC, then OneDrive again | The office stays the same, so turns of the first folder were compared with those of the second. A PC could wait for good | Turns are noted with their folder |
+| 3 | The sending beside the server | A fault of an unexpected kind ended it, and nothing was sent until Apex closed | It is written to the log, and the next round tries again |
+| 4 | Another PC takes the records | A PC heard on the network was not looked at while the folder could not be read | The network is looked at first |
+| 5 | Closing | Work saved after the last sending, by a request of more than 10 seconds, was replaced without a word | It goes to Set Aside |
+| 6 | Taking the records | A paper that a reader had open stopped the opening | It stays where it is |
+| 7 | Large records | They were sent once a minute for each megabyte, so 50 MB only every 50 minutes | Every 15 minutes at least |
+| 8 | Daily backup | A missing second place stopped the backup in OneDrive, and the other way round | Each is made on its own |
+
 # Corrected in 1.4.1
 
 These come from a review of 1.4.0, the first version with records in OneDrive, and from a build that failed on a Mac. The tests are in `tests/test_shared.py` and `tests/test_mac.py`.
