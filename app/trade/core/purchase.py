@@ -315,9 +315,9 @@ def po_checks(po, order=None, other_pos=(), min_margin_pct=10):
     an expired vendor quotation, missing vendor GSTIN."""
     warns, lines = [], {}
     if not (po.get("vendor") or {}).get("name"):
-        warns.append({"level": "error", "msg": "Vendor name is missing."})
+        warns.append({"level": "error", "party": True, "msg": "Vendor name is missing."})
     if not (po.get("vendor") or {}).get("gstin"):
-        warns.append({"level": "warn", "msg": "Vendor GSTIN is empty: input tax credit needs the vendor's GSTIN "
+        warns.append({"level": "warn", "party": True, "msg": "Vendor GSTIN is empty: input tax credit needs the vendor's GSTIN "
                                               "on their invoice."})
     if order:
         so_items = {it.get("line_id"): it for it in order.get("items") or [] if it.get("type") != "section"}

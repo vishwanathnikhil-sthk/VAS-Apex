@@ -19,7 +19,7 @@ from . import pdfgen as G
 from .calc import amount_in_words, fmt_qty
 from .num import D
 from .paper import (FRAME, GREY, INK, MAROON, ORANGE, PALE, RULE, SOFT, Paper, bold, closing, dated, gap, grey, hx, priced_table, put, sections, stamp_of, state_name, table, tax_rows)
-from .pdfgen import _dfmt, esc, money
+from .pdfgen import _dfmt, esc, money, rate_text
 
 
 def _r2(x):
@@ -230,7 +230,7 @@ def _ra_rows(px, doc, widths):
         tot["this"] += ta
         tot["cum"] += ca
         extra = [] if again or not px.on["make"] else [x for x in (", ".join(str(it[k]) for k in ("make", "model") if it.get(k)),) if x]
-        cells = {"sno": "" if again else grey(str(n)), "hsn": esc(it.get("hsn") or ""), "unit": esc(it.get("unit") or ""), "boq": fmt_qty(bq), "rate": money(rate, False), "pq": q(pq), "tq": bold(q(tq)), "cq": q(cq),
+        cells = {"sno": "" if again else grey(str(n)), "hsn": esc(it.get("hsn") or ""), "unit": esc(it.get("unit") or ""), "boq": fmt_qty(bq), "rate": rate_text(rate), "pq": q(pq), "tq": bold(q(tq)), "cq": q(cq),
                  "pct": f"{(cq / bq * 100):.0f}%" if bq and cq else "-", "pa": m(pa), "ta": bold(m(ta)), "ca": m(ca)}
         rows.append({"it": cells, "desc": px.desc_chunks(part if again else it.get("desc"), dw, fs, small, extra + ([part] if part and not again else [])), "joined": again})
         rows += closing(secs.values(), i, doc.get("sline"), lambda s: {k: money(x[s[0]][3], False) for k, x in each.items()})
@@ -247,11 +247,11 @@ def _ra_table(px, doc):
     k = max(1.0, px.F("table_text") / 7.6)
     lines = [i for i in doc.get("items") or [] if i.get("type") != "section"]
     worth = lambda qty: sum((_r2(qty(i) * D(i.get("rate"))) for i in lines), Decimal(0))      # noqa: E731
-    most = {"rate": max((D(i.get("rate")) for i in lines), default=0), "pa": worth(lambda i: D(i.get("prev_qty"))), "ta": worth(lambda i: D(i.get("qty"))), "ca": worth(lambda i: D(i.get("prev_qty")) + D(i.get("qty")))}
+    most = {"rate": max((rate_text(i.get("rate")) for i in lines), key=len, default=""), "pa": worth(lambda i: D(i.get("prev_qty"))), "ta": worth(lambda i: D(i.get("qty"))), "ca": worth(lambda i: D(i.get("prev_qty")) + D(i.get("qty")))}
     cols = [c for c in _RA_COLS if c[0] != "pct" or px.on["progress"]]
     w = {c[0]: c[2] * k * mm for c in cols}
     for c, v in most.items():                                                    # the total under a column is its longest figure
-        w[c] = max(w[c], G.pdfmetrics.stringWidth(money(v, False), G.FONT_X, G.col_fs(doc, c)) + 2 * G.CELL_PAD + G.EDGE + 2)
+        w[c] = max(w[c], G.pdfmetrics.stringWidth(v if c == "rate" else money(v, False), G.FONT_X, G.col_fs(doc, c)) + 2 * G.CELL_PAD + G.EDGE + 2)
     w["desc"] = max(46 * mm, px.W - sum(w.values()))
     rows, pct = _ra_rows(px, doc, w)
     keys = [c[0] for c in cols]

@@ -1607,3 +1607,24 @@ def test_s5_windows_asks_nothing_for_a_folder_that_cannot_be_used(desk, monkeypa
     c = desk.pages.app.test_client()
     r = c.post(f"/{desk.pages.key}/shared", data={"do": "open", "other": str(tmp_path)})
     assert r.status_code == 400 and not asked
+
+
+def test_a_forced_opening_from_an_older_file_does_not_know_the_later_one(two, monkeypatch):
+    """Found with seed 9148 of test_no_entry_is_ever_lost, while 1.4.7 was made. ONE sent X, opened again and closed. TWO has the turn of ONE, but not that file, and goes on from the one before it."""
+    a, b = two
+    a.save("W")
+    a.s.send()
+    a.save("X")
+    assert a.close() == ""
+    a.open()
+    late = a.s.mine["files"][0]["name"]
+    a.crash()
+    bring(a.drive, b.drive, skip=lambda rel: late in str(rel))
+    b.join()
+    monkeypatch.setattr(shared.time, "monotonic", iter(range(0, 10 ** 6, 30)).__next__)
+    b.open(force=True)
+    assert "X" not in b.has()
+    assert b.close() == ""
+    bring(b.drive, a.drive)
+    a.open()
+    assert "X" not in a.has() and "X" in a.aside()

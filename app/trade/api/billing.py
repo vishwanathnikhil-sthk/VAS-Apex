@@ -39,10 +39,21 @@ class BillingMixin:
 
     def _bill_totals(self, d):
         d["tax_mode"] = self._tax_mode(d)
+        billing.line_discounts(d)
+        if d.get("kind") in ("invoice", "credit_note"):
+            self._discount_share(d)
+        if d.get("kind") == "credit_note":
+            d["credit_left"] = self._credit_left(d)
         res = calc.compute(d)
         d["totals"] = {k: res[k] for k in ("subtotal", "overall_discount", "taxable", "total_tax", "round_off",
                                            "grand_total")}
         return res
+
+    def _discount_share(self, d):
+        """What the other issued bills had of a discount in rupees: looked at on saving, and again when the bill is issued."""
+        share = d.get("overall_discount_share")
+        if share:
+            share.update(billing.discount_given(share.get("of"), [b for b in self._all_bills() if b.get("id") != d.get("id")], self._store.get_doc("orders", d.get("so_id")) if d.get("so_id") else None))
 
     def _ra_context(self, d, exclude_self=True):
         """Mobilisation advance received / recovered and retention held before this RA bill."""
@@ -195,6 +206,8 @@ class BillingMixin:
                  if it.get("type") != "section"]
         d = billing.from_order(d, o, picks)
         if kind == "invoice":
+            self._discount_share(d)
+        if kind == "invoice":
             d["due_date"] = billing.due_date(d["date"], d.get("pay_days"))
             cust = d.get("customer") or o.get("customer") or {}
             d["_advances"] = billing.available_advances(self._all_receipts(), self._all_bills(), customer_key=cust, so_id=so_id)
@@ -231,6 +244,7 @@ class BillingMixin:
                 for it, src in zip(inv["items"], pi.get("items") or [], strict=False):
                     if it.get("type") != "section":
                         it["so_line"] = src.get("so_line") or by_desc.get((it.get("desc") or "").strip())
+        self._discount_share(inv)
         inv["due_date"] = billing.due_date(inv["date"], inv.get("pay_days"))
         return inv
 
@@ -248,6 +262,8 @@ class BillingMixin:
             if it.get("type") != "section":
                 it["so_line"] = src.get("so_line")
                 it["inv_qty"] = src.get("qty")
+        self._discount_share(cn)
+        cn["credit_left"] = self._credit_left(cn)
         return cn
 
     @api_method
@@ -369,15 +385,22 @@ class BillingMixin:
             if sum((D(a["amount"]) for a in adj), Decimal(0)) > D(d["totals"]["grand_total"]):
                 raise StorageError("The advance adjusted is more than the invoice total.")
 
-    def _check_credit(self, d):
-        """A credit note needs an issued invoice, and all of them together cannot pass its value. Looked at on saving, and again when it is issued."""
-        inv = self._store.get_doc("invoices", d["inv_id"])
+    def _credit_left(self, d):
+        """The value of the invoice less its other issued credit notes. "" when it has no issued invoice."""
+        inv = self._store.get_doc("invoices", d["inv_id"]) if d.get("inv_id") else None
         if not inv or inv.get("kind") not in ("invoice", "ra_bill") or inv.get("status") != "Issued":
-            raise StorageError("The invoice of this credit note is not an issued one. Select another.")
+            return ""
         done = sum((D((c.get("totals") or {}).get("grand_total")) for c in self._all_bills()
                     if c.get("kind") == "credit_note" and c.get("inv_id") == d["inv_id"] and
                     c.get("id") != d.get("id") and c.get("status") == "Issued"), Decimal(0))
-        if D(d["totals"]["grand_total"]) + done > D((inv.get("totals") or {}).get("grand_total")):
+        return str(D((inv.get("totals") or {}).get("grand_total")) - done)
+
+    def _check_credit(self, d):
+        """A credit note needs an issued invoice, and all of them together cannot pass its value. Looked at on saving, and again when it is issued."""
+        left = self._credit_left(d)
+        if not left:
+            raise StorageError("The invoice of this credit note is not an issued one. Select another.")
+        if D(d["totals"]["grand_total"]) > D(left):
             raise StorageError("The credit notes would be more than the value of the invoice.")
 
     @api_method

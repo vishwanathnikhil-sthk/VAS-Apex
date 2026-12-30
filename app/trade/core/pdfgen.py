@@ -374,6 +374,12 @@ def money(v, with_symbol=True):
     return ("-" + NBSP if d < 0 else "") + s
 
 
+def rate_text(v, with_symbol=False):
+    """a rate worked out for an RA bill, with the decimals it has: two at least"""
+    whole, _, dec = f"{(to_dec(v, D0) or D0).normalize():f}".partition(".")
+    return money(v, with_symbol) if len(dec) <= 2 else money(whole, with_symbol)[:-2] + dec
+
+
 def _cell_text(it, c):
     if c in ("make", "model"):
         return it.get(c) or ""
@@ -386,7 +392,7 @@ def _cell_text(it, c):
     if c == "unit":
         return it.get("unit") or ""
     if c == "rate":
-        return money(to_dec(it.get("rate"), D0))
+        return (rate_text if it.get("rate_exact") else money)(to_dec(it.get("rate"), D0))
     if c == "amount":
         return money(line_net(it))
     if c in ("samt", "iamt"):

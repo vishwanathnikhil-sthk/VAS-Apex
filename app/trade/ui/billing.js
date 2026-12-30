@@ -8,6 +8,7 @@ const BL = { kind: 'invoice', rows: [], issues: [], lastEditor: null, ra: null, 
 const blChip = st => `<span class="chip bl-${String(st || 'Draft').replace(/[^A-Za-z]/g, '')}">${esc(st || 'Draft')}</span>`;
 const fyOf = d => { if (!d) return ''; const y = +d.slice(0, 4), m = +d.slice(5, 7), s = m >= 4 ? y : y - 1; return `${String(s).slice(2)}-${String(s + 1).slice(2)}`; };
 const num = v => Number(String(v ?? '').replace(/,/g, '')) || 0;
+const rateText = v => { const [w, d = ''] = String(v ?? '').split('.'), more = d.replace(/0+$/, ''); return more.length > 2 ? money(w).slice(0, -2) + more : money(v); };   // a rate with the decimals it has
 const r2 = v => Math.round(num(v) * 100) / 100;
 
 /* ------------------------------------------------------------------ shared plumbing */
@@ -485,7 +486,7 @@ function renderRa() {
     const prevIt = (d.items || [])[i - 1], cont = it.ra_part === 'inst' && prevIt && prevIt.so_line === it.so_line && prevIt.ra_part === 'supply';
     if (!cont) n++;
     const part = it.ra_part ? `<span class="rapart ${it.ra_part}">${it.ra_part === 'inst' ? 'Installation' : 'Supply'}</span>` : '';
-    return `<tr data-i="${i}"${cont ? ' class="racont"' : ''}><td>${cont ? '' : n}</td><td>${cont ? part : esc(it.desc) + (part ? ' ' + part : '')}${!cont && (it.make || it.model) ? `<div class="small muted">${esc([it.make, it.model].filter(Boolean).join(' / '))}</div>` : ''}</td><td>${esc(it.unit)}</td><td class="num">${esc(it.boq_qty)}</td><td class="num">${money(it.rate)}</td><td class="num">${esc(it.prev_qty)}</td>
+    return `<tr data-i="${i}"${cont ? ' class="racont"' : ''}><td>${cont ? '' : n}</td><td>${cont ? part : esc(it.desc) + (part ? ' ' + part : '')}${!cont && (it.make || it.model) ? `<div class="small muted">${esc([it.make, it.model].filter(Boolean).join(' / '))}</div>` : ''}</td><td>${esc(it.unit)}</td><td class="num">${esc(it.boq_qty)}</td><td class="num">${rateText(it.rate)}</td><td class="num">${esc(it.prev_qty)}</td>
       <td class="num"><input type="text" class="n" data-raq="${i}" value="${esc(it.qty)}" ${lock ? 'disabled' : ''} style="width:86px"></td><td class="num" data-cum></td><td class="num" data-amt></td><td class="num" data-pct></td></tr>`;
   }).join('');
   paintRaRows();

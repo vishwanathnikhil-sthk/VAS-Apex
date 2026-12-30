@@ -49,7 +49,10 @@ def credit_days(terms, default=30):
 
 def due_date(inv_date, days):
     d, n = _d(inv_date), min(max(int(D(days)), 0), 3650)
-    return (d + timedelta(days=n)).isoformat() if d else ""
+    try:
+        return (d + timedelta(days=n)).isoformat() if d else ""
+    except OverflowError:                                     # past the last date there is
+        return ""
 
 
 def same_party(a, b):

@@ -53,7 +53,6 @@ onHook('editor:loaded', () => {
   $('#poLinks').innerHTML = soLink + (q.vq_no ? ` · from vendor quote <a href="#" data-openvq="${esc(q.vq_id)}"><b>${esc(q.vq_no)}</b></a>` : '');
   $$('[data-linkso]').forEach(b => b.textContent = q.so_id ? 'Change sales order' : 'Link to sales order');
   renderVendorFiles(); window.vendorHeader();
-  if (S.kind === 'po') runPoChecks();
 });
 document.addEventListener('click', ev => {
   const a = ev.target.closest('[data-openso]'); if (a) { ev.preventDefault(); openOrderView(a.dataset.openso); return; }
@@ -161,19 +160,43 @@ document.addEventListener('click', async ev => {
   undoToast(`Removed ${name}`, async () => { const a = await call('restore_vendor_file', kind, id, entry); if (S.q && S.q.id === id) { S.q.attachments = a; renderVendorFiles(); } toast(`${name} restored`); });
 });
 
-/* ---------- PO checks (margin, quantity, vendor) */
-const runPoChecks = debounce(async () => {
-  if (S.kind !== 'po' || !S.q) return;
-  let r; try { r = await call('vendor_po_checks', S.q); } catch (e) { uiErr(e, 'purchase.onchange'); return; }
+/* ---------- the Checks box of every document of the editor: what it needs before saving and before issue, and what to look at.
+   Of a PO also its margin and quantities */
+const CHECK_TITLE = { quote: 'Quotation Checks', so: 'Sales Order Checks', vq: 'Vendor Quotation Checks', po: 'PO Checks', pi: 'Proforma Checks', inv: 'Invoice Checks', cn: 'Credit Note Checks' };
+const CHECK_GROUP = [['error', 'err', 'Needed before saving'], ['issue', 'warn', 'Needed before issue'], ['warn', 'warn', 'Please check']];
+const checkBox = w => w.row !== undefined ? $(`#itemsTable tr[data-i="${w.row}"] [data-k="${w.field || 'desc'}"]`) : w.field ? Object.keys(F).filter(id => F[id] === w.field).map(id => $('#' + id)).concat($('#p_' + w.field), $('#q_' + w.field)).find(el => el && el.offsetParent) : null;
+function paintChecks(warnings) {
+  const box = $('#docChecks');
+  $$('#view-editor .needed').forEach(el => el.classList.remove('needed'));
+  const step = S.kind === 'quote' ? 'sending' : 'saving';            // a quotation can be saved half filled in
+  box.innerHTML = CHECK_GROUP.map(([level, cls, head]) => {
+    const rows = warnings.map((w, i) => [w, i]).filter(([w]) => w.level === level);
+    return rows.length ? `<h4 class="ckh">${head.replace('saving', step)}</h4>` + rows.map(([w, i]) => { const go = !!checkBox(w); return `<div class="alert ${cls} small">${go ? `<button type="button" class="link" data-check="${i}">${esc(w.msg)}</button>` : esc(w.msg)}</div>`; }).join('') : '';
+  }).join('');
+  if (!warnings.some(w => w.level === 'error')) box.insertAdjacentHTML('afterbegin', `<div class="alert ok small">${warnings.length ? `Nothing is needed before ${step}.` : 'No problems found.'}</div>`);
+  warnings.filter(w => w.level === 'error').forEach(w => { const el = checkBox(w); if (el) el.classList.add('needed'); });
+  box.onclick = ev => { const b = ev.target.closest('[data-check]'), el = b && checkBox(warnings[+b.dataset.check]); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } };
+}
+const runChecks = debounce(async () => {
+  if (S.view !== 'editor' || !S.q) return;
+  const q = S.q, kind = S.kind, done = $('#view-editor').classList.contains('locked') || ['Closed', 'Cancelled', 'Lost', 'Revised'].includes(q.status);      // nothing is filled in any more
+  $('#checksCard').classList.toggle('hidden', done && kind !== 'po'); $('#checksTitle').textContent = CHECK_TITLE[kind];
+  if (done && kind !== 'po') { paintChecks([]); return; }
+  let r; try { r = await call('document_checks', kind, q); } catch (e) { uiErr(e, 'purchase.checks'); return; }
+  if (q !== S.q || kind !== S.kind) return;                 // another document was opened meanwhile
+  paintChecks(r.warnings);
+  if (kind !== 'po') return;
   const lines = Object.entries(r.lines || {});
   const minM = Number(S.init.app.min_margin_pct ?? 10);
-  $('#poChecks').innerHTML = (r.warnings.length ? r.warnings.map(w => `<div class="alert ${w.level === 'error' ? 'err' : 'warn'} small">${esc(w.msg)}</div>`).join('') : '<div class="alert ok small">No problems found.</div>') +
-    (lines.length ? `<table class="tbl" style="margin-top:6px"><thead><tr><th style="top:0">Line</th><th class="num" style="top:0">Sell</th><th class="num" style="top:0">Margin</th><th class="num" style="top:0">To Be Purchased</th></tr></thead><tbody>${lines.map(([i, l]) => {
+  $('#docChecks').insertAdjacentHTML('beforeend', (lines.length ? `<table class="tbl" style="margin-top:6px"><thead><tr><th style="top:0">Line</th><th class="num" style="top:0">Sell</th><th class="num" style="top:0">Margin</th><th class="num" style="top:0">To Be Purchased</th></tr></thead><tbody>${lines.map(([i, l]) => {
       const it = S.q.items[+i] || {}, m = l.margin_pct === '' ? null : Number(l.margin_pct);
       return `<tr><td title="${esc(it.desc || '')}">${esc((it.desc || '').split('\n')[0].slice(0, 28))}</td><td class="num">${money(l.sell_rate)}</td><td class="num ${m === null ? '' : m < 0 ? 'errc' : m < minM ? 'warnc' : 'okc'}">${m === null || !Number(it.rate) ? '—' : m.toFixed(1) + '%'}</td><td class="num">${esc(l.to_buy)}</td></tr>`;
-    }).join('')}</tbody></table>` : (S.q.so_id ? '' : '<div class="small muted">Link the PO to a sales order to check margin and quantities.</div>'));
+    }).join('')}</tbody></table>` : (S.q.so_id ? '' : '<div class="small muted">Link the PO to a sales order to check margin and quantities.</div>')));
 }, 400);
-onHook('recalc:after', () => { if (S.kind === 'po') runPoChecks(); });
+onHook('recalc:after', runChecks);
+onHook('editor:loaded', runChecks);
+$('#view-editor').addEventListener('input', runChecks);
+$('#view-editor').addEventListener('change', runChecks);
 
 /* ================================================================== VENDOR QUOTATIONS register */
 VIEW_HOOKS.vqs = loadVqs;

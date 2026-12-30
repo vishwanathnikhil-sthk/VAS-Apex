@@ -591,6 +591,7 @@ document.addEventListener('input', ev => {
   let v = el.type === 'checkbox' ? el.checked : el.value;
   if (el.id === 'c_gstin') v = v.toUpperCase();
   setP(S.q, p, v); setDirty(true);
+  if (el.id === 'q_odt' || el.id === 'q_odv') delete S.q.overall_discount_share;      // typed here: it is for this document
   if (S.kind === 'quote' && (el.id === 'q_validity' || el.id === 'q_date')) { S.q.valid_until = addDays(S.q.date, S.q.validity_days); $('#q_valid_until').value = S.q.valid_until; }
   if (el.id === 'q_entity') { S.init.last_entity = v; applyTheme(); }
 
@@ -859,7 +860,7 @@ async function recalc() {
   $('#q_orientation').options[0].textContent = `Auto → ${r.suggested_orientation === 'landscape' ? 'Landscape' : 'Portrait'} (${r.visible_columns} cols)`;
   const rows = [['Sub Total (before GST)', r.subtotal]];
   if (Number(r.line_discount)) rows.unshift(['Gross (before line discounts)', r.gross], ['Less: line discounts', -Number(r.line_discount)]);
-  if (Number(r.overall_discount)) rows.push(['Less: special discount', -Number(r.overall_discount)], ['Taxable value', r.taxable]);
+  if (Number(r.overall_discount)) rows.push(['Less: special discount' + (S.q.overall_discount_type === 'amt' && S.q.overall_discount_share ? ` (part of ₹ ${money(S.q.overall_discount_value)} on ₹ ${money(S.q.overall_discount_share.on)})` : ''), -Number(r.overall_discount)], ['Taxable value', r.taxable]);
   r.tax_rows.forEach(t => rows.push([t.label + ` on ${money(t.taxable)}`, t.amount]));     // what each tax is charged on, as printed
   if (Number(r.round_off)) rows.push(['Round off', r.round_off]);
   $('#totalsTbl').innerHTML = rows.map(([l, v]) => `<tr><td>${esc(l)}</td><td class="v">${money(v)}</td></tr>`).join('') + `<tr class="gt"><td>Grand Total ₹</td><td class="v">${money(r.grand_total)}</td></tr>`;

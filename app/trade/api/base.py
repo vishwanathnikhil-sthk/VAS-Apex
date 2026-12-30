@@ -152,7 +152,7 @@ NEED = {
                                "attach_vendor_file", "remove_vendor_file", "restore_vendor_file")},
     "set_vendor_status": (_vk, "I"),
     **{k: ("vq", "V") for k in ("compare_vendor_quotes", "order_lines_for_purchase")},
-    **{k: ("po", "V") for k in ("vendor_po_checks",)},
+    **{k: ("po", "V") for k in ("vendor_po_checks",)}, "document_checks": (_lk, "V"),
     **{k: ("po", "E") for k in ("po_from_vendor_quote", "amend_vendor_po", "create_pos_from_award")},
     "export_vendor_po_pdf": ("po", "I"),
     **{k: (_bk, "V") for k in ("list_bills", "get_bill", "bill_checks")},
@@ -424,7 +424,7 @@ def day_or_fail(v, label, not_before="", why=""):
 
 
 _RECORDS = {"advance_adjustments", "allocations", "amendment_history", "approval_log", "status_history", "attachments", "contacts", "files", "history", "items", "over_boq", "tax_rows"}
-_RECORD = {"abstract", "advance", "approval", "col_font_pt", "col_titles", "col_widths_mm", "columns", "customer", "font_sizes", "tally", "totals", "vendor", "handoff"}
+_RECORD = {"abstract", "advance", "approval", "col_font_pt", "col_titles", "col_widths_mm", "columns", "customer", "font_sizes", "tally", "totals", "vendor", "handoff", "overall_discount_share"}
 _TEXTS = {"extra_headers", "reasons", "terms"}
 _NUMBERS = {"amendment", "bill_seq", "probability", "quote_line", "rev", "schema", "validity_days", "version"}
 _PLAIN = set("""ack_date ack_no action address advance_outstanding amount at bank bank_account bank_ifsc bank_name base_no bill_id bill_kind billing_contact boq_qty by by_uid cancel_reason

@@ -117,6 +117,51 @@ def _heads(pending, it):
     return [h]
 
 
+def share_discount(doc, source, of):
+    """A discount in rupees on the whole of `source` is shared by the bills made from it, in proportion to their sub totals. `of` is the id that those bills carry."""
+    doc.pop("overall_discount_share", None)
+    if doc.get("overall_discount_type") == "amt" and D(doc.get("overall_discount_value")) > 0:
+        doc["overall_discount_share"] = {"of": of or "", "on": calc.compute(dict(source, tax_mode="INTRA"))["subtotal"], "billed": "0", "given": "0"}
+
+
+def discount_given(of, bills, order=None):
+    """{billed, given}: the sub total and the discount of the issued bills of an order or a proforma invoice, less what came back; or of the credit notes of an invoice."""
+    zero = {"billed": "0", "given": "0"}
+    if not of:
+        return zero
+    live = [b for b in bills if b.get("status") == "Issued"]
+    if notes := [b for b in live if b.get("kind") == "credit_note" and b.get("inv_id") == of]:
+        mine = [(1, b) for b in notes]
+    else:
+        mine = [(1, b) for b in live if b.get("kind") != "credit_note" and of in (b.get("so_id"), b.get("pi_id"))]
+        ids = {b["id"] for _, b in mine}
+        mine += [(-1, b) for b in live if b.get("kind") == "credit_note" and b.get("inv_id") in ids and b.get("reason") in QTY_REASONS]
+    ra = {b["id"] for _, b in mine if b.get("kind") == "ra_bill"}
+    f = _order_factor(order) if order and ra else Decimal(1)
+    billed = given = Decimal(0)
+    for sign, b in mine:
+        t = b.get("totals") or {}
+        sub, less = D(t.get("subtotal")), D(t.get("overall_discount"))
+        if (b["id"] in ra or b.get("inv_id") in ra) and f:      # an RA bill, and its credit note, have the discount in their rates
+            sub, less = sub / f, sub / f - sub
+        billed, given = billed + sign * sub, given + sign * less
+    return {"billed": str(r2(billed)), "given": str(r2(given))}
+
+
+def line_discounts(doc):
+    """A line's discount in rupees follows its quantity on a bill or credit note made from another document."""
+    for it in doc.get("items") or []:
+        if D(it.get("disc_full")) and D(it.get("disc_qty")):
+            it["disc_amt"] = str(r2(D(it["disc_full"]) * D(it.get("qty")) / D(it["disc_qty"])))
+
+
+def _keep_discount(it, src):
+    it.pop("disc_full", None)
+    it.pop("disc_qty", None)
+    if D(src.get("disc_amt")) and D(src.get("qty")):
+        it["disc_full"], it["disc_qty"] = str(D(src["disc_amt"])), _n(D(src["qty"]))
+
+
 def from_order(doc, order, picks):
     """picks: [{line_id, qty}] -> those sales-order lines at the order's rates (sections kept)."""
     want = {p["line_id"]: D(p.get("qty")) for p in picks if D(p.get("qty")) > 0}
@@ -131,15 +176,15 @@ def from_order(doc, order, picks):
             n = copy.deepcopy(it)
             n["so_line"] = it.get("line_id")
             n["line_id"] = new_line_id()
-            q_full, q = D(it.get("qty")), want[it["line_id"]]
-            n["qty"] = _n(q)
-            if D(it.get("disc_amt")) and q_full:                # an amount discount follows the quantity billed
-                n["disc_amt"] = str(r2(D(it["disc_amt"]) * q / q_full))
+            n["qty"] = _n(want[it["line_id"]])
+            _keep_discount(n, it)
             for k in ("quote_line", "hsn_suggested", "hsn_reason", "sell_rate"):
                 n.pop(k, None)
             items.append(n)
     _copy_party(doc, order)
     doc["items"] = items
+    line_discounts(doc)
+    share_discount(doc, order, order.get("id"))
     return doc
 
 
@@ -164,15 +209,22 @@ def invoice_from_proforma(inv, pi):
             inv[k] = copy.deepcopy(pi[k])
     inv["pi_id"] = pi.get("id") or ""
     inv["pi_no"] = pi.get("doc_no") or ""
+    if pi.get("overall_discount_share"):                      # made from a part of an order: the discount is still the order's
+        inv["overall_discount_share"] = copy.deepcopy(pi["overall_discount_share"])
+    else:
+        share_discount(inv, pi, pi.get("id"))
     for it in inv["items"]:
         if it.get("type") != "section":
             it["line_id"] = new_line_id()
+            if not it.get("disc_full"):
+                _keep_discount(it, it)
     return inv
 
 
 def credit_note_from_invoice(cn, inv):
     for k in ("sline", "customer", "site_address", "subject", "items", "extra_headers", "columns", "col_titles",
-              "tax_mode_override", "entity_id", "so_id", "so_no", "cust_po_no", "cust_po_date", "reverse_charge"):
+              "tax_mode_override", "entity_id", "so_id", "so_no", "cust_po_no", "cust_po_date", "reverse_charge",
+              "round_off", "gst_lines"):
         if k in inv:
             cn[k] = copy.deepcopy(inv[k])
     cn["inv_id"] = inv.get("id") or ""
@@ -183,9 +235,16 @@ def credit_note_from_invoice(cn, inv):
         for it in cn["items"]:
             for k in ("boq_qty", "prev_qty"):
                 it.pop(k, None)
+            it["rate_exact"] = True                  # printed with all its decimals
+    elif inv.get("overall_discount_type") == "pct":
+        cn["overall_discount_type"], cn["overall_discount_value"] = "pct", inv.get("overall_discount_value")
+    elif less := D((inv.get("totals") or {}).get("overall_discount")):          # what this invoice had of it
+        cn["overall_discount_type"], cn["overall_discount_value"] = "amt", str(less)
+        share_discount(cn, inv, inv.get("id"))
     for it in cn["items"]:
         if it.get("type") != "section":
             it["line_id"] = new_line_id()
+            _keep_discount(it, it)
     return cn
 
 
@@ -199,7 +258,7 @@ def due_date(doc_date, pay_days):
         days = 30
     try:
         return (date.fromisoformat(str(doc_date)[:10]) + timedelta(days=min(max(days, 0), 3650))).isoformat()
-    except ValueError:
+    except (ValueError, OverflowError):                       # not a date, or past the last one there is
         return ""
 
 
@@ -530,14 +589,28 @@ def _order_factor(order):
     return (tax / sub) if sub else Decimal(1)
 
 
+def _unit_rate(value, qty, before=None):
+    """The rate per unit at which the whole quantity comes to the value: two decimals, or as many more (up to eight) as that needs.
+    An order that has RA bills at the rate in two decimals goes on with it, so that its bills agree with each other."""
+    rate = r2(value / qty)
+    if before == rate:
+        return rate
+    for places in range(3, 9):
+        if r2(rate * qty) == r2(value):
+            break
+        rate = (value / qty).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+    return rate
+
+
 def ra_lines(order, prev_bills):
     """Measurement lines for the next RA bill: BoQ qty, rate, quantity in earlier bills, this bill blank."""
-    prev = {}
+    prev, last = {}, {}
     for b in prev_bills:
         if b.get("kind") == "ra_bill" and b.get("status") == "Issued":
             for it in b.get("items") or []:
                 k = (it.get("so_line"), it.get("ra_part"))
                 prev[k] = prev.get(k, Decimal(0)) + D(it.get("qty"))
+                last[k] = D(it.get("rate"))
     f = _order_factor(order)
     out, pending = [], []
     for it in order.get("items") or []:
@@ -559,9 +632,9 @@ def ra_lines(order, prev_bills):
             k = line_net(it) / (s_amt + i_amt) * f
             for part, amt in (("supply", s_amt), ("inst", i_amt)):
                 done = prev.get((lid, part), Decimal(0)) + prev.get((lid, None), Decimal(0))   # older whole-line bills count for both
-                out.append(dict(row, line_id=new_line_id(), ra_part=part, rate=str(r2(amt / q * k)), prev_qty=_n(done)))
+                out.append(dict(row, line_id=new_line_id(), ra_part=part, rate=str(_unit_rate(amt * k, q, last.get((lid, part)))), prev_qty=_n(done)))
         else:
-            rate = r2(line_net(it) / q * f) if q else Decimal(0)
+            rate = _unit_rate(line_net(it) * f, q, last.get((lid, None))) if q else Decimal(0)
             done = prev.get((lid, None), Decimal(0)) + min(prev.get((lid, "supply"), Decimal(0)), prev.get((lid, "inst"), Decimal(0)))
             out.append(dict(row, line_id=new_line_id(), rate=str(rate), prev_qty=_n(done)))
     return out
