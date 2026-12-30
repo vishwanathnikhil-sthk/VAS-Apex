@@ -640,6 +640,14 @@ def ra_lines(order, prev_bills):
     return out
 
 
+def wrong_pct(doc):
+    """Why a deduction in per cent of an order or RA bill cannot be used, or "": one below zero would raise what the customer pays."""
+    for k, label in (("retention_pct", "Retention"), ("mob_adv_pct", "Recovery of the mobilisation advance"), ("tds_it_pct", "TDS (income tax)"), ("tds_gst_pct", "TDS (GST)")):
+        if not 0 <= D(doc.get(k)) <= 100:
+            return f"{label} must be between 0% and 100%."
+    return ""
+
+
 def ra_abstract(ra, tax_mode, mob_received=Decimal(0), mob_recovered_before=Decimal(0),
                 retention_held_before=Decimal(0), value_before=None):
     """A to I of the bill abstract. Amounts are strings (2 decimals)."""
@@ -649,7 +657,7 @@ def ra_abstract(ra, tax_mode, mob_received=Decimal(0), mob_recovered_before=Deci
     prev = cum - this if value_before is None else D(value_before)
     res = calc.compute({"items": [{"type": "item", "qty": it.get("qty") or "0", "rate": it.get("rate"),
                                    "gst_pct": it.get("gst_pct")} for it in lines], "tax_mode": tax_mode,
-                        "gst_lines": ra.get("gst_lines"), "round_off": False})
+                        "gst_lines": ra.get("gst_lines"), "reverse_charge": ra.get("reverse_charge"), "round_off": False})
     gst = D(res["total_tax"])
     gross = this + gst
     gross_r = gross.quantize(Decimal(1), rounding=ROUND_HALF_UP, context=_CTX) if ra.get("round_off", True) else gross

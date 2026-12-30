@@ -16,6 +16,7 @@ for %%V in (3.13 3.14) do (
   if not defined PY py -%%V -c "import ssl; assert hasattr(ssl.SSLContext, 'set_psk_client_callback')" >nul 2>&1 && set "PY=py -%%V"
 )
 if not defined PY if exist "%LOCALAPPDATA%\Programs\Python\Python313\python.exe" set PY="%LOCALAPPDATA%\Programs\Python\Python313\python.exe"
+if not defined PY if exist "%LOCALAPPDATA%\Programs\Python\Python314\python.exe" set PY="%LOCALAPPDATA%\Programs\Python\Python314\python.exe"
 if not defined PY python -c "import ssl; assert hasattr(ssl.SSLContext, 'set_psk_client_callback')" >nul 2>&1 && set "PY=python"
 if not defined PY goto :nopython
 echo Using:

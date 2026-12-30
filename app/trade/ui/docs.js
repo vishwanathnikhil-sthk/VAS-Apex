@@ -247,7 +247,7 @@ async function orderMore(r) {
 
 /* ================================================================== ORDER VIEW (hub) */
 async function openOrderView(id) {
-  if (S.view === 'editor' && !(await leaveEditorOk())) return;
+  if (!(await leaveAnyEditorOk())) return;
   DD.ov = await call('order_view', id);
   S.view = 'orderview';
   $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-orderview'));

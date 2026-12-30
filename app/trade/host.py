@@ -84,7 +84,7 @@ OFF = {"setup_admin", "sign_in", "sign_out", "lock", "set_local", "browse_folder
 # the lists and overviews that only read. Each kind of document is copied once for the whole step (storage.read_once). A test makes sure that none of them changes what it read.
 READS = {"desk_home", "dashboard", "search_all", "approvals_pending", "list_quotes", "list_leads", "list_tenders", "list_orders", "order_view", "list_dcs", "list_vendor_docs", "list_grns", "pos_to_receive",
          "list_bills", "list_vendor_bills", "list_vendor_payments", "list_debit_notes", "payables_summary", "list_master", "product_search", "serial_list", "project_list", "project_get", "p2p_overview",
-         "ageing_list", "follow_up_list", "customer_view", "analytics", "exceptions_now", "measures", "list_mirs", "challans_to_inspect"}
+         "ageing_list", "follow_up_list", "customer_view", "analytics", "exceptions_now", "measures", "list_mirs", "challans_to_inspect", "document_checks"}
 
 
 class Local(dict):

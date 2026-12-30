@@ -386,9 +386,14 @@ class Shared:
             self.damaged.discard(f)
             if t.get("office") != self.card["id"]:              # copied here from another folder
                 continue
-            if t["pc"] not in out or (t["epoch"], t["n"], t.get("at", "")) > (out[t["pc"]]["epoch"], out[t["pc"]]["n"], out[t["pc"]].get("at", "")):      # OneDrive may have made a second copy
+            if t["pc"] not in out or self._later(t) > self._later(out[t["pc"]]):      # OneDrive may have made a second copy
                 out[t["pc"]] = t
         return out
+
+    @staticmethod
+    def _later(t):
+        """The order of two copies of what one PC wrote. A turn is opened first and closed after that, so the closed one is later when both have the same second."""
+        return t["epoch"], t["n"], t.get("at", ""), not t["open"]
 
     @staticmethod
     def _turn_of(f):

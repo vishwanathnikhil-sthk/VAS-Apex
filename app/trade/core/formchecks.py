@@ -1,8 +1,11 @@
 """What a document on screen still needs: shown in its Checks box while it is filled in. Pure functions, and nothing here refuses a save:
-the steps that save do that themselves, and the messages at level "error" are about the same things.
-  error  Apex does not save without it. A quotation is saved without a customer name, but needs one before it is sent
+the steps that save do that themselves, and the messages at level "error" are about the same things and about the date, which the screen asks for (ui/a11y.js).
+  error  it is not saved on screen without it
+  issue  it is not issued without it
   warn   it can be saved, but look at it first. `field` is where it is on the document, `row` the line
 """
+import re
+
 from core.calc import validate_gstin
 from core.num import D
 
@@ -17,6 +20,20 @@ LINE = [("desc", "Description is empty", lambda v: not str(v or "").strip()), ("
 
 def _say(level, msg, field="", row=None):
     return {"level": level, "msg": msg, "field": field, **({} if row is None else {"row": row})}
+
+
+PLACE = [("Customer address", "customer.address"), ("Place of supply", "customer.state_code"), ("Customer GSTIN", "customer.gstin"), ("No customer GSTIN", "customer.gstin"), ("The document date", "date"),
+         ("HSN / SAC is missing", "hsn"), ("A line has zero quantity", "qty")]      # how a message of billing.issue_checks starts -> where it is on the document
+
+
+def placed(level, msg, doc):
+    """A message of the checks before issue, with the field and line it is about."""
+    field = next((f for start, f in PLACE if msg.startswith(start)), "")
+    if field == "hsn":
+        return _say(level, msg, field, int(re.search(r"\d+", msg)[0]) - 1)
+    if field == "qty":
+        return _say(level, msg, field, next(i for i, it in enumerate(doc["items"]) if it.get("type") != "section" and D(it.get("qty")) <= 0))
+    return _say(level, msg, field)
 
 
 def no_service_line(doc):
@@ -39,7 +56,7 @@ def needed(kind, doc):
     if not text("name"):
         out.append(_say("error", f"Enter the {who.lower()} name.", "customer.name"))
     if not doc.get("date"):
-        out.append(_say("warn", "Date is empty.", "date"))
+        out.append(_say("error", "Select the date.", "date"))
     if (kind == "so" or kind == "inv" and not doc.get("so_id")) and no_service_line(doc):
         out.append(_say("error", "Select the service line. The accounts and the project are kept by it.", "sline"))
     if kind in ("inv", "cn"):      # the checks before issue say the rest

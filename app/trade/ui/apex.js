@@ -59,9 +59,9 @@ window.apexGo = async what => {
 LEAVE_GUARDS.push(async view => {              // a form half filled inside the frame
   if (S.view !== 'apex' || view === 'apex') return true;
   const w = $('#apexFrame').contentWindow, ask = new w.Event('beforeunload', { cancelable: true }); w.dispatchEvent(ask);
-  if (!ask.defaultPrevented) return true;
+  if (!ask.defaultPrevented || w.axLeft) return true;
   const ok = await confirmDlg('Leave this page?', 'Your entries on it are not saved.', 'Leave');
-  if (ok) w.location.replace('about:blank');
+  if (ok) { w.axLeft = true; w.location.replace('about:blank'); }      // asked once, also when the next page asks again at once
   return ok;
 });
 /* inside the Apex program: its own title bar buttons, drawn as Compass draws them. Apex tells the window by message. */

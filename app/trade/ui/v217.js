@@ -138,7 +138,7 @@ $('#hoTable tbody').addEventListener('click', async e => {
   const b = e.target.closest('[data-hoact]'); if (!b) return;
   const id = b.closest('tr').dataset.id, r = HO.d.rows.find(x => x.id === id);
   if (b.dataset.hoact === 'decline') {
-    const why = await promptDlg('Decline the Request', `Reason for declining “${esc(r.title || r.label)}”. Atlas shows your reply to ${esc(r.requested_by_name || r.requested_by)}.`);
+    const why = await promptDlg('Decline the Request', `Reason for declining “${r.title || r.label}”. Atlas shows your reply to ${r.requested_by_name || r.requested_by}.`);
     if (!why) return;
     try { await call('handoff_decline', id, why); } catch (err) { uiErr(err, 'v217.onclick'); return; }
     toast('Declined. Atlas will show the reason.'); return loadHandoffs();

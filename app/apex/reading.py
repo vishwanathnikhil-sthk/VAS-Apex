@@ -17,7 +17,15 @@ def P(v):
 
 
 def add_days(iso, n):
-    return (date.fromisoformat(iso) + timedelta(days=n)).isoformat()
+    try:
+        return (date.fromisoformat(iso) + timedelta(days=n)).isoformat()
+    except OverflowError:                                         # past the last day there is
+        return date.max.isoformat()
+
+
+def credit_days(d):
+    """The credit period of a document in days: 30 when none is given, and at most ten years, as for its due date (billing.due_date)."""
+    return min(max(int(D(d.get("pay_days"))), 0), 3650) or 30
 
 
 def ver(d):

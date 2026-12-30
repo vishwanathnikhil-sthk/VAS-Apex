@@ -244,6 +244,7 @@ function upgradeDate(inp) {
   // disabled / read-only follow the box
   new MutationObserver(() => { btn.disabled = inp.disabled || inp.readOnly; }).observe(inp, { attributes: true, attributeFilter: ['disabled', 'readonly'] });
   btn.disabled = inp.disabled || inp.readOnly;
+  inp.addEventListener('keydown', e => { if (e.altKey && e.key === 'ArrowDown') { e.preventDefault(); btn.click(); } });      // the calendar from the keyboard, as in a list
 }
 const upgradeDates = root => { if (root.matches && root.matches('input[type=date]:not(.dpick)')) upgradeDate(root); root.querySelectorAll && root.querySelectorAll('input[type=date]:not(.dpick)').forEach(upgradeDate); };
 upgradeDates(document.body);

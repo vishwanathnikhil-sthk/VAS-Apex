@@ -74,13 +74,15 @@ const DRAFT_KEY = () => me() ? `compass.draft.${me().id}` : null;
 function draftsAll() { try { return JSON.parse(localStorage.getItem(DRAFT_KEY()) || '{}'); } catch (e) { uiErr(e, 'a11y.draftsAll'); return {}; } }
 function draftsPut(all) { try { localStorage.setItem(DRAFT_KEY(), JSON.stringify(all)); } catch (e) { uiErr(e, 'a11y.js:76'); } }
 const draftId = () => `${S.kind}:${S.q.id || 'new'}`;
+let draftOf = '';      // the draft written for the document on screen: a new one gets its number when it is saved
 function saveDraftNow() {
   if (!DRAFT_KEY() || !S.q || !S.dirty || S.view === 'signin') return;
   const all = draftsAll();
-  all[draftId()] = { kind: S.kind, at: new Date().toISOString(), no: S.q.quote_no || S.q.doc_no || '', party: (S.q.customer || {}).name || S.q.vendor_name || '', q: S.q };
+  draftOf = draftId();
+  all[draftOf] = { kind: S.kind, at: new Date().toISOString(), no: S.q.quote_no || S.q.doc_no || '', party: (S.q.customer || {}).name || S.q.vendor_name || '', q: S.q };
   draftsPut(all);
 }
-function dropDraft() { if (!DRAFT_KEY() || !S.q) return; const all = draftsAll(); delete all[draftId()]; delete all[`${S.kind}:new`]; draftsPut(all); }
+function dropDraft() { if (!DRAFT_KEY() || !S.q) return; const all = draftsAll(); delete all[draftId()]; delete all[draftOf]; draftOf = ''; draftsPut(all); }
 setInterval(saveDraftNow, 8000);
 addEventListener('beforeunload', saveDraftNow);
 const _setDirty_a11y = setDirty;

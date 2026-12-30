@@ -354,8 +354,8 @@ class PurchaseMixin:
             r = type(self).bill_checks(self, what, d)
             if not r["ok"]:
                 raise StorageError(r["error"])
-            out += [{"level": "issue", "msg": m, "field": ""} for m in r["data"]["errors"] if m != "Customer name is missing."]
-            out += [{"level": "warn", "msg": m, "field": ""} for m in r["data"]["warnings"]]
+            out += [formchecks.placed("issue", m, d) for m in r["data"]["errors"] if m != "Customer name is missing."]
+            out += [formchecks.placed("warn", m, d) for m in r["data"]["warnings"]]
         return {"warnings": out, "lines": {}}
 
     # ---------------- purchase order / work order PDF
