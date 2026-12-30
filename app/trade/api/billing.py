@@ -310,6 +310,8 @@ class BillingMixin:
         d["kind"] = kind
         if not str((d.get("customer") or {}).get("name") or "").strip():
             raise StorageError("Enter the customer name before saving.")
+        if kind == "ra_bill" and (wrong := billing.wrong_pct(d)):
+            raise StorageError(wrong)
         disk = s.get_doc(k["folder"], d["id"]) if d.get("id") else None
         if disk and disk.get("kind") != kind:
             raise StorageError("That is another kind of document. Nothing was changed.")

@@ -56,7 +56,7 @@ onHook('editor:loaded', () => {
 });
 document.addEventListener('click', ev => {
   const a = ev.target.closest('[data-openso]'); if (a) { ev.preventDefault(); openOrderView(a.dataset.openso); return; }
-  const v = ev.target.closest('[data-openvq]'); if (v) { ev.preventDefault(); (async () => { if (await leaveEditorOk()) openVendor('vq', v.dataset.openvq); })(); }
+  const v = ev.target.closest('[data-openvq]'); if (v) { ev.preventDefault(); (async () => { if (await leaveAnyEditorOk()) openVendor('vq', v.dataset.openvq); })(); }
 });
 $('#edAmend').onclick = () => S.kind === 'po' ? amendPo() : amendOrder(S.q.id);
 async function amendPo() {
@@ -116,7 +116,7 @@ async function vendorFromOrder(kind, soId) {
   if (!soId) { soId = await pickOrder(kind === 'vq' ? 'Vendor RFQ for which sales order?' : 'Vendor PO for which sales order?'); if (!soId) return; }
   const picks = await pickLines(soId, kind); if (!picks) return;
   if (!picks.length) return toast('No lines selected', true);
-  if (S.view === 'editor' && !(await leaveEditorOk())) return;
+  if (!(await leaveAnyEditorOk())) return;
   await ensureVendors();
   const d = await call('vendor_doc_from_order', VK[kind], soId, picks);
   loadVendor(kind, d, true, 'New ' + KIND_LABEL[kind] + ' for ' + d.so_no);
@@ -167,23 +167,24 @@ const CHECK_GROUP = [['error', 'err', 'Needed before saving'], ['issue', 'warn',
 const checkBox = w => w.row !== undefined ? $(`#itemsTable tr[data-i="${w.row}"] [data-k="${w.field || 'desc'}"]`) : w.field ? Object.keys(F).filter(id => F[id] === w.field).map(id => $('#' + id)).concat($('#p_' + w.field), $('#q_' + w.field)).find(el => el && el.offsetParent) : null;
 function paintChecks(warnings) {
   const box = $('#docChecks');
-  $$('#view-editor .needed').forEach(el => el.classList.remove('needed'));
-  const step = S.kind === 'quote' ? 'sending' : 'saving';            // a quotation can be saved half filled in
+  $$('#view-editor .needed').forEach(el => { el.classList.remove('needed'); el.removeAttribute('aria-invalid'); });
   box.innerHTML = CHECK_GROUP.map(([level, cls, head]) => {
     const rows = warnings.map((w, i) => [w, i]).filter(([w]) => w.level === level);
-    return rows.length ? `<h4 class="ckh">${head.replace('saving', step)}</h4>` + rows.map(([w, i]) => { const go = !!checkBox(w); return `<div class="alert ${cls} small">${go ? `<button type="button" class="link" data-check="${i}">${esc(w.msg)}</button>` : esc(w.msg)}</div>`; }).join('') : '';
+    return rows.length ? `<h4 class="ckh">${head}</h4>` + rows.map(([w, i]) => { const go = !!checkBox(w); return `<div class="alert ${cls} small">${go ? `<button type="button" class="link" data-check="${i}">${esc(w.msg)}</button>` : esc(w.msg)}</div>`; }).join('') : '';
   }).join('');
-  if (!warnings.some(w => w.level === 'error')) box.insertAdjacentHTML('afterbegin', `<div class="alert ok small">${warnings.length ? `Nothing is needed before ${step}.` : 'No problems found.'}</div>`);
-  warnings.filter(w => w.level === 'error').forEach(w => { const el = checkBox(w); if (el) el.classList.add('needed'); });
+  if (!warnings.some(w => w.level === 'error')) box.insertAdjacentHTML('afterbegin', `<div class="alert ok small">${warnings.length ? 'Nothing is needed before saving.' : 'No problems found.'}</div>`);
+  warnings.filter(w => w.level !== 'warn').forEach(w => { const el = checkBox(w); if (el) { el.classList.add('needed'); el.setAttribute('aria-invalid', 'true'); } });
   box.onclick = ev => { const b = ev.target.closest('[data-check]'), el = b && checkBox(warnings[+b.dataset.check]); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } };
 }
+let checksAsked = 0, checksOf = '';
 const runChecks = debounce(async () => {
   if (S.view !== 'editor' || !S.q) return;
   const q = S.q, kind = S.kind, done = $('#view-editor').classList.contains('locked') || ['Closed', 'Cancelled', 'Lost', 'Revised'].includes(q.status);      // nothing is filled in any more
   $('#checksCard').classList.toggle('hidden', done && kind !== 'po'); $('#checksTitle').textContent = CHECK_TITLE[kind];
   if (done && kind !== 'po') { paintChecks([]); return; }
+  const n = ++checksAsked;
   let r; try { r = await call('document_checks', kind, q); } catch (e) { uiErr(e, 'purchase.checks'); return; }
-  if (q !== S.q || kind !== S.kind) return;                 // another document was opened meanwhile
+  if (n !== checksAsked || q !== S.q || kind !== S.kind) return;      // asked again, or another document was opened meanwhile
   paintChecks(r.warnings);
   if (kind !== 'po') return;
   const lines = Object.entries(r.lines || {});
@@ -194,7 +195,11 @@ const runChecks = debounce(async () => {
     }).join('')}</tbody></table>` : (S.q.so_id ? '' : '<div class="small muted">Link the PO to a sales order to check margin and quantities.</div>')));
 }, 400);
 onHook('recalc:after', runChecks);
-onHook('editor:loaded', runChecks);
+onHook('editor:loaded', () => {
+  const now = `${S.kind}:${(S.q && S.q.id) || ''}`;
+  if (now !== checksOf) { checksOf = now; $('#docChecks').innerHTML = ''; $$('#view-editor .needed').forEach(el => { el.classList.remove('needed'); el.removeAttribute('aria-invalid'); }); }      // what was said of the document before
+  runChecks();
+});
 $('#view-editor').addEventListener('input', runChecks);
 $('#view-editor').addEventListener('change', runChecks);
 

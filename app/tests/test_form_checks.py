@@ -75,6 +75,12 @@ def test_a_full_document_has_nothing_to_say_and_each_gap_is_named(kind):
     assert formchecks.needed(kind, {**d, "items": []})[0]["msg"] == "There are no line items."
 
 
+@pytest.mark.parametrize("kind", ["quote", "so", "vq", "po", "pi", "inv", "cn"])
+def test_the_name_and_the_date_are_needed_on_every_document(kind):
+    """As on screen, where Save stops without them (trade/ui/a11y.js)."""
+    assert {w["field"] for w in formchecks.needed(kind, {"items": []}) if w["level"] == "error"} == {"customer.name", "date"}
+
+
 def test_an_invoice_says_what_is_needed_before_issue(s):
     d = blank(s, "inv")
     d["customer"], d["items"], d["sline"] = {**CUST, "address": ""}, [{**line("Panel", 1, 100), "hsn": ""}], "it"

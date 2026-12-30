@@ -14,10 +14,17 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 
 /* ------------------------------------------------------------------ API bridge */
+const SAVING = new Map();      // what is being saved now: a second press on Save gets the answer of the first, so a new document is made once
 async function api(name, ...args) {
+  const body = JSON.stringify(args), key = name + body;
+  if (!name.startsWith('save_')) return _api(name, body);
+  if (!SAVING.has(key)) SAVING.set(key, _api(name, body).finally(() => SAVING.delete(key)));
+  return SAVING.get(key);
+}
+async function _api(name, body) {
   let r;
   try {
-    r = await fetch('/api/' + name, { method: 'POST', headers: { 'X-CSRF': window.__TOKEN || '', 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
+    r = await fetch('/api/' + name, { method: 'POST', headers: { 'X-CSRF': window.__TOKEN || '', 'Content-Type': 'application/json' }, body });
   } catch { return { ok: false, error: 'The main PC did not answer, so nothing was saved. Your entries are still here. Try again in a minute.' }; }
   if (r.status === 401) { location.href = '/sign-in'; return { ok: false, error: 'You were signed out.' }; }
   let d;
@@ -196,7 +203,7 @@ async function leaveEditorOk() {
 }
 async function openEditorKind(kind) {
   if (S.view === 'editor' && S.kind === kind) return;
-  if (!(await leaveEditorOk())) return;
+  if (!(await leaveAnyEditorOk())) return;
   if (S.q && S.kind === kind) {
     if (S.q._reload) return reopenDoc(kind, S.q.id);
     return show('editor');

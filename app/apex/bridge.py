@@ -15,7 +15,7 @@ from . import advance, bill, books, buy, db, plan, starts
 from .books import CREDITS, CUST_ADVANCE, CUSTOMERS, GST_TDS_IN, HQ, INPUT_WAIT, OUT, PAYABLES, RETENTION, ROUND, TDS_IN, TDS_KINDS, VEND_ADVANCE, ln, owed, share
 from .db import log, now, tx
 from .rules.calc import financial_year, to_dec
-from .reading import D, P, add_days, facts_date, factor, first_date, free, half, name_of, net_of, order_items, pct, place_of, tax_rows, ver  # noqa: F401 - others read them here
+from .reading import D, P, add_days, credit_days, facts_date, factor, first_date, free, half, name_of, net_of, order_items, pct, place_of, tax_rows, ver  # noqa: F401 - others read them here
 from .rules.pricing import LINES
 from .sales import one
 from .tax import reverse_tax, right_heading
@@ -271,7 +271,7 @@ class Bridge:
         if not p:
             boss = user if user["role"] in ("Project Manager", "Owner", "Admin") else con.execute("SELECT * FROM users WHERE active = 1 AND role IN ('Owner', 'Admin') ORDER BY role <> 'Owner', id LIMIT 1").fetchone()
             handover = max(d.get("delivery_date") or add_days(dated, 45), dated)
-            pid = self._project(con, ext, d["doc_no"], cid, title[:160], str(d.get("site_address") or "")[:300], str(d.get("cust_po_no") or "")[:60], dated, handover, boss["id"], "Live", int(D(d.get("pay_days")) or 30))
+            pid = self._project(con, ext, d["doc_no"], cid, title[:160], str(d.get("site_address") or "")[:300], str(d.get("cust_po_no") or "")[:60], dated, handover, boss["id"], "Live", credit_days(d))
             log(con, user, "project", pid, "Started", f"From sales order {d['doc_no']}")
         else:
             pid = p["id"]
@@ -448,7 +448,7 @@ class Bridge:
         if note and not inv:
             raise Wait(f"Its invoice {d.get('inv_no') or ''} is not posted yet.")
         cust = {**{k: str((d.get("customer") or {}).get(k) or "") for k in ("name", "gstin", "state_code", "address", "contact", "phone", "email")}, **dict(zip(("city", "pin"), place_of((d.get("customer") or {}).get("address")), strict=True)), "pos": books.get_setting(con, "company")["gstin"][:2] if tax[0] else str((d.get("customer") or {}).get("state_code") or (d.get("customer") or {}).get("gstin") or "36")[:2]}
-        due = first_date(d.get("due_date")) or add_days(d["date"], int(D(d.get("pay_days")) or 30))
+        due = first_date(d.get("due_date")) or add_days(d["date"], credit_days(d))
         vals = {"number": d["doc_no"], "kind": "Credit Note" if note else "Invoice", "project_id": pid, "against_id": inv["id"] if inv else None, "customer": json.dumps(cust), "dated": d["date"], "due": max(due, d["date"]), "note": str(d.get("reason") or "")[:300],
                 "status": st, "taxable": taxable, "cgst": tax[0], "sgst": tax[1], "igst": tax[2], "round_off": rnd, "grand": grand, "retention": ret, "advance": rec + sum(v for _, v in used), "retention_due": add_days(d["date"], 365) if ret else "",
                 "irn": str(d.get("irn") or "").lower(), "reverse_charge": int(str(d.get("reverse_charge") or "") == "Yes"), "qr": str(d.get("signed_qr") or ""), "ack_no": str(d.get("ack_no") or ""), "ack_at": str(d.get("ack_date") or "")}

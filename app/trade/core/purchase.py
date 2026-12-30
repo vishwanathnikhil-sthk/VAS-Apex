@@ -343,11 +343,11 @@ def po_checks(po, order=None, other_pos=(), min_margin_pct=10):
             lines[i] = {"sell_rate": str(r2(sell_rate)), "margin_pct": str(r2(margin)) if margin is not None else "",
                         "to_buy": _n(left)}
             if margin is not None and buy_rate > 0 and margin < Decimal(str(min_margin_pct)):
-                warns.append({"level": "warn" if margin >= 0 else "error", "row": i, "code": "low_margin",
+                warns.append({"level": "warn", "row": i, "code": "low_margin", "field": "rate",      # a PO at a loss is saved all the same; the approval looks at the code
                               "msg": f"'{_first(it)[:60]}': margin {r2(margin)}% (cost {r2(buy_rate)}, selling price "
                                      f"{r2(sell_rate)}) is below the {min_margin_pct}% minimum."})
             if q > left:
-                warns.append({"level": "warn", "row": i,
+                warns.append({"level": "warn", "row": i, "field": "qty",
                               "msg": f"'{_first(it)[:60]}': ordering {_n(q)} but the sales order needs only "
                                      f"{_n(left)} more."})
     return {"warnings": warns, "lines": lines}

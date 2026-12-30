@@ -342,9 +342,13 @@ def test_the_checks_box_marks_what_is_needed_before_saving(server, browser):
                        ("Proforma Checks", bill % ("proforma", "pi")), ("Invoice Checks", bill % ("invoice", "inv"))):
         g.evaluate(new)
         g.wait_for_function("t => $('#checksTitle').textContent === t && $('#docChecks').textContent.includes('Needed before s')", arg=title)
-        assert g.evaluate("$$('.needed').map(e => e.id)") == ["c_name"], title
+        later = ["c_address"] if title == "Invoice Checks" else []      # needed before issue
+        assert g.evaluate("$$('.needed').map(e => e.id).sort()") == sorted(["c_name", *later]), title
+        assert g.get_attribute("#c_name", "aria-invalid") == "true"
         g.fill("#c_name", "Trial Hotels")
-        g.wait_for_function("() => $('#docChecks').textContent.includes('Nothing is needed before s') && !$('.needed')")
+        g.wait_for_function("ids => $('#docChecks').textContent.includes('Nothing is needed before saving') && String($$('.needed').map(e => e.id).sort()) === ids", arg=",".join(later))
+        g.fill("#q_date", "")
+        g.wait_for_selector("#q_date.needed")
     g.evaluate("newOrder().then(() => { S.q.items = [{ type: 'item', desc: 'Panel', hsn: '8531', qty: '1', unit: 'Nos', rate: '100', gst_pct: '18' }]; renderItems(); recalc(); })")
     g.wait_for_selector("#q_sline.needed")
     g.select_option("#q_sline", "it")
@@ -354,4 +358,95 @@ def test_the_checks_box_marks_what_is_needed_before_saving(server, browser):
     g.click("#docChecks [data-check] >> text=GSTIN")
     g.wait_for_timeout(700)
     assert g.evaluate("document.activeElement.id") == "c_gstin" and not g.faults, g.faults
+    g.context.close()
+
+
+def test_two_presses_on_save_make_one_document(server, browser):
+    """Point 6 of the review of 1.4.8."""
+    g = enter(browser)
+    sent = []
+    g.on("request", lambda q: "/api/save_" in q.url and sent.append(q.url.rsplit("/", 1)[-1]))
+    g.evaluate("newQuote()")
+    g.wait_for_selector("#c_name")
+    g.fill("#c_name", "Pressed Twice")
+    g.wait_for_timeout(300)
+    g.evaluate("$('#edSave').click(); $('#edSave').click()")
+    g.wait_for_function("() => S.q.quote_no && !S.dirty")
+    assert sent == ["save_quote"]
+    g.fill("#c_name", "Pressed Again")
+    g.evaluate("saveDoc()")
+    assert sent == ["save_quote"] * 2 and not g.faults, g.faults
+    g.context.close()
+
+
+def test_the_draft_of_a_new_document_stays_when_another_is_saved(server, browser):
+    """Point 19 of the review of 1.4.8."""
+    g = enter(browser)
+    keys = "Object.keys(draftsAll()).sort()"
+    g.evaluate("newQuote()")
+    g.fill("#c_name", "First")
+    g.evaluate("saveDraftNow()")
+    assert g.evaluate(keys) == ["quote:new"]
+    g.evaluate("saveDoc()")
+    assert g.evaluate(keys) == []
+    g.evaluate("draftsPut({ 'quote:new': { kind: 'quote', at: '2026-12-30T10:00:00Z', q: { items: [] } } })")      # left for later
+    g.fill("#c_name", "Second")
+    g.evaluate("saveDraftNow()")
+    g.evaluate("saveDoc()")
+    assert g.evaluate(keys) == ["quote:new"] and not g.faults, g.faults
+    g.context.close()
+
+
+def test_every_unsaved_page_asks_before_a_document_opens(server, browser):
+    """Point 18 of the review of 1.4.8: a debit note and a challan were left without a question."""
+    g = enter(browser)
+    order = g.evaluate("call('list_orders').then(d => d.rows[0].id)")
+    g.evaluate("id => { V4.dc = {}; V4.dcDirty = true; S.view = 'dcedit'; openOrderView(id); }", order)
+    g.wait_for_function("() => $('#dlgBody').textContent.includes('delivery challan')")
+    g.click("#dlgFoot .btn.danger")
+    g.wait_for_function("() => S.view === 'orderview'")
+    g.evaluate("id => { V44.dnDirty = true; S.view = 'dnedit'; openOrderView(id); }", order)
+    g.wait_for_function("() => $('#dlgBody').textContent.includes('debit note')")
+    g.click("#dlgFoot .btn >> nth=0")
+    g.wait_for_timeout(300)
+    assert g.evaluate("S.view") == "dnedit"
+    g.evaluate("$('#dlgBody').textContent = ''; openEditorKind('so'); 0")
+    g.wait_for_function("() => $('#dlgBody').textContent.includes('debit note')")
+    assert g.evaluate("S.view") == "dnedit" and not g.faults, g.faults
+    g.context.close()
+
+
+def test_the_checks_box_shows_the_latest_answer_for_the_document_on_screen(server, browser):
+    """Point 17 of the review of 1.4.8."""
+    g = enter(browser)
+    g.evaluate("newOrder()")
+    g.wait_for_selector("#c_name.needed")
+    g.wait_for_timeout(600)
+    held = []
+    g.route("**/api/document_checks", lambda r: held.append(r))
+    g.fill("#c_name", "A")
+    g.wait_for_timeout(700)
+    g.fill("#c_name", "")
+    g.wait_for_timeout(700)
+    first, second = held
+    second.continue_()
+    g.wait_for_timeout(500)
+    first.continue_()                                             # the older answer comes last
+    g.wait_for_timeout(500)
+    assert "Enter the customer name" in g.text_content("#docChecks")
+    g.evaluate("S.dirty = false; newQuote()")
+    g.wait_for_function("() => S.kind === 'quote'")
+    assert g.text_content("#docChecks") == "" and g.evaluate("$$('.needed').length") == 0
+    assert not g.faults, g.faults
+    g.context.close()
+
+
+def test_the_calendar_opens_from_the_keyboard(server, browser):
+    g = enter(browser)
+    g.evaluate("newQuote()")
+    g.wait_for_selector("#q_date")
+    g.evaluate("HTMLInputElement.prototype.showPicker = function () { window.opened = this.className; }")
+    g.focus("#q_date")
+    g.keyboard.press("Alt+ArrowDown")
+    assert g.evaluate("window.opened") == "dpick" and not g.faults, g.faults
     g.context.close()

@@ -28,7 +28,8 @@ def steps(x):
     st = x.trade.store()
     so = st.load_docs("orders", None)[0][0]
     ask = {"list_bills": [(k,) for k in ("proforma", "invoice", "ra_bill", "credit_note", "receipt")], "list_vendor_docs": [("vendor_quote",), ("vendor_po",)], "list_master": [("customer",), ("vendor",), ("product",)],
-           "order_view": [(so["id"],)], "project_get": [(so["id"],)], "customer_view": [(so["customer"]["name"],)], "search_all": [("Example",), ("VA/",), ("camera",)], "product_search": [("camera",)]}
+           "order_view": [(so["id"],)], "project_get": [(so["id"],)], "customer_view": [(so["customer"]["name"],)], "search_all": [("Example",), ("VA/",), ("camera",)], "product_search": [("camera",)],
+           "document_checks": [("so", so), *((k, d) for k, f, kind in (("inv", "invoices", "invoice"), ("cn", "invoices", "credit_note"), ("po", "purchase", "vendor_po")) for d in st.load_docs(f, None)[0][:40] if d["kind"] == kind)]}
     return [(n, a) for n in sorted(host(x).READS) for a in ask.get(n, [()])]
 
 

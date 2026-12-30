@@ -1,5 +1,16 @@
 # What's new in Apex
 
+## 1.4.9, 30-Dec-2026: corrections from an outside review
+
+**Cancelling an order.** An order with a bill that is credited only in part is no longer cancelled. Credit the bill in full, or close the order.
+**Save.** Two quick presses on Save make one document.
+**Deductions.** Retention, advance recovery and TDS on a sales order and an RA bill must be from 0 to 100%.
+**Checks.** On an invoice and a credit note, a press on a message goes to the field, and the field has a red outline. The date is named as needed on every document. A PO at a loss is a warning, because it can be saved.
+**Unsaved work.** A challan, goods receipt, inspection request, debit note or letter with changes asks before an order or another document opens. Saving one document keeps the draft of another.
+**Date boxes.** Alt and the down arrow open the calendar.
+**Records in OneDrive.** When OneDrive makes two copies of the note of one PC, the later one counts also within the same second.
+**Records.** Their layout is not changed. docs/REVIEW-1.4.8.md answers each point of the review.
+
 ## 1.4.8, 30-Dec-2026: a Checks box on every order page
 
 **Checks.** Quotation, sales order, vendor quotation, vendor PO, proforma, tax invoice and credit note each have a Checks box, like PO Checks. It shows what is needed before saving (for a quotation, before sending), what is needed before issue, and what to check. The fields it names have a red outline. Click a message to go to its field.

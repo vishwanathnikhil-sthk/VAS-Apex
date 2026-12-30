@@ -27,7 +27,10 @@ async function leaveBillViewsOk(target) {
   }
   return true;
 }
-async function leaveAnyEditorOk() { return (await leaveEditorOk()) && (await leaveBillViewsOk('')); }
+async function leaveAnyEditorOk() {
+  for (const guard of LEAVE_GUARDS) if (!(await guard(''))) return false;      // a letter, a debit note, a cost sheet or a form of Apex
+  return (await leaveEditorOk()) && (await leaveBillViewsOk(''));
+}
 function billTabNote() {
   const e = BL.lastEditor;
   if (e === 'raedit' && BL.ra) return 'RA ' + (BL.ra.doc_no || 'draft');

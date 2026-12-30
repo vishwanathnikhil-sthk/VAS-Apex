@@ -1,5 +1,7 @@
 """Apex API: Sales orders, order PDF and attachments, masters.
 Part of class Api (main.py); moved from main.py in v5.2.2 without changes to behaviour."""
+from collections import Counter
+
 from api.base import (D, StorageError, gstin_or_fail, _b64decode, _valid_date, api_method, approvals, billing, calc, copy, date, q_status, re,
     file_in, datetime, folder_name, fy_folder, importer, insight, masters, now_iso, open_with_os, orders, os, safe_filename,
     series_mod, users, uuid, v43)  # noqa: F401
@@ -102,6 +104,8 @@ class OrdersMixin:
         if not str((o.get("customer") or {}).get("name") or "").strip():
             raise StorageError("Enter the customer name before saving the order.")
         gstin_or_fail(o.get("customer"), "Customer")
+        if wrong := billing.wrong_pct(o):
+            raise StorageError(wrong)
         disk = s.get_doc("orders", o["id"]) if o.get("id") else None
         if o.get("id"):
             if disk and disk.get("entity_id") != o.get("entity_id") and \
@@ -180,7 +184,8 @@ class OrdersMixin:
     def _order_free(self, o):
         """An order with live documents is not cancelled from under them: they are cancelled, credited or refunded first, or the order is closed."""
         live = {"invoice": ("Issued",), "ra_bill": ("Issued",), "vendor_po": ("Issued", "Accepted", "Partly delivered", "Delivered", "Closed"), "delivery_challan": ("Issued", "Delivered"), "goods_receipt": ("Recorded",)}
-        credited = {b.get("inv_id") for b in self._linked_docs().get(o["id"], []) if b.get("kind") == "credit_note" and b.get("status") == "Issued"}
+        notes = Counter(b.get("inv_id") for b in self._all_bills() if b.get("kind") == "credit_note" and b.get("status") == "Issued")
+        credited = {i for i, n in notes.items() if D(self._credit_left({"inv_id": i})) < n}      # in full; each note may have been rounded down by less than a rupee
         names = [d.get("doc_no") or "" for d in self._linked_docs().get(o["id"], []) if d.get("status") in live.get(d.get("kind"), ()) and d["id"] not in credited]
         names += [r.get("doc_no") or "" for r in self._all_receipts() if r.get("so_id") == o["id"] and r.get("status") != "Cancelled" and D(billing.receipt_balance(r, self._all_bills())) > 0]
         if names:
