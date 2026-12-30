@@ -243,7 +243,9 @@ def journal(con, user, f, rows):
 
 
 def reverse(con, user, eid, f):
-    why = text(f.get("reason"), "Reason", 200, need=True)
+    why, dated = text(f.get("reason"), "Reason", 200, need=True), day(f.get("dated") or today(), "Date")
+    if dated > today():
+        raise Problem("Date cannot be in the future.")
     with tx(con):
         e = one(con, "entries", eid, "entry")
         if e["kind"] != "journal" or e["reverses"]:
@@ -253,7 +255,7 @@ def reverse(con, user, eid, f):
                 raise Problem("A receipt or payment is recorded against this opening balance. Reverse that first.")
         if e["note"].startswith("Opening balances: ") and not can(user, "books.reopen"):
             raise Problem("Only the Owner can reverse opening balances.")
-        new = _undo(con, user, eid, day(f.get("dated") or today(), "Date"), f"Reversal of {e['number']}: {why}")
+        new = _undo(con, user, eid, dated, f"Reversal of {e['number']}: {why}")
         log(con, user, "entry", eid, "Reversed", why)
     return new
 

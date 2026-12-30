@@ -6,7 +6,7 @@ const ldClosed = r => LD.data.closed.includes(r.stage), ldLines = () => (S.init 
 const LD_CHIPS = [['', 'All'], ['mine', 'My Leads'], ['high', 'High Priority'], ['late', 'Next Action Overdue'], ['none', 'No Next Action'], ['idle', 'No Recent Activity']];
 const ldFits = { '': () => true, mine: r => r.owner === me().name, high: r => r.priority === 'High', late: r => r.overdue, none: r => !ldClosed(r) && !r.next_date, idle: r => r.idle >= LD.data.idle_days };
 const LD_SORT = { next: r => r.next_date || '9999', value: r => -num(r.est_value), priority: r => ({ High: 0, Medium: 1, Low: 2 })[r.priority] ?? 3, idle: r => -r.idle };
-const ldPri = r => r.priority ? `<span class="chip ldpri-${r.priority}">${r.priority}</span>` : '';
+const ldPri = r => r.priority ? `<span class="chip ldpri-${esc(r.priority)}">${esc(r.priority)}</span>` : '';
 const ldOpts = (list, cur, blank) => (blank ? `<option value="">${esc(blank)}</option>` : '') + list.map(x => { const [v, t] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`; }).join('');
 const ldKeep = (sel, html) => { const e = $(sel), v = e.value; e.innerHTML = html; e.value = v; if (e.selectedIndex < 0) e.selectedIndex = 0; };
 

@@ -327,7 +327,8 @@ def einvoice(con, v):
             stop.append(f"{who} needs a city and a 6-digit PIN code")
     if stop:
         raise Problem(". ".join(stop) + ". Correct it, then create the file again.")
-    inter, per = bool(v["igst"]), {}
+    rc = v["reverse_charge"]                                        # the bill states that tax and does not charge it: the file has it by item and in total, and not in the values
+    inter, per = bool(v["igst"]) or bool(rc) and co["gstin"][:2] != (c.get("pos") or c["state_code"]), {}
     for r in {x["gst_pct"] for x in rows}:
         same = {i: x["amount"] for i, x in enumerate(rows) if x["gst_pct"] == r}
         cg, _, ig, _ = gst([(sum(same.values()), r)], not inter)
@@ -347,21 +348,27 @@ def einvoice(con, v):
         q = to_dec(x["qty"]) or D100 / D100
         items.append({"SlNo": str(i + 1), "PrdDesc": re.sub(r"\s+", " ", x["descr"])[:300], "IsServc": "Y" if x["hsn"].startswith("99") else "N", "HsnCd": x["hsn"], "Qty": float(q.quantize(to_dec("0.001"), ROUND_HALF_UP)), "Unit": UQC.get(x["unit"].lower(), "OTH"),
                       "UnitPrice": float((to_dec(x["amount"]) / 100 / q).quantize(to_dec("0.001"), ROUND_HALF_UP)), "TotAmt": _rs(x["amount"]), "Discount": 0, "AssAmt": _rs(x["amount"]), "GstRt": float(to_dec(x["gst_pct"])), "IgstAmt": _rs(ig), "CgstAmt": _rs(cg), "SgstAmt": _rs(cg),
-                      "TotItemVal": _rs(x["amount"] + ig + 2 * cg)})
-    out = {"Version": "1.1", "TranDtls": {"TaxSch": "GST", "SupTyp": "B2B", "RegRev": "Y" if v["reverse_charge"] else "N", "IgstOnIntra": "N"},
+                      "TotItemVal": _rs(x["amount"] + (0 if rc else ig + 2 * cg))})
+    cgst, igst = (sum(per[i][k] for i in per) for k in (0, 1)) if rc else (v["cgst"], v["igst"])
+    out = {"Version": "1.1", "TranDtls": {"TaxSch": "GST", "SupTyp": "B2B", "RegRev": "Y" if rc else "N", "IgstOnIntra": "N"},
            "DocDtls": {"Typ": "INV" if v["kind"] == "Invoice" else "CRN", "No": v["number"], "Dt": D(v["dated"]).strftime("%d/%m/%Y")},
            "SellerDtls": {"Gstin": co["gstin"], "LglNm": co["name"][:100], **addr(co["address"]), "Loc": co["city"][:50], "Pin": int(co["pin"]), "Stcd": co["gstin"][:2]},
            "BuyerDtls": {"Gstin": c["gstin"], "LglNm": c["name"][:100], "Pos": c["pos"], **addr(c["address"]), "Loc": c["city"][:50], "Pin": int(c["pin"]), "Stcd": c["gstin"][:2]},
            "ItemList": items,
-           "ValDtls": {"AssVal": _rs(v["taxable"]), "CgstVal": _rs(v["cgst"]), "SgstVal": _rs(v["sgst"]), "IgstVal": _rs(v["igst"]), "Discount": 0, "OthChrg": 0, "RndOffAmt": _rs(v["round_off"]), "TotInvVal": _rs(v["grand"])}}
+           "ValDtls": {"AssVal": _rs(v["taxable"]), "CgstVal": _rs(cgst), "SgstVal": _rs(cgst if rc else v["sgst"]), "IgstVal": _rs(igst), "Discount": 0, "OthChrg": 0, "RndOffAmt": _rs(v["round_off"]), "TotInvVal": _rs(v["grand"])}}
     if v["against_id"]:
         a = one(con, "invoices", v["against_id"], "invoice")
         out["RefDtls"] = {"PrecDocDtls": [{"InvNo": a["number"], "InvDt": D(a["dated"]).strftime("%d/%m/%Y")}]}
     return [out]
 
 
+REPLY = 2_000_000                                                  # bytes of an answer file; the pages read one more, so that a longer one is known
+
+
 def read_reply(con, user, vid, raw, keep=True):
     """Takes the portal's answer file and keeps the invoice's reference number and signed QR code. With keep=False it only checks and returns them."""
+    if len(raw) > REPLY:
+        raise Problem("This file is too large to be the portal's answer for one invoice.")
     try:
         d = json.loads(raw.decode("utf-8-sig"))
     except (ValueError, UnicodeDecodeError):
@@ -465,8 +472,9 @@ def advance_left(con, side, party_id):
     return (-v if side == "Receipt" else v) - used
 
 
-def save_money(con, user, side, f, docs, spends=()):
-    """docs: [(kind, id, rupees)] being settled. spends: [{account, line, project_id, amount}] for payments that are not to a vendor."""
+def save_money(con, user, side, f, docs, spends=(), check=None):
+    """docs: [(kind, id, rupees)] being settled. spends: [{account, line, project_id, amount}] for payments that are not to a vendor.
+    check(): asked while nobody else can save; it raises when this must not be entered."""
     pk, kinds, _ = SIDES[side]
     dated = day(f.get("dated"), "Date")
     if dated > today():
@@ -479,6 +487,8 @@ def save_money(con, user, side, f, docs, spends=()):
     ref, note = text(f.get("ref"), "Reference", 60, need=mode != "Cash" and amount > 0), text(f.get("note"), "Note", 300)
     with tx(con):
         books.open_day(con, dated)
+        if check:
+            check()
         rows, project = [], as_id(f["project_id"], "Project") if f.get("project_id") else None
         if spends:
             party, pname = None, note

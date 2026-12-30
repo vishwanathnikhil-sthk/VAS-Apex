@@ -412,7 +412,8 @@ $('#mFile').onchange = async () => {
   const h = +$('#miHdr').value, m = $$('#miTbl select').map(s => s.value);   // the closed dialog keeps its content
   if (!m.some(Boolean)) return toast('Select at least one column', true);
   const res = await call('master_import_apply', kind, h, m);
-  toast(`Imported: ${res.added} added, ${res.updated} updated`); loadMasters();
+  toast(`Imported: ${res.added} added, ${res.updated} updated${res.skipped ? `, ${res.skipped} not imported` : ''}`, !!res.skipped); loadMasters();
+  if (res.skipped) dialog('Rows Not Imported', `<ul>${res.problems.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${res.skipped > res.problems.length ? `<p class="small muted">And ${res.skipped - res.problems.length} more.</p>` : ''}`, [{ label: 'Close', cls: 'primary', value: true }]);
 };
 
 /* ================================================================== NUMBER SERIES (Settings) */

@@ -21,6 +21,7 @@ import json
 import logging
 import os
 import random
+import re
 import secrets
 import shutil
 import sqlite3
@@ -39,6 +40,7 @@ from apex.db import Problem
 LOG = logging.getLogger("apex.shared")
 CARD, GUIDE = "Apex Office.json", "READ ME - Apex records.txt"
 EVERY, RARELY, BEAT, KEPT = 180, 900, 300, 10         # seconds between two sendings, the same for large records, between two signs of life, and files kept
+PC, PACK = re.compile(r"[0-9a-f]{16}"), re.compile(r"apex-\d{6,}-\d{6,}-[0-9a-f]{16}\.zip")      # the key of a PC, and the name of a file in Records
 ARRIVE = 180                                          # seconds to wait for a file that OneDrive is still bringing
 QUIET = {"users": {"fails", "locked_until", "last_seen"}, "pcs": {"seen_at"}}      # who looked in is not work: it is not sent for its own sake
 WORDS = """APEX - RECORDS OF THE OFFICE
@@ -316,6 +318,9 @@ def join(folder, data):
     return {"use": "shared", "folder": str(folder), "pc": me}
 
 
+HELD = "The records are in OneDrive, but a photo or PDF could not be put there. It may be open in another program. It is saved on this PC: close that program, then open Apex on this PC again to send it."
+
+
 def _own(data):
     """What this PC wrote down about its last turn, or nothing."""
     try:
@@ -391,6 +396,8 @@ class Shared:
         try:
             if t["apex"] != 1:
                 raise Problem("This folder was used by a newer version of Apex. Please use the newer version.")
+            if not PC.fullmatch(t["pc"]) or not all(PACK.fullmatch(x["name"]) for x in t["files"]):      # they become the names of files
+                raise ValueError("a name that Apex does not give")
             return {**t, "epoch": int(t["epoch"]), "n": int(t["n"]), "pc": str(t["pc"]), "open": bool(t["open"]), "line": [list(x) for x in t["line"]], "files": [dict(x) for x in t["files"]]}
         except (KeyError, TypeError, ValueError) as e:
             raise OSError(f"{f.name} is damaged") from e
@@ -781,7 +788,7 @@ class Shared:
                 if clean or not self.unsent:
                     self.mine = {**self.mine, "open": False, "at": _now()}
                 self._say()
-                return ""
+                return HELD if clean and self.unsent_papers and not self.lost else ""
             except Exception:                                  # whatever it is, the person must hear of it
                 LOG.exception("The turn could not be ended")
                 with contextlib.suppress(OSError):
@@ -834,7 +841,7 @@ def _same(path, x):
 
 def _inside(rel):
     p = Path(str(rel))
-    return not p.is_absolute() and ".." not in p.parts and "\\" not in str(rel) and ":" not in str(rel) and p.parts[:1] in (("files",), ("business",))
+    return not p.is_absolute() and ".." not in p.parts and "\\" not in str(rel) and ":" not in str(rel) and "\0" not in str(rel) and len(p.parts) > 1 and p.parts[0] in ("files", "business")
 
 
 def _mark(data):

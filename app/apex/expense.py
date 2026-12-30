@@ -87,11 +87,10 @@ def pay_now(con, user, pid, f):
     room = 300 - len(_bill_of(v))                                  # the note of the payment holds both
     if len(v["note"]) > room:
         raise Problem(f"Purpose is too long. With this payee and bill number, the limit is {room} characters.")
-    _once(con, v)
     acct = str(f.get("paid_by") or "").removeprefix("acct:")
     mode = "Cash" if acct == str(books.CASH) else f.get("mode")
     return bill.save_money(con, user, "Payment", {"dated": v["dated"], "account": acct, "mode": mode, "amount": f.get("amount"), "ref": f.get("ref"), "note": v["note"] + _bill_of(v)}, [],
-                           [{"account": v["account"], "line": v["line"], "project_id": pid, "amount": f.get("amount")}])
+                           [{"account": v["account"], "line": v["line"], "project_id": pid, "amount": f.get("amount")}], lambda: _once(con, v))
 
 
 def may_decide(user, x):

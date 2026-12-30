@@ -202,7 +202,7 @@ window.apexShown = path => {
   if (S.view !== 'apex') return;
   const f = $('#apexFrame'); if (f.contentDocument && f.contentDocument.querySelector('[data-go]')) return;       // a doorway, not a page
   AX.path = path; const t = axTabOf(path); if (t !== AX.tab) { AX.tab = t; renderNav(); }
-  const tree = V5.tree || v5Tree(), w = v5Where(tree), x = w && tree.find(y => y.m.g === w.m), c = f.contentDocument.querySelector('.crumb');
+  const tree = V5.tree || v5Tree(), w = v5Where(tree), x = w && tree.find(y => y.m.g === w.m), c = f.contentDocument?.querySelector('.crumb');
   if (c) c.textContent = x ? `${x.m.name} › ${x.groups[w.g].name}` : 'Home › My workspace';
 };
 
@@ -246,7 +246,7 @@ function axRecord() {                // [kind:id, its name, the customer or vend
   const name = d => [d.doc_no || d.quote_no || 'Draft', (d.customer || d.vendor || {}).name || d.company || ''];
   if (S.view === 'orderview' && DD.ov) return ['order:' + DD.ov.order.id, ...name(DD.ov.order)];
   if (S.view === 'letteredit' && LT.d && LT.d.id) return ['letter:' + LT.d.id, LT.d.doc_no || 'Letter', (LT.d.to || {}).org || (LT.d.to || {}).name || ''];
-  if (S.view === 'apex') { const m = /^\/projects\/\d+/.exec(AX.path || ''), h = m && $('#apexFrame').contentDocument.querySelector('h1'); return m ? [m[0], h ? h.textContent : 'Project', ''] : null; }
+  if (S.view === 'apex') { const m = /^\/projects\/\d+/.exec(AX.path || ''), h = m && $('#apexFrame').contentDocument?.querySelector('h1'); return m ? [m[0], h ? h.textContent : 'Project', ''] : null; }
   const w = lockWant(), kind = w && AX_REF[w.kind]; if (!kind || !/^[0-9a-f]{32}$/.test(w.id)) return null;
   return [`${kind}:${w.id}`, ...name(S.view === 'editor' ? S.q : S.view === 'raedit' ? BL.ra : S.view === 'rcedit' ? BL.rc : LK_MORE[S.view][2]())];
 }

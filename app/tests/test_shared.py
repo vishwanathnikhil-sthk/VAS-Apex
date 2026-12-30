@@ -1462,3 +1462,67 @@ def test_f23_what_went_wrong_is_what_the_person_sees(desk, two, monkeypatch):
     monkeypatch.setattr(Shared, "look", lambda s: real(s) if not n and not n.append(1) else (_ for _ in ()).throw(Problem("The folder cannot be read.")))
     with pytest.raises(Trouble, match="The disk is full"):
         desk._shared(a.conf)
+
+
+# ------------------------------------------------------------------ the outside review of 1.4.4 (docs/REVIEW-1.4.4.md)
+@pytest.mark.parametrize("wrong", [{"pc": "../../x"}, {"pc": "A" * 16}, {"pc": None}, {"files": [{"name": "../../../secret.zip"}]}, {"files": [{"name": "/etc/passwd"}]}, {"files": [{"name": "apex-000001-000001-" + "z" * 16 + ".zip"}]}, {"files": [{}]}])
+def test_r02_a_turn_that_names_a_file_elsewhere_is_damaged(two, wrong):
+    a, _ = two
+    a.close()
+    f = next((a.drive / "Turns").glob("*.json"))
+    t = json.loads(f.read_text(encoding="utf-8"))
+    assert Shared._turn_of(f)["pc"] == t["pc"]
+    if "files" in wrong:
+        wrong = {"files": [{**t["files"][0], **wrong["files"][0]}] if wrong["files"][0] else [{}]}
+    f.write_text(json.dumps({**t, **wrong}), encoding="utf-8")
+    with pytest.raises(OSError, match="is damaged"):
+        Shared._turn_of(f)
+
+
+def test_r04_a_paper_that_could_not_be_sent_is_told_at_the_end(two, monkeypatch):
+    a, b = two
+    sha = a.paper("a paper")
+    real = shared._put
+
+    def put(path, a_=None, words=None):
+        if str(path).endswith(sha):
+            raise PermissionError(13, "in use")
+        return real(path, a_, words)
+    with monkeypatch.context() as m:
+        m.setattr(shared, "_put", put)
+        words = a.close()
+    assert "could not be put there" in words and "Apex on this PC again" in words
+    bring(a.drive, b.drive)
+    b.join()
+    b.open()
+    b.s.send()
+    assert b.has() == {"First"} and b.s.status()["waiting"] == 1, "the other PC goes on, and knows that one is missing"
+    b.close()
+    bring(b.drive, a.drive)
+    a.open()
+    a.s.send()
+    assert a.close() == "" and files.where(a.drive, sha).exists(), "it is sent when this PC is opened again"
+
+
+def test_r25_only_a_file_inside_the_two_folders_is_a_paper():
+    for bad in ("files", "business", "files/", "files/a\0b", ""):
+        assert not shared._inside(bad), bad
+    assert shared._inside("files/ab")
+
+
+def test_r27_a_link_in_the_papers_goes_nowhere_else(two, tmp_path):
+    a, _ = two
+    outside = tmp_path / "outside.pdf"
+    outside.write_bytes(b"mine")
+    folder = a.data / "business" / "pdf"
+    folder.mkdir(parents=True, exist_ok=True)
+    try:
+        (folder / "link.pdf").symlink_to(outside)
+    except OSError:
+        pytest.skip("this PC makes no links")
+    records = a.s.db
+    kept = backup.make(records, tmp_path / "copies", "manual")
+    assert not any(x[0].endswith("link.pdf") for x in a.s._papers()), "it is not sent"
+    a.close()
+    backup.restore(kept, records)
+    assert outside.read_bytes() == b"mine" and (folder / "link.pdf").is_symlink(), "the link moves, and what it names stays"

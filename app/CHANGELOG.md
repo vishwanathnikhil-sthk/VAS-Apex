@@ -1,5 +1,13 @@
 # What's new in Apex
 
+## 1.4.5, 30-Dec-2026: corrections from an outside review
+
+**E-invoice under reverse charge.** The file states the tax for each item and in total, and leaves it out of the values. A customer in another state has IGST. Try the first such file on the portal's trial site.
+**Import of customers, vendors and products.** Each row is checked like one that is typed. Rows that are left out are listed with the reason, and what a colleague saves meanwhile stays.
+**Notes on a customer.** Customers whose long names begin alike, or whose names are in another script, no longer share their notes.
+**Records in OneDrive.** When Apex closes and a photo or PDF could not be sent, it says so.
+**Small ones.** Two people cannot pay the same bill at the same moment. A journal cannot be reversed on a day to come. The same product at two costs keeps both in a quotation. The layout of the records is not changed. docs/REVIEW-1.4.4.md answers each point of the review.
+
 ## 1.4.4, 30-Dec-2026: corrections from an outside review
 
 **TDS on goods.** Only the Owner or an Admin can set whether TDS on purchase of goods applies. It is one setting for the whole company.

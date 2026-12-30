@@ -328,6 +328,9 @@ def conflict_groups(folder_path):
         did = d.get("id") if isinstance(d, dict) else None
         if not did:
             continue
+        if not isinstance(did, str):                             # damaged: it is listed, and does not stop the list
+            by_id.setdefault("?" + fn, []).append({"file": fn, "unreadable": True})
+            continue
         by_id.setdefault(did, []).append({"file": fn, "version": d.get("version", 0), "updated_by": d.get("updated_by", ""),
                                           "updated_at": d.get("updated_at", ""), "status": d.get("status", ""),
                                           "doc_no": d.get("doc_no") or d.get("quote_no") or d.get("name") or d.get("desc") or "",

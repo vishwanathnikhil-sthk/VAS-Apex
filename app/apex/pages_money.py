@@ -193,7 +193,7 @@ def add(app):  # noqa: C901 - one flat list of routes
             f = request.files.get("file")
             if not f or not f.filename:
                 raise Problem("Choose the file you downloaded from the portal.")
-            return bill.read_reply(con(), g.user, rid, f.read(2_000_000))
+            return bill.read_reply(con(), g.user, rid, f.read(bill.REPLY + 1))
         return act(go, "The invoice reference number and QR code are saved, and print on the invoice.", url_for("invoice", rid=rid))
 
     # ---------------- receipts and payments

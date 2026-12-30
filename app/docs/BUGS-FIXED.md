@@ -1,3 +1,20 @@
+# Corrected in 1.4.5
+
+These come from an outside review of 1.4.4. `docs/REVIEW-1.4.4.md` answers each of its 31 points, also those that were not a fault. The tests are in `tests/test_review_144.py` and at the end of `tests/test_shared.py`.
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 1 | E-invoice file (R-01) | Under reverse charge the items had tax and the totals had none, and a customer in another state got CGST and SGST | The items and totals agree, and the place of supply decides |
+| 2 | Records in OneDrive (R-04) | Nobody was told at the end that a photo or PDF could not be sent | The person is told |
+| 3 | Expenses (R-07) | Two people could pay the same bill at the same moment | The second one is refused |
+| 4 | Notes on a customer (R-10) | Customers with long names that begin alike, or with names in another script, shared their notes | Each has their own |
+| 5 | Import of a list (R-11) | A row was not checked, and could write over what a colleague had just saved | It is checked, and listed when it is left out |
+| 6 | Journals (R-14) | A reversal could have a date to come | Refused |
+| 7 | Quotations (R-23) | The same product at two costs got one cost for both when a person who does not see costs saved it | Both stay |
+| 8 | Pages (R-17, R-18, R-29) | A page could lose what it was to show, a long answer file was cut, and the window failed when Apex had stopped | Corrected |
+| 9 | Challans, zip of PDFs, copies of documents (R-19, R-20, R-24) | A sent challan took new particulars, two PDFs in a zip had one name, and a damaged document stopped the list | Corrected |
+| 10 | Checks (R-02, R-13, R-21, R-25, R-28) | No harm was found | Stricter |
+
 # Corrected in 1.4.4
 
 These come from an outside review of 1.4.3. `docs/REVIEW-1.4.3.md` answers each of its 26 points, also those that were not a fault. The tests are in `tests/test_review_143.py` and at the end of `tests/test_shared.py`.
