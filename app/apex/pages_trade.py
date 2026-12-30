@@ -48,13 +48,8 @@ def service_line_missing(name, args, api):
     if name.startswith("save_") and any(isinstance(x, dict) and x.get("sline") not in (None, "", *LINES) for x in [d, *(d["items"] if isinstance(d.get("items"), list) else [])]):
         return "That service line is not in the list. Select it again."
     if name == "save_order" or (name == "save_bill" and args[0] in ("invoice", "ra_bill") and not d.get("so_id")):
-        rows, sec, bare = [x for x in d.get("items") or [] if isinstance(x, dict)] if isinstance(d.get("items"), list) else [], "", False
-        for x in rows:
-            if x.get("type") == "section":
-                sec = x.get("sline") or ""
-            elif not (x.get("sline") or sec or d.get("sline")):
-                bare = True
-        if bare and str(d.get("sline")) not in LINES:
+        from core import formchecks
+        if formchecks.no_service_line({**d, "items": [x for x in d["items"] if isinstance(x, dict)] if isinstance(d.get("items"), list) else []}):
             return "Choose the service line at the top. The accounts and the project are kept by service line."
     if name == "save_vendor_bill" and not d.get("po_id") and not d.get("so_id") and d.get("status") not in ("Booked", "Cancelled") and not d.get("cost_account"):
         return "This bill has no vendor PO. Select the account head for posting."

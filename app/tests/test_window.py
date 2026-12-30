@@ -332,3 +332,26 @@ def test_a_part_of_a_discount_is_said_and_a_typed_one_is_whole(server, browser):
     assert g.evaluate("['0.57', '1.00', '90', '0.999', '12345.12340', ''].map(rateText)") == ["0.57", "1.00", "90.00", "0.999", "12,345.1234", "0.00"]
     assert not g.faults, g.faults
     g.context.close()
+
+
+def test_the_checks_box_marks_what_is_needed_before_saving(server, browser):
+    g = enter(browser)
+    vendor = "ensureVendors().then(() => call('new_vendor_doc', '%s')).then(d => loadVendor('%s', d, false))"
+    bill = "call('new_bill', '%s').then(d => loadBill('%s', d, false, 'Test'))"
+    for title, new in (("Sales Order Checks", "newOrder()"), ("PO Checks", vendor % ("vendor_po", "po")), ("Quotation Checks", "newQuote()"), ("Vendor Quotation Checks", vendor % ("vendor_quote", "vq")),
+                       ("Proforma Checks", bill % ("proforma", "pi")), ("Invoice Checks", bill % ("invoice", "inv"))):
+        g.evaluate(new)
+        g.wait_for_function("t => $('#checksTitle').textContent === t && $('#docChecks').textContent.includes('Needed before saving')", arg=title)
+        assert g.evaluate("$$('.needed').map(e => e.id)") == ["c_name"], title
+        g.fill("#c_name", "Trial Hotels")
+        g.wait_for_function("() => $('#docChecks').textContent.includes('Nothing is needed before saving') && !$('.needed')")
+    g.evaluate("newOrder().then(() => { S.q.items = [{ type: 'item', desc: 'Panel', hsn: '8531', qty: '1', unit: 'Nos', rate: '100', gst_pct: '18' }]; renderItems(); recalc(); })")
+    g.wait_for_selector("#q_sline.needed")
+    g.select_option("#q_sline", "it")
+    g.wait_for_function("() => !$('#q_sline').classList.contains('needed')")
+    g.fill("#c_gstin", "36ABCDE1234F1Z9")
+    g.wait_for_selector("#c_gstin.needed")
+    g.click("#docChecks [data-check] >> text=GSTIN")
+    g.wait_for_timeout(700)
+    assert g.evaluate("document.activeElement.id") == "c_gstin" and not g.faults, g.faults
+    g.context.close()

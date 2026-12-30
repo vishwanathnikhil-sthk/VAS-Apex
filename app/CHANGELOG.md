@@ -1,5 +1,11 @@
 # What's new in Apex
 
+## 1.4.8, 30-Dec-2026: a Checks box on every order page
+
+**Checks.** Quotation, sales order, vendor quotation, vendor PO, proforma, tax invoice and credit note each have a Checks box, like PO Checks. It shows what is needed before saving, what is needed before issue, and what to check. The fields it names have a red outline. Click a message to go to its field.
+**PO Checks.** The table of margin and quantity stays as it was.
+**Records.** Their layout is not changed.
+
 ## 1.4.7, 30-Dec-2026: discounts when a document is made from another
 
 **Discount in rupees on an order.** Each bill of the order has its part of the discount, and all bills together have it once. Each bill had the whole discount until now. Look once at orders that have such a discount and are billed in part: their next bill gets only what is left of it.

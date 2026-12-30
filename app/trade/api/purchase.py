@@ -2,6 +2,7 @@
 Part of class Api (main.py); moved from main.py in v5.2.2 without changes to behaviour."""
 from api.base import (D, StorageError, gstin_or_fail, _b64decode, _pdf_date, _valid_date, api_method, approvals, calc, copy, date, datetime,
     file_in, folder_name, fy_folder, masters, now_iso, open_with_os, orders, os, purchase, re, safe_filename, users, uuid)  # noqa: F401
+from core import formchecks
 
 
 class PurchaseMixin:
@@ -319,6 +320,43 @@ class PurchaseMixin:
                 res["warnings"].append({"level": "warn", "msg": f"Vendor quotation {vq.get('doc_no')} expired on "
                                                                 f"{vq['valid_until']}: confirm the rates."})
         return res
+
+    @api_method
+    def document_checks(self, kind, d):
+        """The Checks box of the editor: what is needed before saving, before issue, and what to look at. kind: as on screen (ui, S.kind)."""
+        d = copy.deepcopy(d)
+        if kind in ("vq", "po"):
+            d = self._as_vendor_doc(d)
+            out, lines = formchecks.needed(kind, d), {}
+            if wrong := purchase.clean_work(d) if kind == "po" else "":
+                out.append({"level": "error", "msg": wrong, "field": "retention_pct"})
+            if kind == "po":
+                r = type(self).vendor_po_checks(self, d)
+                if not r["ok"]:
+                    raise StorageError(r["error"])
+                out += [w for w in r["data"]["warnings"] if not w.get("party")]
+                lines = r["data"]["lines"]
+            return {"warnings": out, "lines": lines}
+        if kind not in ("quote", "so", "pi", "inv", "cn"):
+            raise StorageError("Unknown document type")
+        out = formchecks.needed(kind, d)
+        if kind in ("inv", "cn"):
+            what = {"inv": "invoice", "cn": "credit_note"}[kind]
+            d["kind"] = what
+            self._bill_totals(d)
+            try:
+                if kind == "inv":
+                    self._check_advances(d)
+                elif d.get("inv_id"):
+                    self._check_credit(d)
+            except StorageError as e:
+                out.append({"level": "error", "msg": str(e), "field": ""})
+            r = type(self).bill_checks(self, what, d)
+            if not r["ok"]:
+                raise StorageError(r["error"])
+            out += [{"level": "issue", "msg": m, "field": ""} for m in r["data"]["errors"] if m != "Customer name is missing."]
+            out += [{"level": "warn", "msg": m, "field": ""} for m in r["data"]["warnings"]]
+        return {"warnings": out, "lines": {}}
 
     # ---------------- purchase order / work order PDF
     def _po_pdf_doc(self, d):

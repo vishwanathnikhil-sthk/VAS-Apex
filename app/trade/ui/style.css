@@ -2117,3 +2117,7 @@ body.v5bar-in .appbar{animation:v5barIn .45s .55s both}
 @keyframes v5barIn{from{opacity:0}}
 .v5all{margin-top:10px;color:var(--on-variant);font-size:var(--fs-13)}
 .ppgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px 22px}
+/* the Checks box: what is needed before saving is marked on the document too */
+.ckh{margin:10px 0 4px;font-size:var(--fs-12_5)}
+#docChecks .link{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.needed{border-color:var(--err)!important;box-shadow:0 0 0 1px var(--err)}

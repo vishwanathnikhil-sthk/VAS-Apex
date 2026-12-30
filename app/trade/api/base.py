@@ -152,7 +152,7 @@ NEED = {
                                "attach_vendor_file", "remove_vendor_file", "restore_vendor_file")},
     "set_vendor_status": (_vk, "I"),
     **{k: ("vq", "V") for k in ("compare_vendor_quotes", "order_lines_for_purchase")},
-    **{k: ("po", "V") for k in ("vendor_po_checks",)},
+    **{k: ("po", "V") for k in ("vendor_po_checks",)}, "document_checks": (_lk, "V"),
     **{k: ("po", "E") for k in ("po_from_vendor_quote", "amend_vendor_po", "create_pos_from_award")},
     "export_vendor_po_pdf": ("po", "I"),
     **{k: (_bk, "V") for k in ("list_bills", "get_bill", "bill_checks")},

@@ -1,4 +1,4 @@
-APEX 1.4.7 - how to set it up
+APEX 1.4.8 - how to set it up
 
 Apex is a program for Windows 10 and 11. For a Mac, read README-MAC.txt. It opens in its own window. Nothing is on the web, and no browser is used.
 One PC is the main PC and keeps the records. Every other PC runs the same program and joins it over the office network.
@@ -10,7 +10,7 @@ Already using 0.3.0? Read "To get a newer version later". Using 0.1.0 or 0.2.0? 
 THE MAIN PC (about 10 minutes)
 
  1. Choose a PC that stays on during working hours. Use the same Windows user on it every day.
- 2. Right-click Apex.zip, choose Extract All, and extract it to C:\Apex 1.4.7. Do not run it from inside the zip.
+ 2. Right-click Apex.zip, choose Extract All, and extract it to C:\Apex 1.4.8. Do not run it from inside the zip.
  3. Open the Apex folder in it and double-click Apex.
     If Windows says "Windows protected your PC", press More info, then Run anyway. Apex is not signed yet, so Windows asks once.
  4. Press Keep The Records Here.
@@ -44,7 +44,7 @@ The records can be in a OneDrive folder that every PC has. Then no PC has to sta
 
 Set it up in this order:
 
- 1. On every PC: extract version 1.4.7, and check that OneDrive is running and signed in.
+ 1. On every PC: extract version 1.4.8, and check that OneDrive is running and signed in.
  2. On the main PC: press Back Up Now in Apex. Then close Apex on every other PC.
  3. On the main PC: double-click Apex Setup, press Records In OneDrive, check the folder, and press Move The Records To OneDrive.
     Press Yes when Windows asks about the network. The network must be Private in Windows, as above.
