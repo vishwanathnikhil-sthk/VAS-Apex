@@ -626,7 +626,8 @@ class BillingMixin:
     def _voucher_stays(self, old, new):
         """A GST receipt voucher is a tax document: what it states does not change after it has its number."""
         say = lambda r: (r.get("date"), D(r.get("amount")), sorted((a.get("doc_id"), D(a.get("amount"))) for a in r.get("allocations") or []), billing.party_name_key((r.get("customer") or {}).get("name")),  # noqa: E731
-                         *(D((r.get("advance") or {}).get(k)) for k in ("service_pct", "gst_pct")), (r.get("advance") or {}).get("type") or "")
+                         *(D((r.get("advance") or {}).get(k)) for k in ("service_pct", "gst_pct")), (r.get("advance") or {}).get("type") or "", str((r.get("advance") or {}).get("sac") or "").strip(), r.get("entity_id") or "",
+                         *(str((r.get("customer") or {}).get(k) or "").strip().upper() for k in ("gstin", "state_code")))
         if say(old) != say(new):
             raise StorageError(f"GST receipt voucher {old['rv_no']} is issued for this receipt, so its date, customer, amounts and advance cannot be changed. Cancel the receipt with a reason and record it again.")
 
@@ -811,20 +812,21 @@ class BillingMixin:
         name = billing.party_name_key(customer)
         if not name:                                             # no name yet: nobody's bills, and not those of records without a name
             return {"bills": [], "orders": [], "proformas": []}
-        rec = [r for r in self._all_receipts() if r.get("id") != receipt_id]
-        rows = billing.receivables(self._all_bills(), rec)
+        who = {**self._known_customer(customer), "name": customer}
+        same = lambda d: billing.party_name_key((d.get("customer") or {}).get("name")) == name or billing.same_party(d.get("customer"), who)      # by its GSTIN too, as its advances are  # noqa: E731
+        rec, bills = [r for r in self._all_receipts() if r.get("id") != receipt_id], self._all_bills()
+        rows, theirs = billing.receivables(bills, rec), {b["id"] for b in bills if same(b)}
         mine = self._store.get_doc("payments", receipt_id) if receipt_id else None
         mine_ids = {a.get("doc_id") for a in (mine or {}).get("allocations") or []}
-        out = [r for r in rows if billing.party_name_key(r["customer"]) == name and (D(r["balance"]) > 0 or r["id"] in mine_ids)]
+        out = [r for r in rows if r["id"] in theirs and (D(r["balance"]) > 0 or r["id"] in mine_ids)]
         out.sort(key=lambda r: (r["date"], r["doc_no"]))
         orders_ = [{"id": o["id"], "doc_no": o.get("doc_no") or "", "subject": o.get("subject") or ""}
                    for o in self._store.load_docs("orders", None)[0]
-                   if billing.party_name_key((o.get("customer") or {}).get("name")) == name and
-                   o.get("status") != "Cancelled"]
+                   if same(o) and o.get("status") != "Cancelled"]
         pis = [{"id": p["id"], "doc_no": p.get("doc_no") or "", "so_id": p.get("so_id") or "",
                 "advance": str(billing.advance_payable(p, (p.get("totals") or {}).get("grand_total") or 0))}
                for p in self._store.load_docs("proforma", None)[0]
-               if billing.party_name_key((p.get("customer") or {}).get("name")) == name and p.get("status") != "Cancelled"]
+               if same(p) and p.get("status") != "Cancelled"]
         return {"bills": out, "orders": orders_, "proformas": pis}
 
     def _save_receipt(self, r, expected_version=None, force=False):
@@ -890,7 +892,8 @@ class BillingMixin:
             if v and (not re.fullmatch(r"\d{1,3}(\.\d{1,2})?", v) or D(v) > 100):
                 raise StorageError(f"{label}: a number from 0 to 100.")
         r["advance"] = adv
-        if disk and disk.get("rv_no"):
+        voucher = bool(disk and disk.get("rv_no"))
+        if voucher:
             self._voucher_stays(disk, r)
         if r.get("id") and disk:
             self._advance_stays(disk, r, "changed like this")
@@ -903,11 +906,14 @@ class BillingMixin:
             if o:
                 r["so_no"] = o.get("doc_no") or ""
                 r["entity_id"] = o.get("entity_id")
-                if not (r.get("customer") or {}).get("gstin"):
+                if not voucher and not (r.get("customer") or {}).get("gstin"):
                     r["customer"] = copy.deepcopy(o.get("customer") or r["customer"])
-        if not (r["customer"].get("gstin") or r["customer"].get("state_code")):      # the state decides between CGST with SGST and IGST on an advance
+        if not voucher and not (r["customer"].get("gstin") or r["customer"].get("state_code")):      # the state decides between CGST with SGST and IGST on an advance
             r["customer"] = {**self._known_customer(r["customer"]["name"]), **{k: v for k, v in r["customer"].items() if v}}
         r["tax_mode"] = self._tax_mode(r)
+        if voucher:                                              # the sales order linked now may be of another company
+            self._voucher_stays(disk, r)
+            r["tax_mode"] = disk.get("tax_mode") or r["tax_mode"]
         self._store_guard("payments", "save", r, disk)           # a closed month refuses here, before a number is used
         if not r.get("doc_no"):
             r["doc_no"] = self._allocate("receipt", r.get("entity_id"), r.get("date") or date.today().isoformat())

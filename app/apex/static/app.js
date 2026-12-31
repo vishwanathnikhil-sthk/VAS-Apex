@@ -50,8 +50,9 @@
   document.addEventListener("submit", (e) => {
     const f = e.target;
     if (f.dataset.sent) { e.preventDefault(); return; }
-    if (f.method === "post") { f.dataset.sent = "1"; setTimeout(() => { delete f.dataset.sent; }, 4000); }
+    if (f.method === "post" && !e.defaultPrevented) { f.dataset.sent = "1"; setTimeout(() => { delete f.dataset.sent; }, 60000); }      // until the next page is here; a minute at most, for a press on Stop
   });
+  window.addEventListener("pageshow", (e) => { if (e.persisted) document.querySelectorAll("form[data-sent]").forEach((f) => { delete f.dataset.sent; }); });
   /* warn before leaving a form that was changed */
   let dirty = false;
   document.querySelectorAll("form[data-guard]").forEach((f) => { f.addEventListener("input", () => { dirty = true; }); f.addEventListener("submit", () => { dirty = false; }); });
@@ -66,6 +67,7 @@
       if (v.length < 15) { say.textContent = v.length + " of 15 characters"; return; }
       try {
         const r = await (await fetch("/gstin?v=" + encodeURIComponent(v))).json();
+        if (g.value.trim() !== v) return;                          // typed again meanwhile
         say.textContent = r.ok ? "Valid, " + r.message : r.message;
         g.setAttribute("aria-invalid", String(!r.ok));
         if (r.ok && state) state.value = r.state_code;

@@ -197,7 +197,7 @@ def sales_register(data, p):
                    "taxable": str(D(v["taxable"]) if v else 0), "cgst": "0" if inter else str(half),
                    "sgst": "0" if inter else str(tax - half), "igst": str(tax) if inter else "0",
                    "total": str(D(v["advance"]) if v else 0),
-                   "status": "" if v else "CANCELLED", "_open": ("receipt", r["id"])})
+                   "status": "CANCELLED" if r.get("status") == "Cancelled" else "" if v else "Adjusted", "_open": ("receipt", r["id"])})
     cols = [_col("type", "Type"), _col("doc_no", "Number"), _col("date", "Date", "date"), _col("customer", "Customer"),
             _col("gstin", "GSTIN"), _col("b2b", "B2B / B2C"), _col("pos", "Place of supply"), _col("ref", "Against / Order"),
             _col("taxable", "Taxable", "money"), _col("cgst", "CGST", "money"), _col("sgst", "SGST", "money"),
@@ -221,8 +221,10 @@ def hsn_report(data, p):
             a = acc.setdefault(k, {"hsn": r["hsn"], "gst_pct": r["gst_pct"], "b2b": k[2], "unit": r["unit"],
                                    "qty": Decimal(0), "taxable": Decimal(0), "cgst": Decimal(0), "sgst": Decimal(0),
                                    "igst": Decimal(0)})
-            for f in ("qty", "taxable", "cgst", "sgst", "igst"):
+            for f in ("taxable", "cgst", "sgst", "igst"):
                 a[f] += sign * D(r[f])
+            if sign > 0 or d.get("reason") in billing.QTY_REASONS:      # a note for a rate difference gives no goods back
+                a["qty"] += sign * D(r["qty"])
     rows = []
     for k in sorted(acc):
         a = acc[k]

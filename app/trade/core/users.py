@@ -296,7 +296,7 @@ class UserStore:
 
     def __init__(self, store):
         self.s = store
-        self._seen = None                                       # the file as it was last read here
+        self._read = threading.local()                          # .seen: the file as this thread last read it
 
     def path(self):
         return os.path.join(os.path.dirname(self.s.p("settings")), "users.json")     # _System/users.json
@@ -304,11 +304,11 @@ class UserStore:
     def load(self):
         p = self.path()
         if not os.path.exists(p):
-            self._seen = 0
+            self._read.seen = 0
             return []
         try:
             with open(p, encoding="utf-8") as f:
-                self._seen = os.fstat(f.fileno()).st_mtime_ns
+                self._read.seen = os.fstat(f.fileno()).st_mtime_ns
                 d = json.load(f)
             return d.get("users", []) if isinstance(d, dict) else []
         except (OSError, ValueError):
@@ -319,9 +319,10 @@ class UserStore:
         """Call with the lock "users" held. A list that changed since it was read is not overwritten, or a person switched off could come back."""
         from .storage import StorageError, atomic_write_json       # fsync, retries when the file is busy, temp file cleaned up
         now_ = os.stat(self.path()).st_mtime_ns if os.path.exists(self.path()) else 0
-        if self._seen is not None and now_ != self._seen:
+        seen = getattr(self._read, "seen", None)
+        if seen is not None and now_ != seen:
             raise StorageError("The user list was changed at the same time. Try again.")
-        self._seen = None
+        self._read.seen = None
         atomic_write_json(self.path(), {"format": 1, "updated_at": datetime.now().isoformat(timespec="seconds"), "users": users})
 
     def ensure_usernames(self):
@@ -388,7 +389,7 @@ def read_audit(store, since="", until="", uid="", limit=2000):
     for fn in os.listdir(d):
         if not fn.endswith(".jsonl"):
             continue
-        if uid and not fn.startswith(_audit_name(uid) + "-"):
+        if uid and fn[:-14] != _audit_name(uid):              # user-2026-07.jsonl is not of user-2
             continue
         ym = fn[-13:-6]                                   # YYYY-MM
         if since and ym < since[:7]:

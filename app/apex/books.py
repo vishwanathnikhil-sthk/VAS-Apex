@@ -7,6 +7,7 @@ Amounts are whole paise: debits above zero, credits below.
 """
 import hashlib
 import json
+from collections import Counter
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -390,12 +391,16 @@ def _match(con, account):
     free = con.execute("SELECT l.id, l.amount, e.dated, COALESCE(m.ref, '') ref FROM entry_lines l JOIN entries e ON e.id = l.entry_id LEFT JOIN moneys m ON e.kind = 'money' AND m.id = e.ref_id "
                        "WHERE l.account = ? AND l.id NOT IN (SELECT entry_line_id FROM bank_lines WHERE entry_line_id IS NOT NULL) AND e.reverses IS NULL "
                        "AND e.id NOT IN (SELECT reverses FROM entries WHERE reverses IS NOT NULL)", (account,)).fetchall()
-    open_ = con.execute("SELECT * FROM bank_lines WHERE account = ? AND entry_line_id IS NULL", (account,)).fetchall()
-    fits = {b["id"]: [x for x in free if x["amount"] == b["amount"] and abs((date.fromisoformat(x["dated"]) - date.fromisoformat(b["day"])).days) <= 7] for b in open_}
+    open_ = con.execute("SELECT * FROM bank_lines WHERE account = ? AND entry_line_id IS NULL AND day > ?", (account, get_setting(con, "books")["locked_to"] or "")).fetchall()      # a closed month stays as it was agreed with the bank
+    same, day_no = {}, lambda s: date.fromisoformat(s).toordinal()
+    for x in free:
+        same.setdefault(x["amount"], []).append((day_no(x["dated"]), x))
+    fits = {b["id"]: [x for n_, x in same.get(b["amount"], ()) if abs(n_ - day_no(b["day"])) <= 7] for b in open_}
+    wanted = Counter(x["id"] for v in fits.values() for x in v)
     for b in open_:
         by_ref = [x for x in fits[b["id"]] if len(x["ref"]) > 4 and x["ref"].lower() in (b["text"] + " " + b["ref"]).lower()]
         cand = by_ref if len(by_ref) == 1 else fits[b["id"]]
-        if len(cand) == 1 and (by_ref or sum(cand[0] in v for v in fits.values()) == 1):
+        if len(cand) == 1 and (by_ref or wanted[cand[0]["id"]] == 1):
             n += con.execute("UPDATE OR IGNORE bank_lines SET entry_line_id = ?, matched_by = 'Apex' WHERE id = ?", (cand[0]["id"], b["id"])).rowcount
     return n
 

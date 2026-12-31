@@ -116,7 +116,7 @@ def _guards(app):
         g.user, g.sess = access.session_user(con(), session.get("t"), int(g.limits["idle_minutes"]))
         if request.method == "POST":
             _same_site()
-        if request.method == "POST" and g.user and g.user["role"] not in ("Owner", "Admin") and request.endpoint not in ("desk_call", "sign_out", "password") and app.config["TRADE"].stopped():
+        if request.method == "POST" and g.user and g.user["role"] not in ("Owner", "Admin") and request.endpoint not in ("desk_call", "sign_out", "others_out", "password") and app.config["TRADE"].stopped():
             raise Problem("Apex is read-only at present, by decision of the Owner or an Admin. Records can be viewed and printed, and nothing can be saved.")
         if g.user and g.user["must_change"] and request.endpoint not in ("password", "sign_out"):
             return redirect(url_for("password"))

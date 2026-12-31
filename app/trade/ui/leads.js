@@ -124,6 +124,11 @@ function ldPaint() {
   if (!can('quote', 'E')) $$('#dlgBody :is(input,select,textarea)').forEach(e => { e.disabled = true; });
   if (typeof runHooks === 'function') runHooks('dialog:open');
 }
+/* painted anew while an activity is being written: what was typed of it stays */
+function ldRepaint() {
+  const typed = [...document.querySelectorAll('#dlgBody [id^="la_"]')].map(e => [e.id, e.value]);
+  ldPaint(); typed.forEach(([id, v]) => { const e = document.getElementById(id); if (e) e.value = v; });
+}
 function ldTab(k) {
   LD.tab = document.querySelector(`[data-ldpane="${k}"]`) ? k : 'details';
   $$('[data-ldpane]').forEach(p => p.classList.toggle('hidden', p.dataset.ldpane !== LD.tab)); $$('[data-ldtab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.ldtab === LD.tab)));
@@ -139,7 +144,7 @@ async function leadDialog(d, tab = 'details') {
   if (!LD.data) await loadLeads();
   LD.d = { contacts: [], checks: [], ...d }; LD.tab = tab;
   const edit = can('quote', 'E'), btns = [{ label: 'Close', value: null }];
-  if (edit && d.id && !(d.quote_ids || []).length) btns.push({ label: 'Delete', cls: 'ghost danger', value: () => ({ act: 'del' }) });
+  if (edit && d.id && !(d.quote_ids || []).length) btns.push({ label: 'Delete', cls: 'ghost danger', value: () => ({ act: 'del', d: ldRead() }) });
   if (edit && d.id && !LD.data.closed.includes(d.stage)) btns.push({ label: 'Create Quotation', value: () => ({ act: 'quote', d: ldRead() }) });
   if (d.id) btns.push({ label: 'Assign Task', value: () => ({ act: 'task' }) });
   if (edit) btns.push({ label: 'Save', cls: 'primary', value: () => ({ act: 'save', d: ldRead() }) });
@@ -148,11 +153,11 @@ async function leadDialog(d, tab = 'details') {
   const res = await answer;
   if (!res) return loadLeads();
   if (res.act === 'task') return axAssign(['lead:' + d.id, d.doc_no || 'Lead', d.company || '']);
-  if (res.act === 'del') { if (!await confirmDlg('Delete lead', `Delete lead <b>${esc(LD.d.company)}</b>?`, 'Delete', 'danger')) return; const r = await api('delete_lead', d.id); if (!r.ok) return toast(r.error, true); return loadLeads(); }
+  if (res.act === 'del') { if (!await confirmDlg('Delete lead', `Delete lead <b>${esc(LD.d.company)}</b>?`, 'Delete', 'danger')) return leadDialog(res.d, LD.tab); const r = await api('delete_lead', d.id); if (!r.ok) return toast(r.error, true); return loadLeads(); }
   const r = await api('save_lead', res.d, res.d.version ?? null);
   if (!r.ok) { toast(r.error, true, 7000); return leadDialog(res.d, LD.tab); }
   if (res.act === 'quote') {
-    const q = await api('lead_to_quote', r.data.id, ''); if (!q.ok) return toast(q.error, true, 7000);
+    const q = await api('lead_to_quote', r.data.id, ''); if (!q.ok) { toast(q.error, true, 7000); return loadLeads(); }      // the lead itself was saved
     toast(`Quotation ${q.data.quote_no} started from the lead`); return openAny('quote', q.data.quote_id);
   }
   toast(`Lead ${r.data.doc_no} saved`); loadLeads();
@@ -180,9 +185,9 @@ $('#ldBoard').addEventListener('drop', e => { const t = e.target.closest('[data-
 $('#dlgBody').addEventListener('click', async e => {
   if (!e.target.closest('.modal') || !$('#dlgBody .ldtabs')) return;
   const t = e.target.closest('[data-ldtab]'), x = e.target.closest('[data-lpdel]');
-  if (t) { if (LD.tab === 'details' && t.dataset.ldtab === 'people') { LD.d = ldRead(); LD.tab = 'people'; return ldPaint(); } return ldTab(t.dataset.ldtab); }
-  if (e.target.closest('#lpAdd')) { LD.d = ldRead(); LD.d.contacts.push({}); return ldPaint(); }
-  if (x) { LD.d = ldRead(); LD.d.contacts.splice(+x.dataset.lpdel, 1); return ldPaint(); }
+  if (t) { if (LD.tab === 'details' && t.dataset.ldtab === 'people') { LD.d = ldRead(); LD.tab = 'people'; return ldRepaint(); } return ldTab(t.dataset.ldtab); }
+  if (e.target.closest('#lpAdd')) { LD.d = ldRead(); LD.d.contacts.push({}); return ldRepaint(); }
+  if (x) { LD.d = ldRead(); LD.d.contacts.splice(+x.dataset.lpdel, 1); return ldRepaint(); }
   const b = e.target.closest('#laAdd'); if (!b) return;
   const now = ldRead(), a = { kind: val44('la_kind'), on: val44('la_on'), with: val44('la_with'), note: val44('la_note') };
   if (val44('la_next')) a.next_action = val44('la_next');
@@ -198,5 +203,5 @@ $('#dlgBody').addEventListener('click', async e => {
 });
 $('#dlgBody').addEventListener('change', e => {
   if (['l_company', 'l_phone', 'l_email'].includes(e.target.id) && $('#ldTwin')) ldTwin();
-  if (e.target.id === 'l_stage' && $('#ldTwin')) { LD.d = { ...ldRead(), probability: Object.fromEntries(LD.data.stages)[e.target.value] }; ldPaint(); $('#l_stage').focus(); }      // a closed stage asks for its reason, and the chance follows the stage
+  if (e.target.id === 'l_stage' && $('#ldTwin')) { LD.d = { ...ldRead(), probability: Object.fromEntries(LD.data.stages)[e.target.value] }; ldRepaint(); $('#l_stage').focus(); }      // a closed stage asks for its reason, and the chance follows the stage
 });

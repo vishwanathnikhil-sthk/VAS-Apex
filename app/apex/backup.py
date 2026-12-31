@@ -335,7 +335,7 @@ def daily_backup(app, stop: threading.Event, every=1800):
                 for part in (_second, _in_onedrive):                    # a USB disk that is not there must not stop the one in OneDrive, and the other way round
                     try:
                         part(app, b)
-                    except OSError as e:
+                    except (OSError, sqlite3.Error) as e:
                         LOG.exception("Daily backup failed")
                         if not c.execute("SELECT 1 FROM errors WHERE page = 'Daily backup' AND at >= ?", (db.today(),)).fetchone():
                             c.execute("INSERT INTO errors (at, who, page, detail) VALUES (?, 'Apex', 'Daily backup', ?)", (db.now(), str(e)))

@@ -613,6 +613,9 @@ def before_close(con, p):
     n = con.execute("SELECT COUNT(*) FROM pos WHERE project_id = ? AND status IN ('Draft', 'Waiting For Approval', 'Approved', 'Sent', 'Part Received')", (p["id"],)).fetchone()[0]
     if n:
         out.append(f"{n} purchase order{'s are' if n > 1 else ' is'} still open")
+    n = con.execute("SELECT COUNT(*) FROM pos o WHERE project_id = ? AND status = 'Received' AND taxable > 0 AND NOT EXISTS (SELECT 1 FROM vbills WHERE po_id = o.id AND status <> 'Cancelled')", (p["id"],)).fetchone()[0]
+    if n:
+        out.append(f"{n} purchase order{'s are' if n > 1 else ' is'} received and not billed by the vendor. Enter the bill, or close the order if there will be none")
     n = con.execute("SELECT COUNT(*) FROM vbills WHERE project_id = ? AND status = 'Waiting For Approval'", (p["id"],)).fetchone()[0]
     if n:
         out.append(f"{n} vendor bill{'s are' if n > 1 else ' is'} pending approval")
@@ -634,7 +637,7 @@ def end_project(con, user, pid, f):
             raise Problem(f"A project that is {official(p['status']).lower()} cannot become {official(to).lower()}.")
         why = ""
         if to == "Closed" or (p["status"], to) == ("Live", "Handed Over"):
-            stop = (before_handover(con, p) if p["status"] == "Live" else []) + (before_close(con, p) if to == "Closed" else [])
+            stop = before_handover(con, p) + (before_close(con, p) if to == "Closed" else [])
             if stop:
                 raise Problem("Not yet. " + ". ".join(stop) + ".")
             why = text(f.get("reason"), "Certificate or note", 300, need=to == "Handed Over")

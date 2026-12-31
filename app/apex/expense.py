@@ -157,6 +157,7 @@ def reimburse(con, user, f, ids):
         if rows[0]["paid_by"] == user["id"] and user["role"] != "Owner":
             raise Problem("Another person must record the reimbursement of your own expenses.")
         amount, note = sum(x["amount"] for x in rows), f"Reimbursement to {rows[0]['who']}: {', '.join(x['number'] for x in rows)}"[:300]
+        bill.once(con, "Payment", ref, acct, amount)
         wait = amount >= paise(to_dec(get_setting(con, "limits")["pay_value"]))
         mid = con.execute("INSERT INTO moneys (number, kind, party_kind, dated, account, amount, mode, ref, note, status, entered_by, status_at, created_at) VALUES (?,'Payment','',?,?,?,?,?,?,'Waiting For Approval',?,?,?)",
                           (next_number(con, "payment", dated), dated, acct, amount, mode, ref, note, user["id"], now(), now())).lastrowid

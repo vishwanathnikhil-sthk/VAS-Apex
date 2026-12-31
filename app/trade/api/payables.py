@@ -163,7 +163,7 @@ class PayablesMixin:
         if b["inv_no"]:
             dup = next((x for x in bills if x.get("id") != b.get("id") and x.get("status") != "Cancelled" and
                         (x.get("inv_no") or "").strip().lower() == b["inv_no"].lower() and
-                        ((x.get("vendor") or {}).get("name") or "").strip().lower() == b["vendor"]["name"].lower()), None)
+                        AP.same_party((x.get("vendor") or {}).get("name"), b["vendor"]["name"])), None)
             if dup:
                 raise StorageError(f"{b['vendor']['name']} invoice {b['inv_no']} is already entered as {dup.get('doc_no') or 'a draft'}. "
                                    "A bill is booked once.")

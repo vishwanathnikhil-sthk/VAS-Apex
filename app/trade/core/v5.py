@@ -76,14 +76,11 @@ def where_waiting(tasks):
 
 
 def sort_tasks(tasks):
-    seen, out = set(), []
-    for t in tasks:
-        if t["key"] in seen:
-            continue
-        seen.add(t["key"])
-        out.append(t)
-    out.sort(key=lambda t: (TONE_RANK.get(t["tone"], 3), -D(t["amount"])))
-    return out
+    """The most urgent first. Of several about one matter, the most urgent stays."""
+    out = {}
+    for t in sorted(tasks, key=lambda t: (TONE_RANK.get(t["tone"], 3), -D(t["amount"]))):
+        out.setdefault(t["key"], t)
+    return list(out.values())
 
 
 def ring(label, pct, sub, tone, value_text=None):

@@ -568,7 +568,7 @@ def seen_in_2b(con, user, bid, f):
         if d > today():
             raise Problem("Date cannot be in the future.")
         cr = credits_of(con, bid)
-        tax = tuple(b[k] - sum(x[k] for x in cr) for k in ("cgst", "sgst", "igst"))
+        tax = tuple(max(0, b[k] - sum(x[k] for x in cr)) for k in ("cgst", "sgst", "igst"))      # a note may be a rupee more than the bill
         if not any(tax):
             raise Problem("The vendor's credit notes have reversed the full GST on this bill, so no ITC is available.")
         books.post(con, user, "gst_credit", bid, d, f"ITC on bill {b['bill_no']}", [ln(a, HQ, x) for a, x in zip(books.IN, tax, strict=True)] + [ln(INPUT_WAIT, HQ, -sum(tax), doc=("vbill", bid))])
@@ -713,7 +713,8 @@ def received_not_billed(con, upto):
         left = q - billed.get(k, D0)
         if left > 0:
             x = con.execute("SELECT l.*, p.number, p.vendor_id, p.project_id, v.name vendor FROM po_lines l JOIN pos p ON p.id = l.po_id JOIN vendors v ON v.id = p.vendor_id WHERE l.id = ?", (k,)).fetchone()
-            out.append({**dict(x), "amount": paise(left * to_dec(x["rate"])), "line": x["line"]})
+            if amt := paise(left * to_dec(x["rate"])):
+                out.append({**dict(x), "amount": amt, "line": x["line"]})
     return out
 
 

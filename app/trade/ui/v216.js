@@ -287,11 +287,13 @@ $('#vbFiles').addEventListener('change', async e => {
   try { const b64 = await readFileB64(f); AP.vb.files = await call('attach_vbill_file', AP.vb.id, f.name, b64); toast('Attached.'); renderVB(); } catch (err) { uiErr(err, 'v216.js:282'); }
 });
 async function vbSave(quiet) {
-  const d = AP.vb;
-  try { AP.vb = await call('save_vendor_bill', d, d.version || 0); } catch (e) { uiErr(e, 'v216.vbSave'); if (e.resp && e.resp.conflict) vbConflict(); return false; }
-  AP.vbDirty = false; AP.bills = null;
-  if (!quiet) toast(`Saved ${AP.vb.doc_no}.`);
-  await showVB(AP.vb, false);
+  const d = AP.vb, keep = whileSaving(d); let saved;
+  try { saved = await call('save_vendor_bill', d, d.version || 0); } catch (e) { uiErr(e, 'v216.vbSave'); if (e.resp && e.resp.conflict) vbConflict(); return false; }
+  AP.bills = null;
+  if (!quiet) toast(`Saved ${saved.doc_no}.`);
+  if (AP.vb !== d) return true;
+  const typed = keep(saved), shown = showVB(saved, false);
+  AP.vbDirty = typed; await shown;
   return true;
 }
 async function vbConflict() {
@@ -451,11 +453,12 @@ $('#vpAuto').onclick = () => {
   AP.vpDirty = true; renderVP();
 };
 async function vpSave(quiet) {
-  const d = AP.vp;
-  try { AP.vp = await call('save_vendor_payment', d, d.version || 0); } catch (e) { uiErr(e, 'v216.vpSave'); if (e.resp && e.resp.conflict) { const r = await dialog('Changed by Another User', '<p>This payment was saved by another user after you opened it. Reload it to see their changes (yours are not saved).</p>', [{ label: 'Keep editing', value: false }, { label: 'Reload', cls: 'primary', value: true }]); if (r) { AP.vpDirty = false; openVP(d.id); } } return false; }
-  AP.vpDirty = false; AP.pays = null; AP.bills = null;
-  if (!quiet) toast(`Saved ${AP.vp.doc_no}.`);
-  await showVP(AP.vp, false); return true;
+  const d = AP.vp, keep = whileSaving(d); let saved;
+  try { saved = await call('save_vendor_payment', d, d.version || 0); } catch (e) { uiErr(e, 'v216.vpSave'); if (e.resp && e.resp.conflict) { const r = await dialog('Changed by Another User', '<p>This payment was saved by another user after you opened it. Reload it to see their changes (yours are not saved).</p>', [{ label: 'Keep editing', value: false }, { label: 'Reload', cls: 'primary', value: true }]); if (r) { AP.vpDirty = false; openVP(d.id); } } return false; }
+  AP.pays = null; AP.bills = null;
+  if (!quiet) toast(`Saved ${saved.doc_no}.`);
+  if (AP.vp !== d) return true;
+  await showVP(saved, keep(saved)); return true;
 }
 $('#vpBtns').addEventListener('click', async e => {
   const b = e.target.closest('[data-vpb]'); if (!b) return; const a = b.dataset.vpb, d = AP.vp;
@@ -706,7 +709,7 @@ document.addEventListener('keydown', e => { if (e.key === 'F1') { e.preventDefau
 /* Ctrl+S saves in every editor, not only quotations / orders / bills: RA bills, payments received, vendor bills, payments to vendors */
 document.addEventListener('keydown', e => {
   if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's' || S.view === 'editor' || !$('#dlg').classList.contains('hidden')) return;
-  const btn = { raedit: '#raSave', rcedit: '#rcSave', vbedit: '#vbBtns [data-vbb="save"]', vpedit: '#vpBtns [data-vpb="save"]' }[S.view];
+  const btn = { raedit: '#raSave', rcedit: '#rcSave', vbedit: '#vbBtns [data-vbb="save"]', vpedit: '#vpBtns [data-vpb="save"]', dcedit: '#dcSave', miredit: '#miSave', grnedit: '#grSave', dnedit: '#dnSave', project: '#pjSave' }[S.view];
   if (!btn) return;
   e.preventDefault();
   const b = $(btn);

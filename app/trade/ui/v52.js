@@ -185,13 +185,15 @@ $('#ltHead').addEventListener('change', ltMark);
 
 async function ltSave(quiet) {
   if (!ltEditable()) return true;
-  const d = ltCollect();
+  const from = LT.d, d = ltCollect();
   const r = await api('save_letter', d, d.id ? (d.version ?? null) : null);
   if (!r.ok) { toast(r.error, true, 8000); return false; }
+  if (LT.d !== from) return true;
+  const typed = JSON.stringify(ltCollect()) !== JSON.stringify(d);      // typed while it was saving: it stays, and is not saved yet
   LT.imgs = Object.assign({}, LT.imgs, r.data._images || {}); delete r.data._images;
   const sel = document.activeElement && $('#ltBody').contains(document.activeElement);
-  LT.d = r.data; LT.dirty = false;
-  if (sel) { $('#ltTitle').textContent = 'Draft letter'; $('#ltCopy').classList.remove('hidden'); $('#ltCancel').classList.remove('hidden'); renderNav(); }
+  LT.d = r.data; LT.dirty = typed;
+  if (sel || typed) { $('#ltTitle').textContent = 'Draft letter'; $('#ltCopy').classList.remove('hidden'); $('#ltCancel').classList.remove('hidden'); renderNav(); }
   else ltPaint();
   if (!quiet) toast('Letter saved as a draft. The number is assigned on issue.');
   return true;
@@ -676,7 +678,7 @@ $('#lhPdf').onclick = async () => { const r = await api('export_letterhead_pdf',
 async function lhPreview() {
   $('#lhPvStat').innerHTML = '<span class="spin"></span>';
   const s = (LH.h.signatories || [])[0] || { name: 'Name', designation: '' };
-  const r = await api('preview_letter', { type: 'general', date: new Date().toISOString().slice(0, 10), to: { name: 'The Addressee', org: 'Organisation', designation: '', address: 'Address line\nCity - PIN' },
+  const r = await api('preview_letter', { type: 'general', date: todayISO(), to: { name: 'The Addressee', org: 'Organisation', designation: '', address: 'Address line\nCity - PIN' },
     subject: 'How a letter looks on the letterhead', body: '<p>This is how every letter prints: the same head and foot on each page, with the company\'s registered office and contacts.</p><p>A letter longer than a page shows its page numbers.</p>',
     salutation: 'Dear Sir / Madam,', closing: 'Yours faithfully,', signatory: s });
   if (!r.ok) { $('#lhPvStat').textContent = r.error; return; }

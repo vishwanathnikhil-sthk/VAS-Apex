@@ -1,5 +1,20 @@
 # What's new in Apex
 
+## 1.4.10, 31-Dec-2026: corrections from an outside review
+
+**Unsaved work.** What you type while a document is being saved stays. Until now the answer of the save took its place, and terms typed after a save could be lost. A half filled form in Projects and Accounts asks also when you open another page there.
+**Buttons.** Two presses on Issue, Cancel or Approve count once.
+**Approvals.** An approval ends when the company, the reverse charge or the retention is changed after it.
+**GST.** The refund of an advance takes its GST back also when a bill used an advance from a credit note. A credit note for a rate no longer lowers the quantity in the HSN summary. A posted vendor bill keeps its reverse charge when the vendor's rate is changed.
+**Credit notes.** Several credit notes of one bill come to the bill, and not to a rupee more.
+**Closing a project.** An open snag, task or variation order stops it also after handover. So does a received PO that has no vendor bill: enter the bill, or close the order.
+**Import.** An Excel error such as #REF! gives a message. A GST rate merged over several rows is the rate of each. Bank lines of a closed month are not matched.
+**Rights.** The preview of a bill or a PO needs the right to see it. The purchase overview shows only the steps a person may see.
+**Products.** Models such as NA or Standard no longer make two products one.
+**Pages.** Bank Reconciliation shows the difference. Removing a planned cash item asks first. Ctrl+S saves on challans, goods receipts, inspection requests, debit notes and projects.
+**Link between PCs.** A slow PC no longer keeps the main PC busy. Closing Apex does not wait when the main PC is off. Install this version on every PC.
+**Records.** Their layout is not changed. docs/REVIEW-1.4.9.md answers the points of the review.
+
 ## 1.4.9, 30-Dec-2026: corrections from an outside review
 
 **Cancelling an order.** An order with a bill that is credited only in part is no longer cancelled. Credit the bill in full, or close the order.

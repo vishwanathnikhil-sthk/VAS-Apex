@@ -11,6 +11,7 @@ it sits under. Wrapped description lines are joined to the item above them.
 """
 import re
 from datetime import date
+from itertools import accumulate
 
 import pypdfium2 as pdfium
 
@@ -110,14 +111,16 @@ def _columns(lines, head_idx):
     hi = max(on(c["r"]) for ln in body for c in ln["chars"])
     step = 0.5
     n = int((hi - lo) / step) + 2
-    cover = [0] * n
+    ends = [0] * (n + 1)                                       # +1 where a stretch of a line begins, -1 after its end
     for ln in body:
-        seen = set()
-        for c in ln["chars"]:
-            for k in range(int((on(c["l"]) - lo) / step), int((on(c["r"]) - lo) / step) + 1):
-                seen.add(k)
-        for k in seen:
-            cover[k] += 1
+        upto = -1                                              # letters that lie on one another count once for the line
+        for a, b in sorted((int((on(c["l"]) - lo) / step), int((on(c["r"]) - lo) / step)) for c in ln["chars"]):
+            a = max(a, upto + 1)
+            if b >= a:
+                ends[a] += 1
+                ends[b + 1] -= 1
+                upto = b
+    cover = list(accumulate(ends))
     allowed = max(1, int(len(body) * 0.1)) if len(body) >= 8 else 0
     segs, start, k = [], None, 0
     while k < n:

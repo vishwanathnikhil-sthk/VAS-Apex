@@ -28,6 +28,9 @@ for f in app/apex_window.py app/requirements-mac.txt app/tools/build_mac.py app/
   [ -f "$HERE/$f" ] || stop "Missing file: $f" "This folder is incomplete. Unzip the full source zip again and run this file from it."
 done
 
+# what an earlier window left behind does not reach the build
+unset APEX_EDITION UNT_EDITION
+
 # Only the Python of python.org: the program it makes also runs on an older macOS than the one of this Mac
 PY=""
 for v in 3.13 3.14; do

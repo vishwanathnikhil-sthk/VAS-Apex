@@ -196,9 +196,15 @@ def facts(kind, doc):
     return [fingerprint(kind, doc), text(doc.get("date")), text(doc.get("entity_id")), [[text(it.get(k)) for k in ("hsn", "unit", "make", "model", "notes")] for it in doc.get("items") or []]]
 
 
-def same_fp(stored, kind, doc):
-    """the document is unchanged since this fingerprint was taken"""
-    return bool(stored) and stored == fingerprint(kind, doc)
+def _beside(kind, doc):
+    """What an approval covers as well and a fingerprint does not hold: it is compared with the saved copy, so the approvals given before stand."""
+    return [str(doc.get("entity_id") or ""), str(doc.get("reverse_charge") or "No"), [D(doc.get(k)) for k in ("retention", "retention_pct")] if kind == "vendor_bill" else []]
+
+
+def same_fp(kind, doc, old):
+    """the document is as it was when its approval was asked or given. old: the saved copy"""
+    fp = (old.get("approval") or {}).get("fp")
+    return bool(fp) and fp == fingerprint(kind, doc) and _beside(kind, doc) == _beside(kind, old)
 
 
 def apply(kind, doc, old, settings, user, now, extra=None, uid=""):
@@ -207,14 +213,14 @@ def apply(kind, doc, old, settings, user, now, extra=None, uid=""):
     rs = reasons(kind, doc, settings, extra)
     prev = dict((old or {}).get("approval") or {})
     if not rs:
-        doc["approval"] = {"state": "none"} if prev.get("state") != "approved" or not same_fp(prev.get("fp"), kind, doc) \
+        doc["approval"] = {"state": "none"} if prev.get("state") != "approved" or not same_fp(kind, doc, old) \
             else {**prev, "reasons": []}
         if doc["approval"]["state"] == "none" and prev.get("state") in ("pending", "rejected"):
             doc["approval"]["note"] = "No longer needs approval after the change."
         return doc["approval"]
     fp = fingerprint(kind, doc)
     known = set(rs) <= set(prev.get("reasons") or [])             # a new reason, such as a bill beyond its PO, was never approved
-    if same_fp(prev.get("fp"), kind, doc) and (prev.get("state") == "rejected" or prev.get("state") == "approved" and known):
+    if prev and same_fp(kind, doc, old) and (prev.get("state") == "rejected" or prev.get("state") == "approved" and known):
         doc["approval"] = {**prev, "reasons": prev.get("reasons") if prev.get("state") == "approved" else rs}
         return doc["approval"]
     a = {"state": "pending", "reasons": rs, "fp": fp, "requested_by": user, "requested_uid": uid, "requested_at": now}

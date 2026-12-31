@@ -30,12 +30,14 @@ async function newOrder(entity) { DD.pendingPo = null; const o = await call('new
 async function openOrder(id) { DD.pendingPo = null; const o = await call('get_order', id); loadIntoEditor(o, false, null, 'so'); }
 async function saveOrder(force = false) {
   try {
-    const saved = await call('save_order', S.q, S.ver, force);
-    saved._entity_locked = S.q._entity_locked;
+    const q = S.q, keep = whileSaving(q), saved = await call('save_order', q, S.ver, force);
+    saved._entity_locked = q._entity_locked;
     if (DD.pendingPo) {          // customer PO picked before the first save: attach it now
       try { saved.attachments = await call('attach_order_file', saved.id, DD.pendingPo.name, DD.pendingPo.b64, 'customer_po'); DD.pendingPo = null; } catch (e) { uiErr(e, 'docs.js:36'); }
     }
-    S.q = saved; S.ver = saved.version; setDirty(false); bindFields(); updateHeader(); window.afterEditorLoad();
+    if (S.q !== q) return saved;
+    const typed = keep(saved);
+    S.q = saved; S.ver = saved.version; setDirty(typed); bindFields(); updateHeader(); window.afterEditorLoad();
     toast('Saved ' + saved.doc_no); return saved;
   } catch (e) {
     if (e.resp && e.resp.conflict) {
@@ -358,7 +360,7 @@ function renderMasters() {
   const rows = DD.mrows.filter(r => (!src || r.source === src) && (!q || cols.map(([k]) => r[k] || '').join(' ').toLowerCase().includes(q)));
   $('#mTable thead').innerHTML = '<tr>' + cols.map(([k, l]) => `<th class="${['_sell', '_buy', 'gst_pct'].includes(k) ? 'num' : ''}">${l}</th>`).join('') + '</tr>';
   $('#mTable tbody').innerHTML = rows.slice(0, 1500).map(r => `<tr data-i="${DD.mrows.indexOf(r)}" class="clickrow">${cols.map(([k]) => `<td class="${['_sell', '_buy', 'gst_pct'].includes(k) ? 'num' : ''}">${mCell(r, k)}</td>`).join('')}</tr>`).join('');
-  $('#mCount').textContent = `${rows.length} of ${DD.mrows.length}`;
+  $('#mCount').textContent = rows.length > 1500 ? `The first 1,500 of ${rows.length} are shown. Search to find the others.` : `${rows.length} of ${DD.mrows.length}`;
   $('#mEmpty').classList.toggle('hidden', rows.length > 0);
 }
 $('#mSearch').oninput = renderMasters; $('#mSrc').onchange = renderMasters;
@@ -451,7 +453,8 @@ function paintSeriesReport(rep) {
       : r.preview.map(p => `<div><span class="mono">${p.numbers.map(esc).join('<br>')}</span>${p.used ? ` <span class="muted">(${p.used} used${p.gaps.length ? `; gaps: ${p.gaps.slice(0, 8).join(', ')}${p.gaps.length > 8 ? '…' : ''}` : ''})</span>` : ''}</div>`).join('');
   });
 }
-const refreshSeries = debounce(async () => { paintSeriesReport(await call('preview_series', DD.ns.series)); }, 350);
+let seriesAsk = 0;
+const refreshSeries = debounce(async () => { const n = ++seriesAsk, r = await call('preview_series', DD.ns.series); if (n === seriesAsk) paintSeriesReport(r); }, 350);
 $('#ns_table').addEventListener('input', ev => {
   const el = ev.target, k = el.dataset.ns; if (!k) return;
   const s = DD.ns.series[+el.closest('tr').dataset.i];

@@ -158,8 +158,7 @@ class PresalesMixin:
         sq = type(self).save_quote(self, q)
         if not sq.get("ok"):
             raise StorageError(sq.get("error") or "Could not save the quotation.")
-        t["quote_id"] = sq["data"]["id"]
-        self._store.save_doc("tenders", t, None, True, "tender")
+        self._store.touch_doc("tenders", did, quote_id=sq["data"]["id"])      # only this: what somebody else saved meanwhile stays
         return {"quote_id": sq["data"]["id"], "quote_no": sq["data"].get("quote_no") or ""}
 
     def _default_entity_id(self):

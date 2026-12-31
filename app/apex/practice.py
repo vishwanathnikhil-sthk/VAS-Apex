@@ -2,6 +2,7 @@
 
 Everything is made with the same steps that people take on the pages, so this is also a test of the whole job, from enquiry to closed books."""
 import io
+import shutil
 import sys
 from datetime import date, timedelta
 from pathlib import Path
@@ -117,14 +118,21 @@ def lines_of(order):
 
 def build(folder):
     folder = Path(folder)
-    if (folder / "apex.db").exists():
+    begun = folder / "being made"                              # still here: the last time was cut off, and what there is is not whole
+    if (folder / "apex.db").exists() and not begun.exists():
         return False
+    if begun.exists():
+        shutil.rmtree(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    begun.touch()
     app = create_app(folder)
     s = Steps(app)
     try:
-        return _fill(s)
+        _fill(s)
     finally:
         s.con.close()
+    begun.unlink()
+    return True
 
 
 def _fill(s):

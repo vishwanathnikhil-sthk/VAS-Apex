@@ -157,7 +157,7 @@ class DeskMixin:
         if _ctx.can("quote"):
             fu = _ctx.safe(type(self).follow_up_list, self) or {}
             me_ = self._uname()
-            for q in [x for x in fu.get("quotes") or [] if x.get("owner") == me_ or _ctx.has("all_reports")][:6]:
+            for q in [x for x in fu.get("quotes") or [] if (x.get("owner") == me_ or _ctx.has("all_reports")) and (x.get("follow_up") or "") <= _ctx.tiso][:6]:
                 if (q.get("follow_up") or "") <= _ctx.tiso:
                     _ctx.T.append(v5.task("amber", f"Follow up {q.get('quote_no') or ''} · {q.get('customer') or ''}",
                                      q.get("why") or q.get("note") or "Follow-up due", q.get("value") or "",

@@ -222,7 +222,7 @@ def add(app):  # noqa: C901 - one flat list of routes
         if less <= 0:
             raise Problem("The discount on this sales order is 100% or more, so no rate can be worked out for the variation order. Correct the order first.")
         o["items"] = [*o["items"], {"type": "section", "desc": f"Variation order {c['number']}: {c['title']}"}] + [
-            {"type": "item", "desc": x["descr"], "hsn": x["hsn"], "unit": x["unit"], "qty": x["qty"], "rate": f"{(to_dec(x['rate']) / less).quantize(Decimal('0.01')):f}", "cost": x["cost"], "gst_pct": x["gst_pct"], "sline": x["line"], "change_id": cid} for x in json.loads(c["lines"])]
+            {"type": "item", "desc": x["descr"], "hsn": x["hsn"], "unit": x["unit"], "qty": x["qty"], "rate": f"{billing.unit_rate(to_dec(x['qty']) * to_dec(x['rate']) / less, to_dec(x['qty']) or Decimal(1)):f}", "cost": x["cost"], "gst_pct": x["gst_pct"], "sline": x["line"], "change_id": cid} for x in json.loads(c["lines"])]
 
         def undo():
             trade.store().save_doc("orders", before, None, True, "sales order")

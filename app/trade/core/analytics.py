@@ -101,8 +101,9 @@ def _ord(v):
 
 
 def _due_on(b):
-    """what a bill asks to be paid now: an RA bill is less its retention, recovery and TDS"""
-    return D((b.get("abstract") or {}).get("net_payable")) if b.get("kind") == "ra_bill" else _grand(b)
+    """what a bill asks to be paid: an RA bill is less its retention and TDS. The recovery of an advance stays in: that money is in the receipts already"""
+    a = b.get("abstract") or {}
+    return D(a.get("net_payable")) + D(a.get("recovery")) if b.get("kind") == "ra_bill" else _grand(b)
 
 
 def _dso_by_month(fy, today, sales_bills, rcpts, cns=()):
@@ -162,7 +163,6 @@ def _build_sales(_ctx):
     """build: sales."""
     # ------------------------------------------------------------ sales
     sent = [q for q in _ctx.quotes if q.get("status") != "Draft"]
-    [q for q in _ctx.quotes if q.get("status") == "Won"]
     decided = [q for q in _ctx.quotes if q.get("status") in ("Won", "Lost") and _mi(q.get("date"), _ctx.fy) is not None]
     win_m = []
     for i in range(12):                   # by the month the quotation was made
@@ -171,7 +171,7 @@ def _build_sales(_ctx):
         win_m.append(round(w * 100 / len(dm), 1) if dm else None)
     pipeline = []
     for st in ("Sent", "Under Negotiation", "On Hold"):
-        qs = [q for q in _ctx.quotes if q.get("status") == st]
+        qs = [q for q in _ctx.quotes if q.get("status") == st or st == "Under Negotiation" and q.get("status") == "Negotiation"]      # its older name
         pipeline.append({"label": st, "count": len(qs), "value": _s(sum((_tax(q) for q in qs), Decimal(0)))})
     dec_fy = [q for q in decided]
     won_fy = sum(1 for q in dec_fy if q["status"] == "Won")

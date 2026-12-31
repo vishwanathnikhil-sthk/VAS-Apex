@@ -169,6 +169,10 @@ class OrdersMixin:
     def set_order_status(self, oid, status, reason=""):
         if status not in orders.STATUSES:
             raise StorageError("Unknown status")
+        with self._store.lock("issue"):                          # nothing is issued against it while it is being cancelled
+            return self._set_order_status(oid, status, reason)
+
+    def _set_order_status(self, oid, status, reason):
         o = self._must(self._store.get_doc("orders", oid), "order")
         msg = approvals.check_move("order", o.get("status"), status, users.has(self._roles(), "reopen"))
         if msg:
@@ -500,7 +504,7 @@ class OrdersMixin:
             gone = [n for n in [*(was.get("former") or []), was.get("name")] if n and n != rec["name"]]
             rec["former"] = list(dict.fromkeys(gone))
         if kind == "product" and was:
-            rec["former_keys"] = [k_ for k_ in dict.fromkeys([*(was.get("former_keys") or []), was.get("key") or masters.product_key(was)]) if k_ != mkey]
+            rec["former_keys"] = [k_ for k_ in dict.fromkeys([*(was.get("former_keys") or []), masters.key_of(was)]) if k_ != mkey]
         return self._store.save_doc(k["folder"], rec, ver, False, k["label"])
 
     @api_method

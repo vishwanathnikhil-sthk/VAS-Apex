@@ -67,6 +67,7 @@ class Desk:
         elif self.guest:
             with contextlib.suppress(link.LinkError, OSError, ValueError):
                 self.guest.here(leaving=True)
+            self.guest.close()
 
     def _open_on_mac(self):
         tools = () if self.practice else (("Apex Practice", lambda: pc.start_hidden("--practice")), ("Apex Setup", lambda: self.window.go(self.pages.url())), ("Close Apex On This Mac", self.close_down))
