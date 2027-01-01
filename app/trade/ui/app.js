@@ -14,10 +14,11 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 
 /* ------------------------------------------------------------------ API bridge */
-const SAVING = new Map();      // what is being saved now: a second press on Save gets the answer of the first, so a new document is made once
+const SAVING = new Map();      // what is being changed now: a second press on Save, Issue or Cancel gets the answer of the first, so it is done once
+const CHANGES = /^(save|issue|amend|cancel|create|duplicate|revise|record|set|update|delete|approve|reject|release|add|attach|remove|restore|extend|resolve|handoff|bank|import_apply|master_import_apply|project_save|lead_to|tender_to)(_|$)/;
 async function api(name, ...args) {
   const body = JSON.stringify(args), key = name + body;
-  if (!name.startsWith('save_')) return _api(name, body);
+  if (!CHANGES.test(name)) return _api(name, body);
   if (!SAVING.has(key)) SAVING.set(key, _api(name, body).finally(() => SAVING.delete(key)));
   return SAVING.get(key);
 }
@@ -590,6 +591,27 @@ function updateHeader() {
   $('#edMeta').innerHTML = q.id ? `Created by <b>${esc(q.created_by || '')}</b> ${esc(dtfmt(q.created_at))}<br>Last saved by <b>${esc(q.updated_by || '')}</b> ${esc(dtfmt(q.updated_at))} · v${q.version}${q.pdf ? `<br>PDF: ${esc(q.pdf)}` : ''}`
     : (q.base_no ? `Will be saved as the next revision of <b>${esc(q.base_no)}</b>.` : 'Quotation number is assigned automatically when you first save.');
 }
+/* What is typed while a save is on its way stays on screen and is still not saved. Call it with the document that is sent; what it
+   gives back turns the saved document into the one to show, and says whether something was typed since. */
+function whileSaving(d) {
+  const sent = clone(d), rows = [...(d.items || [])], same = (a, b) => JSON.stringify(a) === JSON.stringify(b), group = x => !!x && typeof x === 'object' && !Array.isArray(x);
+  const newer = (out, was, now) => {
+    let typed = false;
+    for (const k of new Set([...Object.keys(was), ...Object.keys(now)])) {
+      if (k.startsWith('_') || same(was[k], now[k])) continue;
+      if (group(out[k]) && group(was[k]) && group(now[k])) { typed = newer(out[k], was[k], now[k]) || typed; continue; }
+      if (k in now) out[k] = now[k]; else delete out[k];
+      typed = true;
+    }
+    return typed;
+  };
+  return saved => {
+    const ids = (saved.items || []).map(x => x.line_id), typed = newer(saved, sent, d);
+    if (saved.items === d.items && ids.length === rows.length) rows.forEach((x, i) => { if (ids[i] && !x.line_id) x.line_id = ids[i]; });
+    if (d.terms && saved.terms) { d.terms.splice(0, d.terms.length, ...saved.terms); saved.terms = d.terms; }      // the boxes of the terms on screen write into this list
+    return typed;
+  };
+}
 function setDirty(d) { const ch = S.dirty !== d; S.dirty = d; $('#edDirty').classList.toggle('hidden', !d); if (ch && S.view === 'editor') renderNav(); }
 
 document.addEventListener('input', ev => {
@@ -628,6 +650,7 @@ async function checkGstin(setState) {
   const g = (S.q.customer.gstin || '').trim(); const msg = $('#gstinMsg'), inp = $('#c_gstin');
   if (!g) { msg.textContent = ''; inp.classList.remove('bad'); return; }
   const r = await call('validate_gstin', g);
+  if (!S.q || (S.q.customer.gstin || '').trim() !== g) return;      // typed again meanwhile: its own answer is on the way
   msg.textContent = r.ok ? '✓ ' + r.message : '⚠ ' + r.message; msg.style.color = r.ok ? 'var(--ok)' : 'var(--err)'; inp.classList.toggle('bad', !r.ok);
   if (setState && r.state_code) { S.q.customer.state_code = r.state_code; $('#c_state').value = r.state_code; recalc(); }
 }
@@ -916,8 +939,10 @@ $('#btnLoadTerms').onclick = async () => {
 async function saveDoc(force = false) { return S.kind === 'so' ? saveOrder(force) : isVendorKind(S.kind) ? saveVendor(force) : isBillKind(S.kind) ? saveBill(force) : saveQuote(force); }
 async function saveQuote(force = false) {
   try {
-    const saved = await call('save_quote', S.q, S.ver, force);
-    S.q = saved; S.ver = saved.version; setDirty(false); bindFields(); updateHeader(); toast('Saved ' + saved.quote_no);
+    const q = S.q, keep = whileSaving(q), saved = await call('save_quote', q, S.ver, force);
+    if (S.q !== q) return saved;
+    const typed = keep(saved);
+    S.q = saved; S.ver = saved.version; setDirty(typed); bindFields(); updateHeader(); toast('Saved ' + saved.quote_no);
     loadRegister(); return saved;
   } catch (e) {
     if (e.resp && e.resp.conflict) {

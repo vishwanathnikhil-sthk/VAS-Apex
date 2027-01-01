@@ -187,7 +187,8 @@ def _pump(near, far, first=b"", cut=None):
                     sel.register(s, want)
             if done is not None and not out[done]:
                 return got
-            held = [s for s in out if s not in eof and isinstance(s, ssl.SSLSocket) and s.pending()]      # already taken off the wire, so the wait would not see it
+            takes = lambda s: done is None and s not in eof and len(out[other[s]]) < 1 << 18  # noqa: B023, E731
+            held = [s for s in out if takes(s) and isinstance(s, ssl.SSLSocket) and s.pending()]      # already taken off the wire, so the wait would not see it. While its bytes cannot be taken on, it waits like the rest
             ready = {k.fileobj: ev for k, ev in sel.select(0 if held else max(0, cut.at - time.monotonic()) if cut and cut.at is not None else IDLE if not eof else HALF if asked else .1 if answer.whole() else LAST)}
             if not ready and not held:                           # the other PC hangs, or the window has gone
                 return got
@@ -458,13 +459,19 @@ class Host:
         n = int(who.split(":")[1])
         self.heard[n] = time.monotonic()
         self._seen(n)
-        up = socket.create_connection(("127.0.0.1", self.page_port), timeout=10)
+        with contextlib.closing(db.connect(self.path)) as con:      # it may have been removed since its key was checked. Not under the guard: the records can be busy, and the other PCs go on
+            pc = con.execute("SELECT name FROM pcs WHERE id = ? AND removed_at IS NULL", (n,)).fetchone()
         cut = _Cut()
         try:
-            with self.guard, contextlib.closing(db.connect(self.path)) as con:      # it may have been removed since its key was checked
-                ok = self.on and n not in self.gone and con.execute("SELECT name FROM pcs WHERE id = ? AND removed_at IS NULL", (n,)).fetchone()
+            up = socket.create_connection(("127.0.0.1", self.page_port), timeout=10)
+        except OSError:
+            cut.close()
+            raise
+        try:
+            with self.guard:
+                ok = pc and self.on and n not in self.gone      # one that is removed at this moment is in there
                 if ok:
-                    self.names[up.getsockname()[1]] = ok["name"]
+                    self.names[up.getsockname()[1]] = pc["name"]
                     self.live[s], self.cuts[s] = n, cut
             _say(s, ok=bool(ok))
             if ok:
@@ -691,8 +698,9 @@ class Guest:
         raise LinkError(f"The main PC, {m['name']}, cannot be reached. It may be off, asleep, or on another network.")
 
     def here(self, leaving=False):
-        """Tells the main PC that Apex is open on this one, or that it closes."""
-        s = self.reach()
+        """Tells the main PC that Apex is open on this one, or that it closes: then it is not searched for, as the window has gone and nobody waits for it."""
+        m = self.main
+        s = _open(m["address"], m["port"], f"pc:{m['id']}", bytes.fromhex(m["key"]), 2) if leaving else self.reach()
         with contextlib.closing(s):
             _say(s, do="bye" if leaving else "here")
             return bool(_hear(s).get("ok"))

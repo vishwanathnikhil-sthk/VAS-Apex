@@ -599,7 +599,7 @@ class SessionMixin:
             for r in self.list_master("product")["data"]["rows"]:
                 lb = r.get("last_buy") or {}
                 if lb.get("rate"):
-                    buy[r.get("key") or masters.product_key(r)] = lb["rate"]
+                    buy[r["key"]] = lb["rate"]
         except Exception as _e:
             log_error(_e)
         for it in q.get("items") or []:
@@ -911,7 +911,10 @@ class SessionMixin:
 
     @api_method
     def p2p_overview(self):
-        return insight.p2p(self._report_data())
+        res, r = insight.p2p(self._report_data()), self._roles()
+        need = {"to_buy": ("so",), "quotes": ("so", "vq"), "to_pay": ("vbill",)}      # the other steps are purchase orders
+        res["stages"] = [s for s in res["stages"] if all(users.can(r, a) for a in need.get(s["key"], ()))]
+        return res
 
     @api_method
     def measures(self):

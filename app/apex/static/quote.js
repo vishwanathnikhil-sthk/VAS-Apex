@@ -156,10 +156,11 @@
   });
 
   /* ---- price list and Excel */
-  let ft = 0;
+  let ft = 0, fn = 0;
   async function find() {
-    let rows = [];
+    let rows = []; const asked = ++fn;
     try { rows = await (await fetch("/items/find?q=" + encodeURIComponent($("find-q").value), { signal: AbortSignal.timeout(8000) })).json(); } catch { /* shown as nothing found */ }
+    if (asked !== fn) return;                                      // a later search is on its way
     $("found").replaceChildren(...(rows.length ? rows.map((r) => el("li", {}, el("button", { type: "button", onclick: () => {
       insert({ kind: "item", no: "", descr: r.name, make: r.make, hsn: r.hsn, unit: r.unit, qty: "1", cost: r.cost, rate: r.rate, gst_pct: r.gst_pct, parts: r.parts, wastage_pct: r.wastage_pct, item_id: r.id });
       $("d-find").close(); const q = row(picked).querySelector("[data-k=qty]"); q.focus(); q.select(); } }, el("b", { textContent: r.name }), el("div", { className: "small quiet", textContent: r.code + ", " + lists.lines[r.line] + ", ₹" + money.format(r.rate) + " per " + r.unit })))) : [el("li", { className: "quiet", textContent: "Nothing matches. Close this and add a blank item." })]));
@@ -197,7 +198,7 @@
   $("submit-form").addEventListener("submit", async (e) => { if (!dirty) return; e.preventDefault(); const f = e.target; delete f.dataset.sent; let ok = true;
     for (let n = 0; ok && dirty && n < 5; n += 1) ok = await save();      // also what was typed while it was saving
     if (ok && !dirty) f.submit(); else delete f.dataset.sent; });
-  $("pdf").addEventListener("click", async (e) => { if (!dirty) return; e.preventDefault(); if (await save()) window.open(e.target.href, "_blank", "noopener"); });
+  $("pdf").addEventListener("click", async (e) => { if (!dirty) return; e.preventDefault(); if (await save()) window.open($("pdf").href, "_blank", "noopener"); });
   window.addEventListener("beforeunload", (e) => { if (dirty) e.preventDefault(); });
 
   /* ---- work kept from last time (X11) */

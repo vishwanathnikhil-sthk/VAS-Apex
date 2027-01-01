@@ -85,8 +85,10 @@ function loadBill(kind, d, dirty, title) {
 async function saveBill(force = false) {
   if (S.kind === 'inv') { const pr = checkAdvances(); if (pr.length) { toast(pr[0].msg, true, 6000); throw new Error(pr[0].msg); } }
   try {
-    const saved = await call('save_bill', BKIND[S.kind], S.q, S.ver, force);
-    S.q = saved; S.ver = saved.version; setDirty(false); bindFields(); updateHeader(); window.afterEditorLoad(); recalc();
+    const q = S.q, keep = whileSaving(q), saved = await call('save_bill', BKIND[S.kind], q, S.ver, force);
+    if (S.q !== q) return saved;
+    const typed = keep(saved);
+    S.q = saved; S.ver = saved.version; setDirty(typed); bindFields(); updateHeader(); window.afterEditorLoad(); recalc();
     toast(saved.doc_no ? 'Saved ' + saved.doc_no : 'Saved as a draft. Next: Issue'); return saved;
   } catch (e) {
     if (e.resp && e.resp.conflict) {
@@ -545,8 +547,10 @@ async function raRecalc() {
 }
 async function saveRa(force = false) {
   try {
-    const saved = await call('save_bill', 'ra_bill', BL.ra, BL.raVer, force);
-    BL.ra = saved; BL.raVer = saved.version; setRaDirty(false); renderRa(); raRecalc(); toast('Saved RA bill (draft)'); return saved;
+    const d = BL.ra, keep = whileSaving(d), saved = await call('save_bill', 'ra_bill', d, BL.raVer, force);
+    if (BL.ra !== d) return saved;
+    const typed = keep(saved);
+    BL.ra = saved; BL.raVer = saved.version; setRaDirty(typed); renderRa(); raRecalc(); toast('Saved RA bill (draft)'); return saved;
   } catch (e) {
     if (e.resp && e.resp.conflict && await confirmDlg('Changed by a colleague', esc(e.message) + '<br>Overwrite with your version?', 'Overwrite', 'danger')) return saveRa(true);
     throw e;
@@ -671,8 +675,10 @@ $('#rcAuto').onclick = () => {
 };
 async function saveRc(force = false) {
   try {
-    const saved = await call('save_bill', 'receipt', BL.rc, BL.rcVer, force);
-    BL.rc = saved; BL.rcVer = saved.version; setRcDirty(false); renderRc();
+    const d = BL.rc, keep = whileSaving(d), saved = await call('save_bill', 'receipt', d, BL.rcVer, force);
+    if (BL.rc !== d) return saved;
+    const typed = keep(saved);
+    BL.rc = saved; BL.rcVer = saved.version; setRcDirty(typed); renderRc();
     toast('Saved ' + saved.doc_no); return saved;
   } catch (e) {
     if (e.resp && e.resp.conflict && await confirmDlg('Changed by a colleague', esc(e.message) + '<br>Overwrite with your version?', 'Overwrite', 'danger')) return saveRc(true);

@@ -96,9 +96,10 @@ class LeadsMixin:
         if not sq.get("ok"):
             raise StorageError(sq.get("error") or "Could not save the quotation.")
         q = sq["data"]
-        d["quote_ids"] = (d.get("quote_ids") or []) + [q["id"]]
+        d = self._store.get_doc("leads", did) or d               # what somebody else saved meanwhile stays
+        new = {"quote_ids": (d.get("quote_ids") or []) + [q["id"]]}
         if d.get("stage") in ("New", "Contacted", "Qualified"):
-            d["history"] = (d.get("history") or []) + [{"at": now_iso(), "by": self._uname(), "stage": "Proposal", "from": d["stage"]}]
-            d["stage"], d["probability"] = "Proposal", leads.STAGE_PCT["Proposal"]
-        self._store.save_doc("leads", d, None, True, "lead")
+            new |= {"history": (d.get("history") or []) + [{"at": now_iso(), "by": self._uname(), "stage": "Proposal", "from": d["stage"]}],
+                    "stage": "Proposal", "probability": leads.STAGE_PCT["Proposal"]}
+        self._store.touch_doc("leads", did, **new)
         return {"quote_id": q["id"], "quote_no": q.get("quote_no") or ""}

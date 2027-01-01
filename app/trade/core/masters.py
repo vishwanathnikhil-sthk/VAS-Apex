@@ -69,6 +69,7 @@ def norm(s):
     return re.sub(r"[^a-z0-9]+", " ", str(s or "").lower()).strip()
 
 
+from core import hsn       # noqa: E402
 from core.num import D     # noqa: E402,F401  (one copy for every module)
 
 
@@ -86,10 +87,16 @@ def customer_key(name):
 
 def product_key(it):
     mm = re.sub(r"[^a-z0-9]+", "", f"{it.get('make', '')}|{it.get('model', '')}".lower())
-    if it.get("model") and mm:
+    if it.get("model") and mm and hsn.real_model(it):
         return "mm:" + mm
     first = (it.get("desc") or "").strip().split("\n")[0]
-    return "d:" + (norm(first) or words(first))[:90]
+    return "d:" + words(first)[:90]
+
+
+def key_of(rec):
+    """The key of a record of the product list. Before 1.4.10 "NA" or "Standard" counted as a model, and only the English letters of a description were read: such a key is worked out again."""
+    k = rec.get("key") or ""
+    return k if k.startswith("mm:") and hsn.real_model(rec) else product_key(rec)
 
 
 def first_line(it):
@@ -119,8 +126,8 @@ def derive_customers(docs):
 
 def renamed_products(records):
     """{the key of a product as it was described before: its key now}, so its price history follows a new description"""
-    now = {r.get("key") or product_key(r) for r in records}
-    return {k: r.get("key") or product_key(r) for r in records for k in r.get("former_keys") or [] if k not in now}
+    now = {key_of(r) for r in records}
+    return {k: key_of(r) for r in records for k in r.get("former_keys") or [] if k not in now}
 
 
 def derive_products(sell_docs, buy_docs=(), renamed=None):
@@ -147,6 +154,8 @@ def derive_products(sell_docs, buy_docs=(), renamed=None):
                             d.get("doc_no") or "", "party": party or "", "status": d.get("status") or ""})
 
     for d in sell_docs:
+        if d.get("status") == "Cancelled":
+            continue
         for it in d.get("items") or []:
             add(d, it, "sell")
     for d in buy_docs:
@@ -188,7 +197,7 @@ def merge_customers(records, derived):
 def merge_products(records, derived):
     rows, used = [], set()
     for r in records:
-        k = r.get("key") or product_key(r)
+        k = key_of(r)
         dv = derived.get(k) or {}
         row = dict(dv)
         row.update({f: r.get(f, "") for f, _ in KINDS["product"]["fields"] if r.get(f, "") != ""})

@@ -172,8 +172,10 @@ def add(app):  # noqa: C901 - one flat list of routes
         v = sales.one(c, "invoices", rid, "invoice")
         p, lines = sales.one(c, "projects", v["project_id"], "project"), bill.lines_of(c, rid)
         against = c.execute("SELECT number, dated FROM invoices WHERE id = ?", (v["against_id"] or 0,)).fetchone()
-        table = books.gst([(x["amount"], x["gst_pct"]) for x in lines], not v["igst"])[3]
-        return pdf(printing.invoice(v, lines, table, p, json.loads(v["customer"]), db.get_setting(c, "company"), db.get_setting(c, "invoice_terms"), against), v["number"] or "Draft")
+        cust, company = json.loads(v["customer"]), db.get_setting(c, "company")
+        inter = bill.between_states(v, company, cust)
+        table = books.gst([(x["amount"], x["gst_pct"]) for x in lines], not inter)[3]
+        return pdf(printing.invoice(v, lines, table, inter, p, cust, company, db.get_setting(c, "invoice_terms"), against), v["number"] or "Draft")
 
     @app.get("/invoices/<int:rid>/einvoice")
     @need("bills.edit")
@@ -570,7 +572,7 @@ def statement_rows(data, name):
             cells = [str(x if x is not None else "").strip() for x in row]
             low = [c.lower() for c in cells]
             if head is None:
-                find = lambda *w: next((i for i, c in enumerate(low) if c and any(x in c for x in w)), None)  # noqa: E731, B023
+                find = lambda *w: next((i for x in w for i, c in enumerate(low) if x in c), None)      # the first of the words that the row has  # noqa: E731, B023
                 d, t = find("txn date", "transaction date", "tran date", "date"), find("narration", "description", "particular", "remark", "details")
                 o, i = find("withdraw", "debit", "paid out"), find("deposit", "credit", "paid in")
                 if d is not None and t is not None and o is not None and i is not None and o != i:
@@ -594,8 +596,8 @@ def statement_rows(data, name):
             out.append((day, sales.text(get(head[1])[:300], "Description", 300) or "No description", sales.text(get(head[4])[:60], "Reference", 60) if head[4] != head[1] else "", a, b))
         if out:
             break
-    # some banks put a minus on every withdrawal. In the others a minus is a payment that came back, so it counts the other way
-    turn = [-1 if any(r[k] < 0 for r in out) and not any(r[k] > 0 for r in out) else 1 for k in (3, 4)]
+    # some banks put a minus on every withdrawal, and one without it came back. In the others a minus is a payment that came back, so it counts the other way
+    turn = [-1 if sum(r[k] < 0 for r in out) > sum(r[k] > 0 for r in out) else 1 for k in (3, 4)]
     out = [(d, t, r, v) for d, t, r, a, b in out if (v := paise(b * turn[1] - a * turn[0]))]
     if not out:
         raise Problem("No payments were found. The file needs columns for date, description, withdrawal and deposit.")

@@ -212,9 +212,10 @@ $('#dcAllLeft').onclick = () => { const left = {}; ((V4.dcLines || {}).rows || [
 $('#dcZero').onclick = () => { V4.dc.items.forEach(it => { if (it.type !== 'section') it.qty = '0'; }); V4.dcDirty = true; paintDc(); };
 async function saveDc(quiet) {
   try {
-    const r = await api('save_dc', V4.dc, V4.dc.version ?? null);
+    const d = V4.dc, keep = whileSaving(d), r = await api('save_dc', d, d.version ?? null);
     if (!r.ok) { if (r.conflict) toast('Another user changed this challan after you opened it. Open it again to see their changes.', true, 7000); else toast(r.error, true, 7000); return false; }
-    V4.dc = r.data; V4.dcDirty = false;
+    if (V4.dc !== d) return true;
+    V4.dcDirty = keep(r.data); V4.dc = r.data;
     if (V4.dc.so_id) { try { V4.dcLines = await call('dc_lines', V4.dc.so_id, V4.dc.id); } catch (e) { uiErr(e, 'v4.js:219'); } }
     paintDc(); if (!quiet) toast(`Challan ${V4.dc.doc_no} saved`);
     return true;
@@ -304,10 +305,12 @@ $('#view-grnedit').addEventListener('input', e => {
 });
 $('#grBack').onclick = () => goTab('grns');
 async function saveGrn(quiet) {
-  const r = await api('save_grn', V4.gr, V4.gr.version ?? null);
+  const g = V4.gr, keep = whileSaving(g), r = await api('save_grn', g, g.version ?? null);
   if (!r.ok) { toast(r.error, true, 7000); return false; }
-  V4.gr = Object.assign(r.data, { items: r.data.items.map((it, i) => Object.assign({}, (V4.gr.items || [])[i] || {}, it)) });
-  V4.grDirty = false; paintGrn(); if (!quiet) toast(`${V4.gr.work ? 'Work measurement' : 'GRN'} ${V4.gr.doc_no} saved`); return true;
+  if (V4.gr !== g) return true;
+  V4.grDirty = keep(r.data);
+  V4.gr = Object.assign(r.data, { items: r.data.items.map((it, i) => Object.assign({}, (g.items || [])[i] || {}, it)) });
+  paintGrn(); if (!quiet) toast(`${V4.gr.work ? 'Work measurement' : 'GRN'} ${V4.gr.doc_no} saved`); return true;
 }
 $('#grSave').onclick = () => saveGrn();
 $('#grRecord').onclick = async () => {

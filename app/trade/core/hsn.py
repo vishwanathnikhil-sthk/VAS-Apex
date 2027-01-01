@@ -103,7 +103,7 @@ def _desc_key(desc):
     return _norm(main)[:80]
 
 
-def _real_model(it):
+def real_model(it):
     """A model that names one product. "NA", "-", "Standard" or "As approved" would give every such line the same HSN code."""
     m = _norm(it.get("model"))
     return len(re.sub(r"[^a-z0-9]", "", m)) >= 3 and m not in ("n/a", "standard", "std", "custom", "generic", "equivalent", "as approved", "approved make", "reputed", "any", "tbd", "nil", "none", "various", "local")
@@ -118,7 +118,7 @@ def build_history(quotes):
             if it.get("type") == "section" or not h or it.get("hsn_suggested"):
                 continue
             mm = _norm(f"{it.get('make', '')} {it.get('model', '')}")
-            if _real_model(it):
+            if real_model(it):
                 by_model[mm] = h
             k = _desc_key(it.get("desc"))
             if len(k) >= 6:
@@ -153,7 +153,7 @@ def suggest(items, master, history, only_blank=True):
             continue
         if only_blank and (it.get("hsn") or "").strip():
             continue
-        if _real_model(it):
+        if real_model(it):
             mm = _norm(f"{it.get('make', '')} {it.get('model', '')}")
             if mm in by_model:
                 out.append({"index": i, "hsn": by_model[mm], "source": "history",

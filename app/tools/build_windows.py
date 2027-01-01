@@ -102,7 +102,7 @@ def main():
         (app / bat).write_text(f'@start "" "%~dp0{exe.name}" {arg}\r\n', encoding="ascii", newline="")
     if a.work:                                                 # BUILD.bat takes it from here
         return
-    out = ROOT / "dist" / f"Apex-{__version__}-Windows.zip"
+    out = ROOT / "dist" / f"{name.replace(' ', '-')}-{__version__}-Windows.zip"
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for f in sorted(app.rglob("*")):
             if f.is_file():

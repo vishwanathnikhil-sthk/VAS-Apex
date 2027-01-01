@@ -123,7 +123,8 @@ async function x43Folder() {
   if (!isAdmin()) return;
   let a = $('#x43Arch'); if (!a) { a = document.createElement('div'); a.className = 'card'; a.id = 'x43Arch'; pane.appendChild(a); }
   let l; try { l = await call('fy_archive_list'); } catch (e) { uiErr(e, 'v43.x43Folder'); return; }
-  const y = new Date().getFullYear(), fys = [0, 1, 2, 3].map(k => { const s0 = y - 2 - k; return `${s0}-${String(s0 + 1).slice(2)}`; });
+  const now = new Date(), last = now.getFullYear() - (now.getMonth() >= 3 ? 1 : 2), fys = [0, 1, 2, 3].map(k => { const s0 = last - k;      // the year that ended on the last 31 March, and those before it
+    return `${s0}-${String(s0 + 1).slice(2)}`; });
   a.innerHTML = `<h3>Data Layout and Year Archive</h3>
     <p class="small muted" style="margin-top:0">Apex keeps a plain description of how its data is stored in <i>_System/DATA LAYOUT.txt</i>, so the records can be read without Apex. Once a financial year's books are closed, make a read-only copy of it in <i>9 Archive</i> (one file per document and a register of each kind) to keep for 8 years.</p>
     <div class="row" style="gap:8px;align-items:flex-end"><button class="btn" id="x43Layout">Show the data layout</button><span class="grow"></span>
@@ -169,7 +170,7 @@ async function x43PaintReadonly() {
 async function x43PaintAccess() {
   const c = $('#x43Access'); let r; try { r = await call('access_review'); } catch (e) { uiErr(e, 'v43.x43PaintAccess'); return; }
   c.innerHTML = `<h3>Access Review <span class="grow"></span><span class="small ${r.due ? 'errc' : 'muted'}">${r.last && r.last.at ? `Last reviewed ${esc(x43days(r.days))} by ${esc(r.last.by)}` : 'Never reviewed'}${r.due ? ' · due' : ''}</span></h3>
-    <p class="small muted" style="margin-top:0">Every quarter: check that each active person still works here and has only the roles they need. When someone leaves, make them inactive here <b>and</b> remove them from the shared the office network folder the same day.</p>
+    <p class="small muted" style="margin-top:0">Every quarter: check that each active person still works here and has only the roles they need. When someone leaves, make them inactive here <b>and</b> remove them from the shared office network folder the same day.</p>
     ${r.flags.length ? `<div class="alert warn small">${r.flags.map(esc).join('<br>')}</div>` : ''}
     <table class="tbl"><thead><tr><th>Person</th><th>Roles</th><th>Last sign-in</th><th class="num">PCs</th><th>Check</th></tr></thead><tbody>${r.rows.map(u => `<tr class="${u.active ? '' : 'muted'}"><td>${esc(u.name)}<div class="small muted">${esc(u.username)}${u.active ? '' : ' · inactive'}</div></td><td class="small">${esc(u.roles.join(', '))}</td>
       <td class="small">${u.last_sign_in ? esc(x43dt(u.last_sign_in)) : 'never'}</td><td class="num">${u.pcs}</td><td class="small ${u.notes.length ? 'errc' : ''}">${esc(u.notes.join('; ') || 'OK')}</td></tr>`).join('')}</tbody></table>
@@ -241,7 +242,7 @@ call = async function (name, ...args) {
   }
   const res = await _call_x43(name, ...args);
   if (name === 'save_user' && args[0] && args[0].id && args[0].active === false) {
-    dialog('Also take their PC off', `<p>${esc(args[0].name || 'This person')} can no longer sign in to Apex. Remove them from the shared the office network folder today as well (the office network › the folder › Manage access), and note it in the next access review.</p>`, [{ label: 'OK', cls: 'primary', value: true }]);
+    dialog('Also take their PC off', `<p>${esc(args[0].name || 'This person')} can no longer sign in to Apex. Remove them from the shared office network folder today as well (the office network › the folder › Manage access), and note it in the next access review.</p>`, [{ label: 'OK', cls: 'primary', value: true }]);
   }
   return res;
 };

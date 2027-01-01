@@ -26,7 +26,7 @@ def clean_text(s, keep_newlines=True):
     s = re.sub(r"_x([0-9A-Fa-f]{4})_", _excel_escape, s)   # other Excel escapes
     s = s.replace("\r\n", "\n").replace("\r", "\n").replace(" ", "\n").replace(" ", "\n")
     s = s.translate(_ZERO_WIDTH).translate(_SPACES)
-    s = unicodedata.normalize("NFKC", s) if any(0xFB00 <= ord(c) <= 0xFB06 for c in s) else s
+    s = "".join(unicodedata.normalize("NFKC", c) if 0xFB00 <= ord(c) <= 0xFB06 else c for c in s)      # these alone: the rule would make m2 of a square metre sign
     out = []
     for ch in s:
         cp = ord(ch)

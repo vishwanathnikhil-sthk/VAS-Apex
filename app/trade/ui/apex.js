@@ -44,6 +44,7 @@ function axTabOf(path) {
 }
 async function axOpen(path) {
   if (!/^\/(?![\/\\])[^\\\u0000-\u001f\u007f]*$/.test(String(path || ''))) return toast('That address is not part of Apex.', true);      // an address of Apex itself and nothing else
+  if (S.view === 'apex' && !(await axLeave())) return;      // from one page in the frame to another
   const was = AX.tab; AX.tab = axTabOf(path);
   if (!(await show('apex'))) { AX.tab = was; return; }
   const f = $('#apexFrame'); f.contentWindow.location.replace(path);
@@ -56,14 +57,14 @@ window.apexGo = async what => {
   if (kind === 'page') return goPage(what.slice(5));
   try { await (typeof openAny === 'function' ? openAny(kind, id) : OPENER[kind](id)); } catch (e) { toast(String(e.message || e), true); }
 };
-LEAVE_GUARDS.push(async view => {              // a form half filled inside the frame
-  if (S.view !== 'apex' || view === 'apex') return true;
+async function axLeave() {              // a form half filled inside the frame
   const w = $('#apexFrame').contentWindow, ask = new w.Event('beforeunload', { cancelable: true }); w.dispatchEvent(ask);
   if (!ask.defaultPrevented || w.axLeft) return true;
   const ok = await confirmDlg('Leave this page?', 'Your entries on it are not saved.', 'Leave');
   if (ok) { w.axLeft = true; w.location.replace('about:blank'); }      // asked once, also when the next page asks again at once
   return ok;
-});
+}
+LEAVE_GUARDS.push(async view => S.view !== 'apex' || view === 'apex' || axLeave());
 /* inside the Apex program: its own title bar buttons, drawn as Compass draws them. Apex tells the window by message. */
 const winTell = (what, arg) => { if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(['apex', JSON.stringify([what, arg || '']), '']); };
 v5WinInit = () => {

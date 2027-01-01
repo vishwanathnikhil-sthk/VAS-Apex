@@ -181,6 +181,7 @@ class StockMixin:
         if len(str(reason or "").strip()) < 3:
             raise StorageError("Enter the reason for cancelling.")
         n["status"], n["cancel_reason"] = "Cancelled", str(reason).strip()[:300]
+        n["cancelled_by"], n["cancelled_at"] = self._uname(), now_iso()
         return self._store.save_doc("vendor_debit_notes", n, n.get("version"), False, "debit note")
 
     @api_method

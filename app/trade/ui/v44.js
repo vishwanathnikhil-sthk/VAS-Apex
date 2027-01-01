@@ -195,9 +195,9 @@ LEAVE_GUARDS.push(async view => {
 $('#dnAdd').onclick = () => { keepDn(); V44.dnDirty = true; V44.dn.items.push({ desc: '', qty: '1', rate: '0', gst_pct: '18', unit: 'Nos', serials: [] }); paintDn(); };
 $('#dnBack').onclick = () => goTab('dns');
 async function saveDn(quiet) {
-  const n = { ...V44.dn, reason: val44('dn_reason'), date: val44('dn_date'), notes: val44('dn_notes') };
-  const r = await api('save_debit_note', n, n.version ?? null); if (!r.ok) { toast(r.error, true, 7000); return false; }
-  V44.dn = r.data; V44.dnDirty = false; paintDn(); if (!quiet) toast(`Debit note ${r.data.doc_no || 'draft'} saved`); return true;
+  const n = keepDn(), keep = whileSaving(n), r = await api('save_debit_note', n, n.version ?? null); if (!r.ok) { toast(r.error, true, 7000); return false; }
+  if (V44.dn !== n) return true;
+  keepDn(); V44.dnDirty = keep(r.data); V44.dn = r.data; paintDn(); if (!quiet) toast(`Debit note ${r.data.doc_no || 'draft'} saved`); return true;
 }
 $('#dnSave').onclick = () => saveDn();
 $('#dnIssue').onclick = async () => {

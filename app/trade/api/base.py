@@ -122,6 +122,7 @@ _lk = lambda a: _LAREA.get(a[0] if a and isinstance(a[0], str) else "", "")     
 _PAREA = {"quotation": "quote", "sales_order": "so", "vendor_po": "po", "work_order": "po", "proforma": "proforma", "invoice": "invoice", "ra_bill": "invoice", "credit_note": "cn", "delivery_challan": "so", "mir": "so",
           "goods_receipt": "po", "work_measurement": "po", "letter": "letter"}      # the kinds of core/paperparts.py
 _pk = lambda a: _PAREA.get(a[0] if a and isinstance(a[0], str) else "", "")       # noqa: E731
+_dk = lambda a: _PAREA.get((a[0].get("kind") if a and isinstance(a[0], dict) else "") or "quotation", "") or _VAREA.get(a[0]["kind"], "") or _BAREA.get(a[0]["kind"], "")       # noqa: E731 - the document itself
 NEED = {
     **{k: "admin" for k in ("list_roles", "save_role", "delete_role", "list_modules", "set_modules")},
     **{k: None for k in ("init", "auth_state", "sign_in", "setup_admin", "set_local", "browse_folder", "tint_title_bar", "win_info", "win_ctl", "win_edge", "win_move", "win_frame",
@@ -136,7 +137,7 @@ NEED = {
     **{k: (_lk, "E") for k in ("open_lock", "release_lock")},      # the mark "being edited by" is for those who may edit
     **{k: "admin" for k in ("save_entities", "save_terms", "upload_asset", "save_series", "list_users", "save_user",
                             "reset_user_pin", "read_audit", "forget_user_pc", "unlock_user")},
-    **{k: ("quote", "V") for k in ("list_quotes", "get_quote", "preview_pdf", "export_register_csv")},
+    **{k: ("quote", "V") for k in ("list_quotes", "get_quote", "export_register_csv")}, "preview_pdf": (_dk, "V"),
     **{k: ("quote", "E") for k in ("new_quote", "save_quote", "revise_quote", "duplicate_quote", "renumber_quote",
                                    "delete_quote", "import_file", "import_paste", "import_header", "import_apply", "import_save_clean")},
     **{k: ("quote", "I") for k in ("set_status", "export_pdf")},

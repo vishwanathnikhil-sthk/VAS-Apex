@@ -8,7 +8,9 @@ Projects and the accounts are kept in the database. After every change to a docu
 import hashlib
 import json
 import logging
+import threading
 import time
+from collections import deque
 from decimal import Decimal
 
 from . import advance, bill, books, buy, db, plan, starts
@@ -18,7 +20,7 @@ from .rules.calc import financial_year, to_dec
 from .reading import D, P, add_days, credit_days, facts_date, factor, first_date, free, half, name_of, net_of, order_items, pct, place_of, tax_rows, ver  # noqa: F401 - others read them here
 from .rules.pricing import LINES
 from .sales import one
-from .tax import reverse_tax, right_heading
+from .tax import rcm_then, reverse_tax, right_heading
 
 LOG = logging.getLogger("apex.bridge")
 ORDER = ["masters/customers", "masters/vendors", "orders", "purchase", "grns", "invoices", "payments", "vendor_bills", "vendor_payments", "vendor_debit_notes"]
@@ -41,7 +43,7 @@ class Closed(Exception):  # noqa: N818 - not an error: the document stays as it 
 
 class Bridge:
     def __init__(self, path, trade=None):
-        self.path, self.trade, self._back, self._late = path, trade, None, ""
+        self.path, self.trade, self._back, self._now = path, trade, None, threading.local()      # two requests may post at the same moment
 
     def refunded(self, receipt, upto=""):
         """Rupees of one advance that were refunded to the customer from the project's Financials page, up to a day or in all. Which advance a refund returns is noted when it is posted (advance.py)."""
@@ -121,7 +123,7 @@ class Bridge:
         store = self.trade.store()
         todo = [x if len(x) == 3 else (*x, store.get_doc(*x)) for x in todo if x[0] in ORDER]
         dated = lambda d: str((d or {}).get("date") or (d or {}).get("inv_date") or "")  # noqa: E731
-        todo = sorted(todo, key=lambda x: (STAGE[x[0]], *((dated(x[2]), ORDER.index(x[0])) if STAGE[x[0]] >= STAGE["invoices"] else ("", 0))))
+        todo = deque(sorted(todo, key=lambda x: (STAGE[x[0]], *((dated(x[2]), ORDER.index(x[0])) if STAGE[x[0]] >= STAGE["invoices"] else ("", 0)))))
         con = db.connect(self.path)
         try:
             user = con.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone() if uid else con.execute("SELECT * FROM users WHERE active = 1 ORDER BY role <> 'Owner', id LIMIT 1").fetchone()
@@ -129,13 +131,13 @@ class Bridge:
                 return ""
             stuck = 0                                             # how many in a row still wait: a full round of waiting ends it
             while todo:
-                f, i, d = todo.pop(0)
+                f, i, d = todo.popleft()
                 if (f, i) in seen:
                     continue
                 old = con.execute("SELECT * FROM mirror WHERE folder = ? AND ext = ?", (f, i)).fetchone()
                 if whole and old and old["ver"] == ver(d) and not old["problem"]:
                     continue
-                self._late = old["ver"] or old["problem"] if old and whole else "now"
+                self._now.late = old["ver"] or old["problem"] if old and whole else "now"
                 try:
                     with tx(con):
                         ref, sig = getattr(self, "_" + f.rsplit("/", 1)[-1])(con, user, i, d, old)
@@ -176,7 +178,7 @@ class Bridge:
         if make and shut and self._posted(con, kind, ref) and facts_date(facts) <= shut:
             if details:                                           # these are saved, and no figure of the bill is another one
                 return old["sig"] if old else sig
-            if not self._late:                                    # only looked at again after an upgrade: a closed month stays as it was closed
+            if not self._now.late:                                    # only looked at again after an upgrade: a closed month stays as it was closed
                 raise Closed(kind, ref)
             raise db.Problem(f"It is dated in a month that is closed (up to {books.show_date(shut)}). Correct it with a credit or debit note dated now, or ask the Owner to reopen the month.")
         for (eid, dated) in con.execute("SELECT id, dated FROM entries WHERE kind = ? AND ref_id = ? AND reverses IS NULL AND id NOT IN (SELECT reverses FROM entries WHERE reverses IS NOT NULL)", (kind, ref)).fetchall():
@@ -656,13 +658,15 @@ class Bridge:
         total, ret = base + gst + rnd, P(d.get("retention"))
         gone = d.get("retention_releases") or []
         ours = books.get_setting(con, "company")["gstin"][:2]
-        rc = not gst and bool(to_dec(v["rcm_pct"] or 0))              # the vendor charges no GST: we pay it ourselves, and take the credit
+        kept = r and not gst and r["status"] == "Posted" and r["vendor_id"] == vid and (r["reverse_charge"] or not r["cgst"] + r["sgst"] + r["igst"])      # posted without GST before: it keeps the reverse charge of that day
+        rcm = rcm_then(r) if kept else to_dec(v["rcm_pct"] or 0)
+        rc = not gst and bool(rcm)                                    # the vendor charges no GST: we pay it ourselves, and take the credit
         if not ours or (v["gstin"][:2] or v["state_code"]) == ours:   # CGST and SGST are always equal: an odd paisa goes to rounding
             tax, rnd, gst = (gst // 2, gst // 2, 0), rnd + gst % 2, gst - gst % 2
         else:
             tax = (0, 0, gst)
         if rc:
-            tax = reverse_tax(v, base, ours)
+            tax = reverse_tax({**dict(v), "rcm_pct": rcm}, base, ours)
         rows = self._bill_rows(con, d, o, base)
         bdate = first_date(d.get("inv_date"), d.get("date"))
         vals = {"vendor_id": vid, "po_id": o["id"] if o else None, "project_id": pid, "bill_no": str(d.get("inv_no") or d["doc_no"])[:60], "bill_date": bdate, "fy": financial_year(bdate), "due": max(first_date(d.get("due_date")) or bdate, bdate), "status": "Posted", "taxable": base,
@@ -721,9 +725,9 @@ class Bridge:
         lines = [x for x in con.execute("SELECT * FROM po_lines WHERE po_id = ? ORDER BY pos", (o["id"],))] if o else []
         w = {x["id"]: P(D(x["qty"]) * D(x["rate"])) for x in lines}
         if sum(w.values()):
-            out = []
+            out, part = [], share(base, w)
             for x in lines:
-                amt = share(base, w)[x["id"]]
+                amt = part[x["id"]]
                 if amt:
                     q = Decimal(amt) / 100 / D(x["rate"]) if D(x["rate"]) else D(x["qty"])
                     q = D(x["qty"]) if abs(q - D(x["qty"])) < Decimal("0.005") else q

@@ -6,7 +6,7 @@ import json
 import re
 import textwrap
 from datetime import timedelta
-from decimal import ROUND_HALF_UP
+from decimal import ROUND_CEILING, ROUND_HALF_UP
 
 from . import advance, books
 from .access import can
@@ -195,6 +195,10 @@ def issue(con, user, vid, f):
                 raise Problem("The advance adjusted on this bill exceeds the advance held. Open the draft and correct it.")
         else:
             _credit_room(con, v, rows)
+            rnd, grand = _credit_total(con, v["against_id"], rows, v["grand"] - v["round_off"], vid)      # another note may have been issued since this draft
+            if grand != v["grand"]:
+                con.execute("UPDATE invoices SET round_off = ?, grand = ? WHERE id = ?", (rnd, grand, vid))
+                v = one(con, "invoices", vid, "invoice")
         stop = not_ready(con, v, rows)
         if stop:
             raise Problem("Not issued. " + " ".join(stop))
@@ -243,6 +247,15 @@ def _credit_room(con, v, rows):
             raise Problem("The amount exceeds the invoice balance after earlier credit notes.")
 
 
+def _credit_total(con, inv_id, rows, exact, but=0):
+    """(round off, total) of a credit note. Several notes, each rounded to the rupee, never come to more than the invoice, and the one that completes it takes what is left."""
+    rnd, grand = to_rupee(exact)
+    whole_ = con.execute("SELECT grand FROM invoices WHERE id = ?", (inv_id,)).fetchone()[0]
+    left = max(whole_ - con.execute("SELECT COALESCE(SUM(grand), 0) FROM invoices WHERE against_id = ? AND status = 'Issued' AND id <> ?", (inv_id, but)).fetchone()[0], 0)
+    done = sum(a for _, a in credited(con, inv_id, but).values()) + sum(x["amount"] for x in rows) == sum(x["amount"] for x in lines_of(con, inv_id))
+    return (left - exact, left) if done or grand > left else (rnd, grand)
+
+
 def save_credit(con, user, inv_id, f, rows):
     """Against one issued invoice. A quantity credits work billed wrongly; an amount alone credits a rate or a deduction."""
     dated, why = day(f.get("dated") or today(), "Date"), text(f.get("note"), "Reason", 300, need=True)
@@ -281,6 +294,7 @@ def save_credit(con, user, inv_id, f, rows):
             raise Problem("Enter a quantity or an amount against at least one item.")
         cust = json.loads(v["customer"])
         t = _figures(con, cust, out, "0", 0)
+        t["round_off"], t["grand"] = _credit_total(con, inv_id, out, t["grand"] - t["round_off"])
         cid = con.execute("INSERT INTO invoices (kind, project_id, against_id, customer, dated, due, note, status, taxable, cgst, sgst, igst, round_off, grand, owner_id, status_at, created_at) VALUES ('Credit Note',?,?,?,?,?,?,'Draft',?,?,?,?,?,?,?,?,?)",
                           (v["project_id"], inv_id, v["customer"], dated, dated, why, t["taxable"], t["cgst"], t["sgst"], t["igst"], t["round_off"], t["grand"], user["id"], now(), now())).lastrowid
         _write_lines(con, cid, out)
@@ -318,6 +332,11 @@ def _rs(p):
     return round(p / 100, 2)
 
 
+def between_states(v, company, customer):
+    """Is it IGST? A bill under reverse charge has no tax on it, so there the two states tell."""
+    return bool(v["igst"]) or bool(v["reverse_charge"]) and company["gstin"][:2] != (customer.get("pos") or customer["state_code"])
+
+
 def einvoice(con, v):
     """The government's INV-01 file, schema 1.1, for upload on an invoice registration portal."""
     if v["status"] != "Issued":
@@ -332,7 +351,7 @@ def einvoice(con, v):
     if stop:
         raise Problem(". ".join(stop) + ". Correct it, then create the file again.")
     rc = v["reverse_charge"]                                        # the bill states that tax and does not charge it: the file has it by item and in total, and not in the values
-    inter, per = bool(v["igst"]) or bool(rc) and co["gstin"][:2] != (c.get("pos") or c["state_code"]), {}
+    inter, per = between_states(v, co, c), {}
     for r in {x["gst_pct"] for x in rows}:
         same = {i: x["amount"] for i, x in enumerate(rows) if x["gst_pct"] == r}
         cg, _, ig, _ = gst([(sum(same.values()), r)], not inter)
@@ -349,9 +368,14 @@ def einvoice(con, v):
     items = []
     for i, x in enumerate(rows):
         cg, ig = per[i]
-        q = to_dec(x["qty"]) or D100 / D100
-        items.append({"SlNo": str(i + 1), "PrdDesc": re.sub(r"\s+", " ", x["descr"])[:300], "IsServc": "Y" if x["hsn"].startswith("99") else "N", "HsnCd": x["hsn"], "Qty": float(q.quantize(to_dec("0.001"), ROUND_HALF_UP)), "Unit": UQC.get(x["unit"].lower(), "OTH"),
-                      "UnitPrice": float((to_dec(x["amount"]) / 100 / q).quantize(to_dec("0.001"), ROUND_HALF_UP)), "TotAmt": _rs(x["amount"]), "Discount": 0, "AssAmt": _rs(x["amount"]), "GstRt": float(to_dec(x["gst_pct"])), "IgstAmt": _rs(ig), "CgstAmt": _rs(cg), "SgstAmt": _rs(cg),
+        q = (to_dec(x["qty"]) or D100 / D100).quantize(to_dec("0.001"), ROUND_HALF_UP)
+        price = (to_dec(x["amount"]) / 100 / (q or 1)).quantize(to_dec("0.001"), ROUND_HALF_UP)
+        gross = x["amount"]
+        if abs(paise(price * q) - gross) > 100:                       # a price of three decimals does not come to the amount of a large quantity: the next one up, less a discount, does
+            price = (to_dec(x["amount"]) / 100 / q).quantize(to_dec("0.001"), ROUND_CEILING)
+            gross = paise(price * q)
+        items.append({"SlNo": str(i + 1), "PrdDesc": re.sub(r"\s+", " ", x["descr"])[:300], "IsServc": "Y" if x["hsn"].startswith("99") else "N", "HsnCd": x["hsn"], "Qty": float(q), "Unit": UQC.get(x["unit"].lower(), "OTH"),
+                      "UnitPrice": float(price), "TotAmt": _rs(gross), "Discount": _rs(gross - x["amount"]), "AssAmt": _rs(x["amount"]), "GstRt": float(to_dec(x["gst_pct"])), "IgstAmt": _rs(ig), "CgstAmt": _rs(cg), "SgstAmt": _rs(cg),
                       "TotItemVal": _rs(x["amount"] + (0 if rc else ig + 2 * cg))})
     cgst, igst = (sum(per[i][k] for i in per) for k in (0, 1)) if rc else (v["cgst"], v["igst"])
     out = {"Version": "1.1", "TranDtls": {"TaxSch": "GST", "SupTyp": "B2B", "RegRev": "Y" if rc else "N", "IgstOnIntra": "N"},
@@ -550,8 +574,7 @@ def save_money(con, user, side, f, docs, spends=(), check=None):
             rows.append(("advance", project, "", None, left))
         if not rows:
             raise Problem("Enter an amount.")
-        if amount and ref and con.execute("SELECT 1 FROM moneys WHERE kind = ? AND ref = ? COLLATE NOCASE AND account = ? AND amount = ? AND status <> 'Reversed'", (side, ref, acct, amount)).fetchone():
-            raise Problem(f"Reference {ref} with this amount is already recorded.")
+        once(con, side, ref, acct, amount)
         wait = side == "Payment" and amount >= paise(to_dec(get_setting(con, "limits")["pay_value"]))
         mid = con.execute("INSERT INTO moneys (number, kind, party_kind, party_id, project_id, dated, account, amount, tds, gst_tds, mode, ref, note, status, entered_by, status_at, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'Waiting For Approval',?,?,?)",
                           (next_number(con, side.lower(), dated), side, pk if party else "", party, project, dated, acct, amount, tds, gtds, mode, ref, note, user["id"], now(), now())).lastrowid
@@ -563,6 +586,12 @@ def save_money(con, user, side, f, docs, spends=(), check=None):
 
 
 MOVED = [0]                                                       # counts refunds and reversals, so that a balance read a moment ago is read again (bridge.refunded)
+
+
+def once(con, side, ref, acct, amount):
+    """The same payment is not recorded twice: its bank reference, account and amount."""
+    if amount and ref and con.execute("SELECT 1 FROM moneys WHERE kind = ? AND ref = ? COLLATE NOCASE AND account = ? AND amount = ? AND status <> 'Reversed'", (side, ref, acct, amount)).fetchone():
+        raise Problem(f"Reference {ref} with this amount is already recorded.")
 
 
 def refund(con, user, pid, f):
@@ -579,6 +608,7 @@ def refund(con, user, pid, f):
         p = one(con, "projects", pid, "project")
         if amount > advance_free(con, pid):
             raise Problem("The amount exceeds the advance held for this project.")
+        once(con, "Payment", ref, acct, amount)
         wait = amount >= paise(to_dec(get_setting(con, "limits")["pay_value"]))
         mid = con.execute("INSERT INTO moneys (number, kind, party_kind, party_id, project_id, dated, account, amount, mode, ref, note, status, entered_by, status_at, created_at) VALUES (?,'Payment','customer',?,?,?,?,?,?,?,?,'Waiting For Approval',?,?,?)",
                           (next_number(con, "payment", dated), p["customer_id"], pid, dated, acct, amount, mode, ref, note, user["id"], now(), now())).lastrowid
@@ -609,6 +639,7 @@ def vendor_refund(con, user, vid, f):
         v = one(con, "vendors", vid, "vendor")
         if amount > advance_left(con, "Payment", vid):
             raise Problem("The amount exceeds the advance held with this vendor. If a bill was paid twice, record the vendor's credit note against the bill first.")
+        once(con, "Receipt", ref, acct, amount)
         mid = con.execute("INSERT INTO moneys (number, kind, party_kind, party_id, dated, account, amount, mode, ref, note, status, entered_by, status_at, created_at) VALUES (?,'Receipt','vendor',?,?,?,?,?,?,?,'Waiting For Approval',?,?,?)",
                           (next_number(con, "receipt", dated), vid, dated, acct, amount, mode, ref, note, user["id"], now(), now())).lastrowid
         con.execute("INSERT INTO money_for (money_id, doc_kind, amount) VALUES (?,'refund',?)", (mid, amount))
@@ -652,13 +683,13 @@ def _post_money(con, user, mid, approver):
             held = advance_held(con, r["doc_id"])
             if a > sum(held.values()):
                 raise Problem("The advance has been fully adjusted. Cancel this payment.")
-            out += [ln(CUST_ADVANCE, x, p, r["doc_id"], party, ("advance", r["doc_id"])) for x, p in share(a, held).items()] + advance.refunded(con, mid, r["doc_id"], a)
+            out += [ln(CUST_ADVANCE, x, p, r["doc_id"], party, ("advance", r["doc_id"])) for x, p in share(a, held).items()] + advance.refunded(con, mid, r["doc_id"], a, sum(held.values()))
         elif k == "advance" and a > 0:
             w = line_weights(con, r["doc_id"]) or {x["line"]: x["v"] for x in con.execute("SELECT l.line, SUM(l.amount) v FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id WHERE i.project_id = ? GROUP BY l.line HAVING v > 0", (r["doc_id"],))} or {"it": 1}
             out += [ln(adv, x, -sign * p, r["doc_id"], party, ("advance", r["doc_id"])) for x, p in share(a, w).items()]
         elif k == "advance":
             held = {(x["account"], x["line"], x["project_id"], x["doc_id"]): -sign * x["v"] for x in con.execute(
-                "SELECT account, line, project_id, doc_id, SUM(amount) v FROM entry_lines WHERE party_kind = ? AND party_id = ? AND account IN (?, ?, ?) GROUP BY account, line, project_id, doc_id ORDER BY 1, 2, 3", (*party, CUST_ADVANCE, VEND_ADVANCE, SUB_ADVANCE))}
+                "SELECT account, line, project_id, doc_id, SUM(amount) v FROM entry_lines WHERE party_kind = ? AND party_id = ? AND account IN (?, ?, ?) GROUP BY account, line, project_id, doc_id ORDER BY 1, 2, 3, 4", (*party, CUST_ADVANCE, VEND_ADVANCE, SUB_ADVANCE))}
             held = {x: v_ for x, v_ in held.items() if v_ > 0}
             if -a > sum(held.values()):
                 raise Problem("The advance has been fully adjusted. Reverse this entry and record it again.")

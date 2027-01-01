@@ -848,6 +848,8 @@ def _same(path, x):
 
 def _inside(rel):
     p = Path(str(rel))
+    if p.parts[:2] == ("business", "_System") or p.suffix in (".part", ".tmp", ".lock"):      # never among the papers (backup.papers), so nobody's Apex wrote it there
+        return False
     return not p.is_absolute() and ".." not in p.parts and "\\" not in str(rel) and ":" not in str(rel) and "\0" not in str(rel) and len(p.parts) > 1 and p.parts[0] in ("files", "business")
 
 

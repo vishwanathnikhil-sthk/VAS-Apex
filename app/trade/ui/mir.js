@@ -80,9 +80,10 @@ $('#miPapers').addEventListener('change', e => { const c = e.target.closest('[da
 $('#miPapers').addEventListener('keydown', e => { if (e.key !== 'Enter' || e.target.id !== 'miOther' || !e.target.value.trim()) return; e.preventDefault(); MI.d.documents = [...new Set([...(MI.d.documents || []), e.target.value.trim()])]; mirMark(); paintMir(); $('#miOther').focus(); });
 $('#miBack').onclick = () => goTab('mirs');
 async function saveMir(quiet) {
-  const r = await api('save_mir', MI.d, MI.d.version ?? null);
+  const d = MI.d, keep = whileSaving(d), r = await api('save_mir', d, d.version ?? null);
   if (!r.ok) { toast(r.conflict ? 'Another user changed this request after you opened it. Open it again to see their changes.' : r.error, true, 7000); return false; }
-  MI.d = r.data; MI.dirty = false; paintMir(); if (!quiet) toast(`Inspection request ${MI.d.doc_no} saved`); return true;
+  if (MI.d !== d) return true;
+  MI.dirty = keep(r.data); MI.d = r.data; paintMir(); if (!quiet) toast(`Inspection request ${MI.d.doc_no} saved`); return true;
 }
 $('#miSave').onclick = () => saveMir();
 $('#miIssue').onclick = async () => {

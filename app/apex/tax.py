@@ -68,6 +68,13 @@ def right_heading(con, user, vid):
         books.post(con, user, "class", vid, books.today(), f"{v['name']}: reclassified to the correct trade payables head", out)
 
 
+def rcm_then(b):
+    """The rate in % at which reverse charge was applied to a vendor bill that is posted; 0 when it was not. A few rupees do not tell it to the paisa."""
+    if not b["reverse_charge"] or not b["taxable"]:
+        return Decimal(0)
+    return min((to_dec(x) for x in RCM_RATES if x), key=lambda x: abs(b["taxable"] * x / 100 - (b["cgst"] + b["sgst"] + b["igst"])))
+
+
 def reverse_tax(v, base, ours):
     """(CGST, SGST, IGST) on a bill with no GST from a vendor whose services fall under reverse charge."""
     pct = to_dec(v["rcm_pct"] or 0)

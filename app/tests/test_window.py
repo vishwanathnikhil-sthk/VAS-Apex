@@ -450,3 +450,58 @@ def test_the_calendar_opens_from_the_keyboard(server, browser):
     g.keyboard.press("Alt+ArrowDown")
     assert g.evaluate("window.opened") == "dpick" and not g.faults, g.faults
     g.context.close()
+
+
+def test_what_is_typed_while_a_save_is_on_its_way_stays(server, browser):
+    """The review of 1.4.9: the answer of the server took the place of it, and the terms typed after a save went to an old list."""
+    g = enter(browser)
+    g.evaluate("() => { const real = window.fetch; window.fetch = async (...a) => { const r = await real(...a); if (window.slow && String(a[0]).includes('save_quote')) await new Promise(x => setTimeout(x, 700)); return r; }; window.slow = true; }")
+    g.evaluate("newQuote()")
+    g.fill("#c_name", "Typed Before")
+    g.evaluate("S.q.terms = ['One', 'Two']; bindFields(); window.saving = saveDoc(); 0")
+    g.wait_for_timeout(150)
+    g.fill("#c_name", "Typed After")
+    g.evaluate("window.saving")
+    assert g.evaluate("[S.q.customer.name, S.dirty, !!S.q.quote_no]") == ["Typed After", True, True]
+    assert g.input_value("#c_name") == "Typed After"
+    g.evaluate("() => { window.slow = false; }")
+    g.evaluate("saveDoc()")
+    assert g.evaluate("call('get_quote', S.q.id).then(q => q.customer.name)") == "Typed After" and not g.evaluate("S.dirty")
+    assert not g.faults, g.faults
+    g.context.close()
+
+
+def test_a_half_typed_form_asks_also_between_two_pages_of_the_frame(server, browser):
+    g = enter(browser, "manager")
+    show(g, "apex:/projects")
+    f = g.frame_locator("#apexFrame")
+    f.get_by_role("link", name="Rooftop solar").click()
+    f.locator(".tabs").get_by_text("Progress").click()
+    f.locator("input[name=qty]").first.fill("3")
+    g.evaluate("() => { goPage('apex:/projects'); }")
+    g.wait_for_selector("#dlg:not(.hidden)")
+    assert "not saved" in g.inner_text("#dlg")
+    g.keyboard.press("Escape")
+    g.wait_for_timeout(300)
+    assert f.locator("input[name=qty]").first.input_value() == "3"
+    g.context.close()
+
+
+def test_an_activity_being_written_on_a_lead_stays(server, browser):
+    """The review of 1.4.9: another stage, or Delete and then Cancel, lost it."""
+    g = enter(browser, "sales")
+    g.evaluate("call('save_lead', { company: 'Noted Hotels', requirement: 'Lobby', stage: 'New', source: 'Referral', entity_id: 'VA' }).then(d => { window.lead = d.id; })")
+    show(g, "leads")
+    g.evaluate("() => { openLead(window.lead, 'acts'); }")
+    g.wait_for_selector("#la_note")
+    g.fill("#la_note", "Asked for drawings")
+    g.click("[data-ldtab=details]")
+    g.select_option("#l_stage", "Contacted")
+    assert g.input_value("#la_note") == "Asked for drawings"
+    g.fill("#l_req", "Lobby and lift hall")
+    g.click("#dlgFoot >> text=Delete")
+    g.wait_for_function("() => $('#dlgBody').textContent.includes('Delete lead')")
+    g.click("#dlgFoot >> text=Cancel")
+    g.wait_for_selector("#l_req")
+    assert g.input_value("#l_req") == "Lobby and lift hall" and not g.faults, g.faults
+    g.context.close()

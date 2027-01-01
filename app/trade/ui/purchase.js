@@ -13,12 +13,14 @@ async function openVendor(kind, id) { await ensureVendors(); loadVendor(kind, aw
 function loadVendor(kind, d, dirty, title) { PU.pendingFile = null; loadIntoEditor(toEditor(d), dirty, title, kind); }
 async function saveVendor(force = false) {
   try {
-    const saved = await call('save_vendor_doc', VK[S.kind], S.q, S.ver, force);
+    const q = S.q, kind = VK[S.kind], keep = whileSaving(q), saved = await call('save_vendor_doc', kind, q, S.ver, force);
     if (PU.pendingFile) {      // file picked before the first save
-      try { saved.attachments = await call('attach_vendor_file', VK[S.kind], saved.id, PU.pendingFile.name, PU.pendingFile.b64, PU.pendingFile.role); } catch (e) { uiErr(e, 'purchase.js:18'); }
+      try { saved.attachments = await call('attach_vendor_file', kind, saved.id, PU.pendingFile.name, PU.pendingFile.b64, PU.pendingFile.role); } catch (e) { uiErr(e, 'purchase.js:18'); }
       PU.pendingFile = null;
     }
-    S.q = toEditor(saved); S.ver = saved.version; setDirty(false); bindFields(); updateHeader(); window.afterEditorLoad();
+    if (S.q !== q) return saved;
+    const shown = toEditor(saved), typed = keep(shown);
+    S.q = shown; S.ver = saved.version; setDirty(typed); bindFields(); updateHeader(); window.afterEditorLoad();
     toast('Saved ' + saved.doc_no); return saved;
   } catch (e) {
     if (e.resp && e.resp.conflict) {

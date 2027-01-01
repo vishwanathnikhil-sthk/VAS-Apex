@@ -220,8 +220,9 @@ class Window:
                 if not u.SetWindowLongPtrW(hwnd, -4, ctypes.cast(cb, ctypes.c_void_p)):
                     raise OSError("SetWindowLongPtrW failed")
                 u.SetWindowPos(hwnd, None, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020)
+                old["done"] = True
             self._on_screen(install)
-            return True
+            return "done" in old                                  # what goes wrong on the screen's own thread is only noted there
         except Exception:
             LOG.warning("The standard title bar stays", exc_info=True)
             return False

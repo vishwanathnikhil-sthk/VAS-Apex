@@ -244,10 +244,10 @@ def _taxes(table, inter):
     return out
 
 
-def invoice(v, lines, table, p, cust, company, terms, against):
-    note, qr = v["kind"] == "Credit Note", v["qr"]
+def invoice(v, lines, table, inter, p, cust, company, terms, against):
+    note, qr, rc = v["kind"] == "Credit Note", v["qr"], bool(v["reverse_charge"])
     right = [("Work", 0), (p["title"], 1), (f"Date: {show_date(v['dated'])}", 0), (f"Due date: {show_date(v['due'])}" if not note else f"Against invoice {against['number']} of {show_date(against['dated'])}" if against else "", 0), (f"Your order: {p['po_number']} of {show_date(p['po_date'])}", 0),
-             (f"Place of supply: {STATES.get(cust['pos'], 'Not stated')} ({cust['pos']})", 0), ("Tax under reverse charge: No", 0)]
+             (f"Place of supply: {STATES.get(cust['pos'], 'Not stated')} ({cust['pos']})", 0), (f"Tax under reverse charge: {'Yes' if rc else 'No'}", 0)]
     head = [("No.", 9, 0), ("Description", 0, 0), ("HSN/SAC", 17, 0), ("Qty", 16, 1), ("Unit", 13, 0), ("Rate (₹)", 22, 1), ("GST", 11, 1), ("Taxable (₹)", 26, 1)]
     rows, last = [], None
     many = len({x["line"] for x in lines}) > 1
@@ -258,7 +258,8 @@ def invoice(v, lines, table, p, cust, company, terms, against):
         q = to_dec(x["qty"])
         full = to_dec(x["amount"]) / 100 / q if q else D0_
         rows.append((False, [str(i), x["descr"], x["hsn"], fmt_qty(q) if q else "", x["unit"] if q else "", fmt_inr(full) if q else "", f"{fmt_qty(to_dec(x['gst_pct']))}%", _rs(x["amount"])]))
-    tot = [("Taxable value", _rs(v["taxable"]), 0), *_taxes(table, bool(v["igst"]))]
+    taxes = _taxes(table, inter)
+    tot = [("Taxable value", _rs(v["taxable"]), 0), *([] if rc else taxes)]
     if v["round_off"]:
         tot.append(("Round off", _rs(v["round_off"]), 0))
     tot.append(("Total (₹)", _rs(v["grand"]), 1))
@@ -268,6 +269,8 @@ def invoice(v, lines, table, p, cust, company, terms, against):
         tot.append(("Less: Advance adjusted", "-" + _rs(v["advance"]), 0))
     if v["retention"] or v["advance"]:
         tot.append(("Net amount payable (₹)", _rs(v["grand"] - v["retention"] - v["advance"]), 1))
+    if rc:                                                          # stated and not charged: the recipient pays it to the government
+        tot += [(f"{name}, by recipient", amount, 0) for name, amount, _ in taxes]
     stamp = None
     if v["irn"] and qr and len(qr.encode()) <= QR_MOST:             # more than the largest QR code holds: the number alone is printed
         from reportlab.graphics.barcode.qr import QrCodeWidget

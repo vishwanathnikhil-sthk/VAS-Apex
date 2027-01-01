@@ -216,7 +216,7 @@ ol.steps { margin: 0.4rem 0 0.8rem; padding-left: 1.3rem; } .steps li { padding:
 }
 @media (prefers-reduced-motion: no-preference) { .btn, .mod, .sub, .pages a { transition: background-color 0.12s, border-color 0.12s; } .side-bar { transition: transform 0.16s, visibility 0.16s; } .menu-on .side-bar { transition: transform 0.16s; } }
 @media (forced-colors: active) { .ln::before, .flow-cell svg, .meter, .gantt svg { forced-color-adjust: none; } .pill, .btn { border: 1px solid; } .side-bar [aria-current], .mod.here { outline: 2px solid Highlight; outline-offset: -2px; } }
-@media print { .side-bar, .bar, .win, .edge, .acts, .tools { display: none; } .frame { display: block; } }
+@media print { .side-bar, .bar, .win, .edge, .acts, .tools, .tabs, .pager, .skip, dialog { display: none; } .frame { display: block; } .scroll { overflow: visible; } }
 .k-in { fill: var(--in); } .k-it { fill: var(--it); } .k-re { fill: var(--re); } .k-co { fill: var(--co); } form.inline { display: inline; } legend { padding: 0; }
 .choice { display: flex; flex-direction: column; gap: 0.55rem; align-items: stretch; padding: 1.1rem 1.2rem; background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r18); }
 .framed .frame { display: block; } .framed .top { position: sticky; top: 0; z-index: 10; } .framed .top + .tabs { margin-top: -1rem; } .framed .side { top: 6rem; } .bar-saved:empty { display: none; }

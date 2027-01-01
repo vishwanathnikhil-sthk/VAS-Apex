@@ -103,13 +103,16 @@ def adjusted(con, rows):
     return out
 
 
-def _refund_of(con, mid, pid, amount):
+def _refund_of(con, mid, pid, amount, held=None):
     """Notes which advances a refund returns: first what credit notes on paid bills made into an advance, then the oldest receipt that is still open."""
     notes = con.execute("SELECT COALESCE(SUM(-l.amount), 0) FROM entry_lines l JOIN entries e ON e.id = l.entry_id JOIN invoices i ON e.kind = 'invoice' AND i.id = e.ref_id WHERE i.kind = 'Credit Note' AND l.account = ? AND l.project_id = ?", (CUST_ADVANCE, pid)).fetchone()[0]
     notes -= con.execute("SELECT COALESCE(SUM(f.amount - COALESCE((SELECT SUM(u.amount) FROM advance_use u WHERE u.kind = 'refund' AND u.ref_id = m.id), 0)), 0) FROM money_for f JOIN moneys m ON m.id = f.money_id "
                          "WHERE f.doc_kind = 'refund' AND f.doc_id = ? AND m.kind = 'Payment' AND m.party_kind = 'customer' AND m.status = 'Posted' AND m.id <> ?", (pid, mid)).fetchone()[0]
+    free = _free(con, pid, None, ("refund", mid))
+    if held is not None:                                         # a bill may have used the advance that a credit note made: only what is held and belongs to no receipt is left of it
+        notes = min(notes, held - sum(v for _m, v in free))
     left, out = amount - min(max(notes, 0), amount), []
-    for m, v in _free(con, pid, None, ("refund", mid)):
+    for m, v in free:
         if left > 0:
             out.append((m, min(left, v)))
             left -= out[-1][1]
@@ -117,9 +120,9 @@ def _refund_of(con, mid, pid, amount):
     return out
 
 
-def refunded(con, mid, pid, amount):
-    """The lines that take back the tax of what is refunded to the customer."""
-    return adjusted(con, taxed(con, _refund_of(con, mid, pid, amount)))
+def refunded(con, mid, pid, amount, held):
+    """The lines that take back the tax of what is refunded to the customer. held: the advance in the ledger before this refund."""
+    return adjusted(con, taxed(con, _refund_of(con, mid, pid, amount, held)))
 
 
 def of_period(con, since, upto):

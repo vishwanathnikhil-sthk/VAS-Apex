@@ -589,7 +589,7 @@ def _order_factor(order):
     return (tax / sub) if sub else Decimal(1)
 
 
-def _unit_rate(value, qty, before=None):
+def unit_rate(value, qty, before=None):
     """The rate per unit at which the whole quantity comes to the value: two decimals, or as many more (up to eight) as that needs.
     An order that has RA bills at the rate in two decimals goes on with it, so that its bills agree with each other."""
     rate = r2(value / qty)
@@ -632,9 +632,9 @@ def ra_lines(order, prev_bills):
             k = line_net(it) / (s_amt + i_amt) * f
             for part, amt in (("supply", s_amt), ("inst", i_amt)):
                 done = prev.get((lid, part), Decimal(0)) + prev.get((lid, None), Decimal(0))   # older whole-line bills count for both
-                out.append(dict(row, line_id=new_line_id(), ra_part=part, rate=str(_unit_rate(amt * k, q, last.get((lid, part)))), prev_qty=_n(done)))
+                out.append(dict(row, line_id=new_line_id(), ra_part=part, rate=str(unit_rate(amt * k, q, last.get((lid, part)))), prev_qty=_n(done)))
         else:
-            rate = _unit_rate(line_net(it) * f, q, last.get((lid, None))) if q else Decimal(0)
+            rate = unit_rate(line_net(it) * f, q, last.get((lid, None))) if q else Decimal(0)
             done = prev.get((lid, None), Decimal(0)) + min(prev.get((lid, "supply"), Decimal(0)), prev.get((lid, "inst"), Decimal(0)))
             out.append(dict(row, line_id=new_line_id(), rate=str(rate), prev_qty=_n(done)))
     return out

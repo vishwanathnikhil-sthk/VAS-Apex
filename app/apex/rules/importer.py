@@ -62,7 +62,7 @@ def _cell_meta():
 
 
 MAX_ROWS, MAX_FILL = 20000, 200_000
-MAX_UNPACKED, TOO_LARGE = 300_000_000, "This Excel file is too large to read. Copy the sheet you need into a new file and try again."
+MAX_UNPACKED, TOO_LARGE = 100_000_000, "This Excel file is too large to read. Copy the sheet you need into a new file and try again."
 
 
 def check_zip(data):
@@ -120,17 +120,20 @@ def _parse_xlsx(wb_v, wb_f, sheet_name):
     stats = {"hidden_rows": 0, "hidden_cols": len(hidden_cols), "merged_filled": 0}
     # merged cells: text is copied down into every row of the merge (a Make or Unit written once for a block);
     # a number merged down several rows is one price for those rows - kept once and offered as "merge into one line"
-    fill, price_rows = {}, []
+    fill, price_rows, shares = {}, [], set()
     for rng in ws_v.merged_cells.ranges:
         top = ws_v.cell(rng.min_row, rng.min_col).value
         if rng.max_row == rng.min_row or top is None:
             continue
-        if isinstance(top, (int, float)) and not isinstance(top, bool):
+        share = "%" in (ws_v.cell(rng.min_row, rng.min_col).number_format or "")      # 18% written once for a block is the rate of each row
+        if isinstance(top, (int, float)) and not isinstance(top, bool) and not share:
             price_rows.append((rng.min_row, rng.max_row))
             continue
         for rr in range(rng.min_row + 1, min(rng.max_row, MAX_ROWS) + 1):
             if len(fill) < MAX_FILL:
                 fill[(rr, rng.min_col)] = top
+                if share:
+                    shares.add((rr, rng.min_col))
     for r_idx in range(1, min(ws_v.max_row, MAX_ROWS) + 1):
         if ws_v.row_dimensions[r_idx].hidden:
             stats["hidden_rows"] += 1
@@ -143,7 +146,7 @@ def _parse_xlsx(wb_v, wb_f, sheet_name):
             cf = ws_f.cell(r_idx, c_idx)
             m = _cell_meta()
             fmt = cv.number_format or ""
-            if "%" in fmt:
+            if "%" in fmt or (r_idx, c_idx) in shares:
                 m["pct"] = True
             if cf.data_type == "f" and cv.value is None:
                 m["formula_nocache"] = True
@@ -152,6 +155,8 @@ def _parse_xlsx(wb_v, wb_f, sheet_name):
             except Exception as e:          # a damaged style record: the cell is read as not bold
                 LOG.debug("cell font unreadable: %s", e)
             v = cv.value
+            if cv.data_type == "e":                    # #REF!, #DIV/0! or #N/A is no text and no number
+                v, m["formula_error"] = None, True
             if v is None and (r_idx, c_idx) in fill:
                 v = fill[(r_idx, c_idx)]
                 stats["merged_filled"] += 1
@@ -502,7 +507,8 @@ class _ItemBuilder:
         r = self.rows[ridx] + [None] * (w - len(self.rows[ridx]))
         m = self.meta[ridx] + [{}] * (w - len(self.meta[ridx]))
         src_row = self.src[ridx]
-        if all(v in (None, "") for v in r):
+        wrong = any(x.get("formula_error") and self.mapping[i] != "ignore" for i, x in enumerate(m[:w]))
+        if all(v in (None, "") for v in r) and not wrong:
             return
         ov = self.over.get(ridx)
         if ov == "del":
@@ -522,6 +528,8 @@ class _ItemBuilder:
             return
         if self._summary(ridx, r, src_row, label, qty, rate, ov):
             return
+        if wrong:
+            self.flag(src_row, "error", "A formula in this row shows an Excel error, such as #REF!. That cell was left blank. Correct it in Excel and import again, or enter the value here.")
         if nocache and (qty is None or rate is None):
             self.flag(src_row, "error", "Excel formula has no saved value - open the file in Excel, press Save, then import again.")
         if qty is None and rate is None and ov != "item" and ridx not in self.merge_of:

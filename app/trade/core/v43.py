@@ -99,7 +99,7 @@ def period_block(folder, action, new, disk, lock_upto):
     when = min(hit)
     verb = {"save": "saved", "delete": "deleted", "touch": "changed"}[action]
     return (f"The books are closed up to {fmt_date(lock_upto)}: a {label} dated {fmt_date(when)} cannot be {verb}. "
-            "Date it in an open period, or ask Accounts to reopen the period (Settings › Rules & Limits).")
+            "Date it in an open period, or ask the Owner to reopen it (Accounts › Month-End Closing).")
 
 
 def fmt_date(iso):
@@ -509,6 +509,7 @@ def parse_statement(rows):
         if not dt or re.match(r"\s*(opening|closing)\s+balance|\s*balance\s+(brought|carried)|\s*[bc]/f\b", str(g("text")), re.I):
             continue                                     # a balance is not a payment
         dr, cr = D(g("debit")), D(g("credit"))
+        dr, cr = max(dr, 0) + max(-cr, 0), max(cr, 0) + max(-dr, 0)      # a withdrawal of -500 is money that came back
         if "amount" in m and not dr and not cr:
             tail = re.search(r"(?i)\s*\b(dr|cr)\.?\s*$", str(g("amount")))      # 1,250.00 DR
             a = D(str(g("amount"))[:tail.start()]) if tail else D(g("amount"))

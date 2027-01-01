@@ -107,7 +107,7 @@ class SettingsMixin:
 
     # ------------------------------------------------------------------ settings
     def _entity_used(self, eid):
-        return any(d.get("entity_id") == eid for what in ("quotes", "orders", "proforma", "invoices", "payments", "purchase", "vendor_bills", "vendor_payments") for d in self._store.load_docs(what, None)[0])
+        return any(d.get("entity_id") == eid for what in ("quotes", "orders", "proforma", "invoices", "payments", "purchase", "vendor_quotes", "vendor_bills", "vendor_payments", "vendor_debit_notes", "dcs", "mirs", "grns", "letters", "leads", "tenders", "guarantees") for d in self._store.load_docs(what, None)[0])
 
     @api_method
     def save_entities(self, entities):
