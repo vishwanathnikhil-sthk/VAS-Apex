@@ -82,7 +82,7 @@ class ControlsMixin:
         last = st.get("last") or ""
         if last and not v43.older(last, APP_VERSION):
             return
-        has_docs = any(f.endswith(".json") for k in ("quotes", "orders", "invoices") for f in os.listdir(s.p(k)))
+        has_docs = any(_storage.scan_json(s.p(k)) for k in ("quotes", "orders", "invoices"))
         if not has_docs:
             s.write_setting("app_versions", {**st, "last": APP_VERSION, "at": now_iso()})
             return
@@ -591,9 +591,7 @@ class ControlsMixin:
     def bank_list(self):
         out = []
         d = self._store.p("bank")
-        for fn in os.listdir(d):
-            if not fn.endswith(".json") or fn.startswith(".~"):
-                continue
+        for fn in [x[0] for x in _storage.scan_json(d)]:
             st = read_json(os.path.join(d, fn), default=None)
             if not st or "id" not in st:
                 continue
@@ -628,8 +626,8 @@ class ControlsMixin:
     def _bank_taken(self, skip=""):
         taken = set()
         d = self._store.p("bank")
-        for fn in os.listdir(d):
-            if fn.endswith(".json") and not fn.startswith(".~") and fn != f"{skip}.json":
+        for fn in [x[0] for x in _storage.scan_json(d)]:
+            if fn != f"{skip}.json":
                 st = read_json(os.path.join(d, fn), default=None) or {}
                 for ln in st.get("lines") or []:
                     m = ln.get("match")
@@ -704,6 +702,6 @@ class ControlsMixin:
             shut = self._period_lock()
             if shut and any(str(x.get("date") or "")[:10] <= shut for x in st.get("lines") or []):
                 raise StorageError("This statement has lines in a closed month, so it stays.")
-            if os.path.exists(p):
-                os.remove(p)
+            if st:
+                _storage.remove_json(p)
         return True

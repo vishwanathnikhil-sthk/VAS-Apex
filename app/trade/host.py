@@ -23,6 +23,10 @@ from core import storage, users  # noqa: E402
 _NOW = threading.local()                                        # what the present request made: files to open, documents saved
 
 
+class _Refused(Exception):  # noqa: N818 - not an error: the step was refused, with words for the person
+    pass
+
+
 def _tracked(fn):
     def run(self, folder, d, *a, **kw):
         out = fn(self, folder, d, *a, **kw)
@@ -147,7 +151,8 @@ class Trade:
 
     IDLE = 3 * 3600
 
-    def __init__(self, folder, people, after=None, check=None, locked=None):
+    def __init__(self, folder, people, after=None, check=None, locked=None, span=nullcontext):
+        self.span = span                                       # all that one step saves, its entry in the accounts included, is kept together
         self.folder, self.people, self.after, self.check = str(folder), people, after, check
         os.makedirs(os.path.join(self.folder, "_System", "people"), exist_ok=True)
         os.makedirs(os.path.join(self.folder, "_System", "work"), exist_ok=True)
@@ -191,12 +196,13 @@ class Trade:
         try:
             if self.check and (stop := self.check(name, args, a)):
                 raise base.StorageError(stop)
-            r = getattr(Api, name)(a, *args)
-            note = self.after(_NOW.saved, u["id"]) if self.after and _NOW.saved else ""
+            with self.span():
+                r = getattr(Api, name)(a, *args)
+                if not r["ok"]:
+                    raise base.StorageError(r["error"])
+                note = self.after(_NOW.saved, u["id"]) if self.after and _NOW.saved else ""
         finally:
             _NOW.saved, _NOW.files, users.HERE.pc = old, files, pc
-        if not r["ok"]:
-            raise base.StorageError(r["error"])
         if note:
             raise base.StorageError(note)
         return r["data"]
@@ -273,15 +279,24 @@ class Trade:
                 stop = self.check(name, args, a) if self.check else ""
                 if stop:
                     return {"ok": False, "error": stop}
-                with storage.read_once() if name in READS else nullcontext():
-                    r = fn(a, *args)
-            if _NOW.saved and self.after:
-                saved, _NOW.saved = _NOW.saved, None
-                try:
-                    _NOW.note = self.after(saved, u["id"]) or _NOW.note
-                except Exception:                                # the document is saved; its copy in the accounts is tried again by itself
-                    LOG.exception("After %s", name)
-                    _NOW.note = "Saved, not posted to the accounts. An Admin can select Try Again on the System page."
+                if name in READS:
+                    with storage.read_once():
+                        r = fn(a, *args)
+                else:
+                    try:
+                        with self.span():
+                            r = fn(a, *args)
+                            if not r["ok"]:
+                                raise _Refused
+                            if _NOW.saved and self.after:
+                                saved, _NOW.saved = _NOW.saved, None
+                                try:
+                                    _NOW.note = self.after(saved, u["id"]) or _NOW.note
+                                except Exception:                # the document is saved; its copy in the accounts is tried again by itself
+                                    LOG.exception("After %s", name)
+                                    _NOW.note = "Saved, not posted to the accounts. An Admin can select Try Again on the System page."
+                    except _Refused:                             # nothing that it had saved already stays
+                        pass
             out = dict(r)
             if _NOW.files:
                 out["files"] = [self.give(key, p) for p in _NOW.files]

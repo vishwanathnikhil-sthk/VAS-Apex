@@ -113,14 +113,19 @@ def add(app):  # noqa: C901 - one flat list of routes
     link = app.config["BRIDGE"] = bridge.Bridge(app.config["DB"])
 
     def after(saved, uid):
-        note = link.after(saved, uid)
+        with db.together(app.config["DB"]):                        # with the documents, or not at all
+            note = link.after(saved, uid)
         if any(f in ("settings/entities", "settings/app") for f, _ in saved):
             take_company(app, trade, uid)
         return note
 
     def check(name, args, api):
         return service_line_missing(name, args, api) or link.refuse(name, args)
-    trade = app.config["TRADE"] = link.trade = host.Trade(Path(app.config["DATA"]) / "business", people, after, check, locked)
+    from core import box
+    business = Path(app.config["DATA"]) / "business"
+    business.mkdir(parents=True, exist_ok=True)
+    box.Box(business, lambda: db.connect(app.config["DB"]), lambda: db.together(app.config["DB"])).take_in()
+    trade = app.config["TRADE"] = link.trade = host.Trade(business, people, after, check, locked, lambda: db.span(app.config["DB"]))
     trade.former = former
     from core import billing, modules
     billing.REFUNDED = link.refunded

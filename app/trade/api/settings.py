@@ -224,7 +224,7 @@ class SettingsMixin:
     def _official(self):
         path = self._store.p("settings", "hsn_official.json")
         try:
-            mt = os.path.getmtime(path)
+            mt = _storage.json_time(path)
         except OSError:
             return {"codes": []}
         if getattr(self, "_off_cache", None) and self._off_cache[0] == (path, mt):

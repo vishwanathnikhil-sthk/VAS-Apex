@@ -29,6 +29,8 @@ import weakref
 from contextlib import contextmanager
 from datetime import datetime
 
+from . import box as boxes
+
 APP_DIR_NAME = "UNTQuotationDesk"
 
 
@@ -111,6 +113,9 @@ def _newer_schema(d):
 
 
 def atomic_write_json(path, data, retries=12):
+    box, rel = boxes.find(path)
+    if box:
+        return box.write(rel, data)
     folder = os.path.dirname(path)
     os.makedirs(folder, exist_ok=True)
     tmp = os.path.join(folder, f".~{os.path.basename(path)}.{uuid.uuid4().hex[:8]}.tmp")
@@ -139,6 +144,15 @@ def atomic_write_json(path, data, retries=12):
 
 
 def read_json(path, default=None, retries=8):
+    box, rel = boxes.find(path)
+    if box:
+        try:
+            d = box.read(rel)
+        except ValueError as e:
+            if default is not None:
+                return default
+            raise StorageError(f"Could not read {os.path.basename(path)}: {e}") from e
+        return default if d is None else d
     last = None
     for attempt in range(retries):
         try:
@@ -152,6 +166,43 @@ def read_json(path, default=None, retries=8):
     if default is not None:
         return default
     raise StorageError(f"Could not read {os.path.basename(path)}: {last}")
+
+
+def remove_json(path):
+    box, rel = boxes.find(path)
+    if box:
+        box.remove(rel)
+    else:
+        os.remove(path)
+
+
+def json_time(path):
+    """the time a JSON file was written, or OSError when there is none"""
+    box, rel = boxes.find(path)
+    if not box:
+        return os.path.getmtime(path)
+    r = box._one("SELECT mt FROM docs WHERE path = ?", rel)
+    if r is None:
+        raise FileNotFoundError(path)
+    return r[0]
+
+
+def scan_json(folder):
+    """[(name, time, size)] of the JSON files in a folder, each name once"""
+    box, rel = boxes.find(folder)
+    if box:
+        return box.scan(rel)
+    out = []
+    with os.scandir(folder) as it:
+        for e in it:
+            if e.name.lower().endswith(".json") and not e.name.startswith(".~"):
+                try:
+                    st = e.stat()
+                except OSError as _e:
+                    log_storage(f"{type(_e).__name__}: {_e}")
+                    continue
+                out.append((e.name, st.st_mtime_ns, st.st_size))
+    return out
 
 
 def age(d):
@@ -699,7 +750,7 @@ class SharedStore:
 
     def _fix_quote_pdf_paths(self):
         folder = self.p("quotes")
-        for fn in os.listdir(folder):
+        for fn in [x[0] for x in scan_json(folder)]:
             if not fn.endswith(".json") or fn.startswith(".~"):
                 continue
             full = os.path.join(folder, fn)
@@ -729,6 +780,9 @@ class SharedStore:
                     LOG.debug("_tidy_old_dirs: %s", _ex)
 
     def lock(self, name, timeout=20):
+        box = boxes.BOXES.get(os.path.abspath(self.root))
+        if box:
+            return box.lock()
         return FileLock(self.p("locks"), name, timeout=timeout)
 
     # ---------------- settings
@@ -758,14 +812,14 @@ class SharedStore:
     def _drop_conflict_copies(self, folder, did):
         """remove sync conflict copies of this document (e.g. 'abc (1).json'): only files that really hold this id"""
         fp = self.p(folder)
-        for fn in os.listdir(fp):
+        for fn, _, _ in scan_json(fp):
             if fn == f"{did}.json" or not fn.startswith(did) or not fn.endswith(".json"):
                 continue
             full = os.path.join(fp, fn)
             other = read_json(full, default={}, retries=1) or {}
             if other.get("id") == did:
                 try:
-                    os.remove(full)
+                    remove_json(full)
                 except OSError as e:
                     log_storage(f"could not remove conflict copy {fn}: {e}")
 
@@ -776,8 +830,9 @@ class SharedStore:
 
     def _listing(self, key, folder, scan):
         """the kept listing of a folder, read again when the folder changed; bumps `gen` when a document changed"""
+        box, rel = boxes.find(self.p(folder))
         try:
-            dm = os.stat(self.p(folder)).st_mtime_ns
+            dm = box.state(rel) if box else os.stat(self.p(folder)).st_mtime_ns
         except OSError:
             dm = None
         c = self._lcache.get(key)
@@ -946,8 +1001,7 @@ class SharedStore:
         for f in sorted(DOC_KEYS):
             self.notice(f)
         try:
-            with os.scandir(self.p("settings")) as it:
-                fp = tuple(sorted((e.name, e.stat().st_mtime_ns) for e in it if e.name.endswith(".json")))
+            fp = tuple(sorted(x[:2] for x in scan_json(self.p("settings"))))
         except OSError:
             fp = ()
         if fp != getattr(self, "_settings_fp", fp):
@@ -959,23 +1013,13 @@ class SharedStore:
         path = self.p(folder)
         os.makedirs(path, exist_ok=True)
         by_id, issues, seen_files = {}, [], set()
-        with os.scandir(path) as it:                       # one pass: names with their sizes and times (v5.2.5)
-            entries = list(it)
-        for e in entries:
-            fn = e.name
-            if not fn.lower().endswith(".json") or fn.startswith(".~"):
-                continue
-            full = e.path
+        for fn, mt, size in scan_json(path):               # one pass: names with their sizes and times (v5.2.5)
+            full = os.path.join(path, fn)
             seen_files.add(fn)
-            try:
-                st = e.stat()
-            except OSError as _e:
-                log_storage(f"{type(_e).__name__}: {_e}")
-                continue
             ck = (folder, fn)
-            self._seen[ck] = (st.st_mtime_ns, st.st_size)
+            self._seen[ck] = (mt, size)
             c = self._dcache.get(ck)
-            if c and c[0] == st.st_mtime_ns and c[1] == st.st_size:
+            if c and c[0] == mt and c[1] == size:
                 d = c[2]
             else:
                 d = read_json(full, default={}, retries=4)
@@ -986,7 +1030,7 @@ class SharedStore:
                     issues.append(f"{folder}/{fn} was saved by a newer Apex (data layout {d.get('schema')}); "
                                   "it is not shown here. Install the newer version.")
                     continue
-                self._dcache[ck] = (st.st_mtime_ns, st.st_size, d)
+                self._dcache[ck] = (mt, size, d)
             d = dict(d)
             d["_file"] = fn
             did = d["id"]
@@ -1128,7 +1172,7 @@ class SharedStore:
                 self.guard(folder, "delete", None, disk)
             if disk:
                 self._backup(disk, tag="deleted")
-                os.remove(path)
+                remove_json(path)
                 self._changed(folder)
 
     # ---------------- user-defined number series (core/series.py)

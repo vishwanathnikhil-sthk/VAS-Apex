@@ -6,7 +6,9 @@ Rules kept here so no screen can get round them:
   * lines of a quotation can change only while it is a Draft (E2) - database triggers refuse it
 """
 import json
+import re
 import sqlite3
+import threading
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
@@ -23,8 +25,9 @@ from .schema_v11 import V11
 from .schema_v12 import V12
 from .schema_v13 import V13
 from .schema_v14 import V14
+from .schema_v15 import V15
 
-SCHEMA_VERSION = 14
+SCHEMA_VERSION = 15
 
 V1 = """
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -106,7 +109,7 @@ CREATE TABLE pcs (
   created_at TEXT NOT NULL, seen_at TEXT, removed_at TEXT, removed_by INTEGER REFERENCES users(id));
 DELETE FROM settings WHERE key = 'look';
 """
-MIGRATIONS = {1: V1, 2: V2, 3: V3, 4: V4, 5: V5, 6: V6, 7: V7, 8: V8, 9: V9, 10: V10, 11: V11, 12: V12, 13: V13, 14: V14}
+MIGRATIONS = {1: V1, 2: V2, 3: V3, 4: V4, 5: V5, 6: V6, 7: V7, 8: V8, 9: V9, 10: V10, 11: V11, 12: V12, 13: V13, 14: V14, 15: V15}
 
 DEFAULTS = {
     "company": {"name": "VijethaArc Synergies Private Limited", "gstin": "36AAMCV3708M1ZS", "cin": "U62099TS2026PTC218167",
@@ -154,26 +157,137 @@ def today():
     return datetime.now().date().isoformat()
 
 
+IDS = {}                                                    # {path of a database: what gives its new records their IDs}. Empty while only one PC works in the records (apex/sync)
+_HERE = threading.local()                                   # the transaction this thread is in, by database
+_INSERT, _ROWS = re.compile(r"\s*INSERT\s+(?:OR\s+\w+\s+)?INTO\s+(\w+)\s*\(\s*(\w+)", re.I), re.compile(r"\)\s*(VALUES\s*\(|SELECT\s+(?:DISTINCT\s+)?)", re.I)
+
+
+class Con(sqlite3.Connection):
+    """A connection that gives a new record an ID no other PC can give, when several PCs work in the records."""
+    path, ids, own, span = "", None, (), False
+
+    def _with_id(self, sql):
+        m = _INSERT.match(sql)
+        if not m or m[1] not in self.own or m[2].lower() == "id":
+            return sql
+        r = _ROWS.search(sql, m.end())
+        return f"{sql[:m.start(2)]}id, {sql[m.start(2):r.end()]}new_id(), {sql[r.end():]}"
+
+    def execute(self, sql, *a):
+        return super().execute(self._with_id(sql) if self.ids else sql, *a)
+
+    def executemany(self, sql, *a):
+        return super().executemany(self._with_id(sql) if self.ids else sql, *a)
+
+
+class _Same:
+    """The connection of the transaction this thread is in already. Who asked for it does not close it."""
+
+    def __init__(self, con):
+        self.__dict__["_con"] = con
+
+    def __getattr__(self, k):
+        return getattr(self._con, k)
+
+    def __setattr__(self, k, v):
+        setattr(self._con, k, v)
+
+    def close(self):
+        pass
+
+
+def _mine():
+    if not hasattr(_HERE, "cons"):
+        _HERE.cons = {}
+    return _HERE.cons
+
+
 def connect(path):
-    con = sqlite3.connect(path, isolation_level=None, timeout=10)
+    path = str(path)
+    if path in _mine():
+        return _Same(_mine()[path])
+    con = sqlite3.connect(path, isolation_level=None, timeout=10, factory=Con)
+    con.path = path
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys = ON")
-    con.execute("PRAGMA busy_timeout = 10000")
+    con.execute("PRAGMA busy_timeout = 30000")
     con.execute("PRAGMA synchronous = FULL")
+    ids = IDS.get(path)
+    if ids:
+        con.create_function("new_id", 0, ids.new)
+        con.ids, con.own = ids, ids.tables
     return con
 
 
 @contextmanager
 def tx(con):
-    """Everything inside is saved together, or nothing is."""
+    """Everything inside is saved together, or nothing is. Inside another one, it is a part of that one: a failure takes back this part only."""
+    con = getattr(con, "_con", con)
+    if con.span and not con.in_transaction:
+        con.execute("BEGIN IMMEDIATE")                          # the first thing that a whole step saves. Its end is the end of the step: span()
+    if con.in_transaction:
+        con.execute("SAVEPOINT part")
+        try:
+            yield con
+        except BaseException:
+            if con.in_transaction:                              # a full disk ends it by itself; the first error is the one to show
+                con.execute("ROLLBACK TO part")
+                con.execute("RELEASE part")
+            raise
+        con.execute("RELEASE part")
+        return
     con.execute("BEGIN IMMEDIATE")
+    mine, first = _mine(), con.path not in _mine()
+    if first:
+        mine[con.path] = con                                    # the documents that are saved meanwhile belong to the same transaction
     try:
         yield con
     except BaseException:
-        if con.in_transaction:                                  # a full disk ends it by itself; the first error is the one to show
+        if con.in_transaction:
             con.execute("ROLLBACK")
         raise
+    finally:
+        if first:
+            del mine[con.path]
     con.execute("COMMIT")
+
+
+@contextmanager
+def together(path):
+    """One transaction for everything this thread saves in the database at `path`, whoever saves it."""
+    path = str(path)
+    if path in _mine():
+        with tx(_mine()[path]) as con:
+            yield con
+        return
+    con = connect(path)
+    try:
+        with tx(con):
+            yield con
+    finally:
+        con.close()
+
+
+@contextmanager
+def span(path):
+    """A whole step of one person. All it saves is kept together at its end, or nothing is when it fails. It holds nobody up before it saves something."""
+    path, mine = str(path), _mine()
+    if path in mine:
+        with tx(mine[path]) as con:
+            yield con
+        return
+    con = connect(path)
+    con.span = True
+    mine[path] = con
+    try:
+        yield con
+        if con.in_transaction:
+            con.execute("COMMIT")
+    finally:
+        del mine[path]
+        if con.in_transaction:
+            con.execute("ROLLBACK")
+        con.close()
 
 
 def version_of(con):
