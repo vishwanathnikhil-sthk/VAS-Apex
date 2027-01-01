@@ -16,7 +16,6 @@ from test_audit_109 import rent
 from test_books import balanced, project
 from test_link import HERE, free, get, office, sorry  # noqa: F401 - office is a fixture
 from test_print_129 import challan
-from test_shared import damaged, desk, pages, quick, two  # noqa: F401 - fixtures
 from test_subcon import ra, work
 from test_trade import CUST, VEND, call, day, job, line, lines_of, s, sign_in, sums, total  # noqa: F401 - s is a fixture
 from werkzeug.datastructures import MultiDict
@@ -27,7 +26,7 @@ from apex import work as tasks
 from apex.db import Problem
 
 from core import billing, logipdf, users  # noqa: E402, I001 - trade/ is on the path once apex is imported
-from core.storage import FileLock, StorageError
+from core.storage import FileLock, StorageError, atomic_write_json, read_json
 
 
 # ------------------------------------------------------------------ the accounts
@@ -45,11 +44,9 @@ def test_rv02_a_closed_month_keeps_its_lists_as_posted(s, monkeypatch):
     d = store.get_doc("invoices", b["id"])
     d["round_off"], d["items"][-1]["desc"] = "0.40", "Described in another way"
     p = store._safe_path("invoices", b["id"])
-    with open(p, "w", encoding="utf-8") as f:
-        json.dump({**d, "totals": {**d["totals"], "taxable": "1.00"}}, f)
+    atomic_write_json(p, {**d, "totals": {**d["totals"], "taxable": "1.00"}})
     r = next(x for x in store.load_docs("payments", None)[0])
-    with open(store._safe_path("payments", r["id"]), "w", encoding="utf-8") as f:
-        json.dump({**r, "amount": "900.00"}, f)
+    atomic_write_json(store._safe_path("payments", r["id"]), {**r, "amount": "900.00"})
     store._changed("invoices"), store._changed("payments")
     s.con.execute("UPDATE mirror SET ver = ''")
     assert br.all() == ""
@@ -340,10 +337,7 @@ def test_rv18_the_record_of_who_did_what_stays_also_when_it_is_full(s):
     d = {"id": "d" * 32, "kind": "note", "status": "Draft", "approval_log": []}
     store.save_doc("leads", d, None, True)
     p = store._safe_path("leads", d["id"])
-    with open(p, encoding="utf-8") as f:
-        disk = json.load(f)
-    with open(p, "w", encoding="utf-8") as f:
-        json.dump({**disk, "approval_log": old}, f)
+    atomic_write_json(p, {**read_json(p), "approval_log": old})
     store._changed("leads")
     save = lambda log: store.save_doc("leads", {**store.get_doc("leads", d["id"]), "approval_log": log}, None, True)["approval_log"]  # noqa: E731
     new = {"at": "2026-02-01", "by": mine, "action": "approve"}

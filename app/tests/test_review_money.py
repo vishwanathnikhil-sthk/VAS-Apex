@@ -62,7 +62,12 @@ def test_books_made_again_from_nothing_agree(s):                                
     from apex.web import create_app
     for f in folder.glob("apex.db*"):
         f.rename(f.with_name("old-" + f.name))
-    con = db.connect(folder / "apex.db")                                         # a database that knows the people and none of the documents
+    db.upgrade(folder / "apex.db")                                               # a database that has the documents, and nothing that was made from them
+    old = db.connect(folder / "old-apex.db")
+    docs = old.execute("SELECT * FROM docs").fetchall()
+    old.close()
+    con = db.connect(folder / "apex.db")
+    con.executemany("INSERT INTO docs VALUES (?,?,?,?)", [tuple(x) for x in docs])
     con.close()
     st = Steps(create_app(folder))
     with db.tx(st.con):
@@ -381,8 +386,8 @@ def test_a_missing_bill_does_not_stop_the_page(s):                              
     from test_trade import sign_in
     sign_in(c, "accounts")
     assert "invoice" in c.get(f"/invoices/{n}").location
-    import os
-    os.remove(s.trade.store()._safe_path("invoices", b["id"]))
+    from core.storage import remove_json
+    remove_json(s.trade.store()._safe_path("invoices", b["id"]))
     s.trade.store()._changed("invoices")
     assert c.get(f"/invoices/{n}").status_code == 200
 

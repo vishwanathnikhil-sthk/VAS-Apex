@@ -5,7 +5,7 @@
   * take() puts the packet of another PC in. Two people who changed different fields both keep their change; for the same field the later one counts.
   * A packet says what its PC had seen. It waits until this PC has seen that too, so a change never arrives before the record it belongs to.
   * A document (quotation, order, bill) counts as a whole. Of two that were changed at the same time the later one counts, and the other is kept in set_aside.
-  * What two PCs did twice, such as one number given twice, is listed in `issues` for a person. Nothing is thrown away by itself.
+  * What two PCs did twice, such as one number given twice, is found by issues() for a person. Nothing is thrown away by itself.
 
 Nothing here knows about OneDrive: apexwin/shared.py carries the packets."""
 import json
@@ -24,7 +24,7 @@ ALONE = ("here_", "sync_")                                # tables of this PC, o
 OWN = {"meta", "sessions", "errors", "pcs", "sqlite_sequence"}
 QUIET = {"users": {"fails", "locked_until", "last_seen"}, "docs": {"mt"}}
 NOT_SENT = {"settings": "NEW.key NOT IN ('office', 'backup')"}
-DERIVED = {"set_aside", "issues"}                          # every PC finds them by itself; only the mark that they are dealt with is sent
+DERIVED = {"set_aside"}                          # every PC finds them by itself; only the mark that they are dealt with is sent
 KEYED = ("7 Masters/", "0 Leads and Tenders/")             # documents whose fields count one by one
 COUNTERS, SETTINGS = "_System/counters/", "_System/settings/"
 NAMES = ("number", "code", "username", "name", "ext", "gstin", "ref", "bill_no", "key")      # a second one with the same name is marked with a star
@@ -238,14 +238,13 @@ class Engine:
                 if not self.ready(d, seen):
                     con.execute("COMMIT")
                     return None
-                got = {"tables": set(), "docs": [], "contested": [], "owed": set(), "files": d["files"], "pc": d["pc"], "no": d["no"], "name": d["name"]}
+                got = {"tables": set(), "docs": [], "contested": [], "files": d["files"], "pc": d["pc"], "no": d["no"], "name": d["name"]}
                 for o in d["ops"]:
                     if o[1] in self.cols:
                         self._one(con, o, got)
                         got["tables"].add(o[1])
                 if d["ops"]:
                     self._stamp(con, d["ops"][-1][3])
-                self._twice(con, got)
                 self._state(con, "seen", {**seen, d["pc"]: d["n"]})
                 con.execute("COMMIT")
                 return got
@@ -284,8 +283,6 @@ class Engine:
                 self._keep(con, t, pk, {**{k: v for k, v in marks.items() if v > stamp}, "*": max(stamp, marks.get("*", ""))})
             else:
                 self._add(con, t, row, got)
-                if t == "entry_lines" and row["doc_kind"] in ("invoice", "vbill"):
-                    got["owed"].add((row["doc_kind"], row["doc_id"]))
                 if t not in self.numbered:
                     self._keep(con, t, pk, {"*": stamp})
         elif kind == "k":
@@ -353,8 +350,6 @@ class Engine:
                     con.execute(f'UPDATE "{t}" SET "{name}" = ? WHERE {w}', (loser[name], *k))      # noqa: S608
                 if name == "ext":
                     got["contested"].append((t, was.split("*")[0], maker(loser.get("id") or 0)))
-                else:
-                    self._issue(con, "number" if name == "number" else "name", t, self._pk(t, loser), f"{was} was given on two PCs. The later one is marked {loser[name]}. Check it, and give it a new number or name.")
         return row
 
     # ---------------- documents
@@ -369,7 +364,7 @@ class Engine:
         got["docs"].append(path)
         if path.startswith(COUNTERS) and here:
             a, b = json.loads(here["data"]), json.loads(row["data"])
-            self._put(con, path, json.dumps(a if int(a.get("last") or 0) >= int(b.get("last") or 0) else b, ensure_ascii=False))
+            self._put(con, path, json.dumps(max((int(a.get("last") or 0), now, a), (int(b.get("last") or 0), stamp, b), key=lambda x: x[:2])[2], ensure_ascii=False))
             self._keep(con, t, pk, {"*": max(stamp, now)})
             return
         if here and now != of and here["data"] != row["data"] and not path.startswith(SETTINGS):
@@ -404,24 +399,29 @@ class Engine:
                     (f"{path}:{stamp}", str(a.get("updated_at") or "")[:19], path, str(a.get("doc_no") or a.get("quote_no") or a.get("name") or "Draft"), str(a.get("updated_by") or ""), str(no), f"Saved by {b.get('updated_by') or 'another person'}. Different: {', '.join(diff)[:300]}", lost))
         got["contested"].append(("docs", path, no))
 
-    # ---------------- what two PCs did twice
-    def _issue(self, con, kind, t, pk, words):
-        con.execute("INSERT OR IGNORE INTO issues (key, at, kind, tbl, pk, words) VALUES (?,?,?,?,?,?)", (f"{kind}:{t}:{pk}", db.now(), kind, t, pk, words))
 
-    def _twice(self, con, got):
-        for path in dict.fromkeys(got["docs"]):
-            d = con.execute("SELECT folder, json_extract(data, '$.doc_no') no FROM docs WHERE path = ?", (path,)).fetchone()
-            if not d or not d["no"] or path.startswith("_System/"):
-                continue
-            same = con.execute("SELECT path FROM docs WHERE folder = ? AND json_extract(data, '$.doc_no') = ? ORDER BY json_extract(data, '$.created_at'), path", (d["folder"], d["no"])).fetchall()
-            if len(same) > 1:
-                self._issue(con, "number", "docs", same[-1]["path"], f"{d['no']} was given to {len(same)} documents on different PCs. Cancel the later one and issue it again with the next number.")
-        from .books import CUSTOMERS, PAYABLES
-        for kind, rid in sorted(got["owed"]):
-            accounts, sign, t = ((CUSTOMERS,), 1, "invoices") if kind == "invoice" else (PAYABLES, -1, "vbills")
-            r = con.execute(f"SELECT SUM(l.amount) v, d.number FROM entry_lines l JOIN {t} d ON d.id = l.doc_id WHERE l.doc_kind = ? AND l.doc_id = ? AND l.account IN ({','.join(map(str, accounts))})", (kind, rid)).fetchone()      # noqa: S608 - fixed words
-            if (r["v"] or 0) * sign < 0:
-                self._issue(con, "paid", t, str(rid), f"{r['number']} is settled for more than its amount, by {abs(r['v']) / 100:,.2f}. The same payment may have been entered on two PCs.")
+NUMBERED_PAPERS = ("quotes", "orders", "purchase", "proforma", "invoices", "payments", "vendor_bills", "vendor_payments", "dcs", "mirs", "grns", "vendor_debit_notes", "letters")
+OVER = (("invoice", "invoices", 1), ("vbill", "vbills", -1))
+
+
+def issues(con):
+    """What two PCs did twice, as it stands now: [(what, words, table, record)]. It is looked up afresh, so it goes by itself when a person has put it right."""
+    from core.storage import LAYOUT
+    from .books import CUSTOMERS, PAYABLES, inr
+    out = []
+    for f in NUMBERED_PAPERS:
+        for r in con.execute("SELECT no, COUNT(*) n, MAX(path) path FROM (SELECT COALESCE(json_extract(data, '$.doc_no'), json_extract(data, '$.quote_no')) no, path FROM docs WHERE folder = ? AND COALESCE(json_extract(data, '$.status'), '') NOT IN ('Cancelled', 'Revised')) "
+                             "WHERE no <> '' GROUP BY no HAVING COUNT(*) > 1 ORDER BY no", (LAYOUT[f],)).fetchall():
+            out.append(("Number given twice", f"{r['no']} was given to {r['n']} documents on different PCs. Cancel the later one and make it again with the next number.", "docs", r["path"]))
+    for t, name in (("projects", "number"), ("expenses", "number"), ("changes", "number"), ("users", "username"), ("items", "code"), ("accounts", "name"), ("work_templates", "name")):
+        ext = " AND ext = ''" if t == "projects" else ""
+        for r in con.execute(f"SELECT id, {name} v FROM {t} WHERE {name} LIKE '%*%'{ext}" if t != "accounts" else "SELECT code id, name v FROM accounts WHERE name LIKE '%*%'").fetchall():      # noqa: S608 - fixed names
+            out.append(("Name or number given twice", f"{r['v'].split('*')[0]} was given on two PCs. The later one is marked {r['v']}.", t, r["id"]))
+    for kind, t, sign in OVER:
+        accounts = (CUSTOMERS,) if kind == "invoice" else PAYABLES
+        for r in con.execute(f"SELECT d.id, d.number, SUM(l.amount) v FROM entry_lines l JOIN {t} d ON d.id = l.doc_id WHERE l.doc_kind = ? AND l.account IN ({','.join(map(str, accounts))}) GROUP BY d.id HAVING SUM(l.amount) * ? < 0", (kind, sign)).fetchall():      # noqa: S608 - fixed words
+            out.append(("Settled twice", f"{r['number']} is settled for {inr(abs(r['v']))} more than its amount. The same payment may have been entered on two PCs. Cancel the later one.", t, r["id"]))
+    return out
 
 
 def unwatch(con):
@@ -436,10 +436,30 @@ def clean(path):
     try:
         unwatch(con)
         r = con.execute("SELECT value FROM here_state WHERE key = 'seen'").fetchone()
+        papers = {x["path"]: [x["sha"], x["size"]] for x in con.execute("SELECT * FROM here_files")}      # what it had beside the records is brought after that
+        had = con.execute("SELECT value FROM here_state WHERE key = 'want'").fetchone()
         with db.tx(con):
             for t in ("here_changes", "here_out", "here_files", "sessions", "errors"):
                 con.execute(f"DELETE FROM {t}")      # noqa: S608 - fixed names
             con.execute("DELETE FROM here_state WHERE key NOT IN ('seen', 'clock')")
+            con.execute("INSERT INTO here_state VALUES ('want', ?)", (json.dumps({**papers, **(json.loads(had[0]) if had else {})}),))
         return json.loads(r[0]) if r else {}
+    finally:
+        con.close()
+
+
+def wake(path):
+    """Records that were once in OneDrive have the large IDs. They go on with them, so that the journal numbers and seals stay in order."""
+    path = str(path)
+    if path in db.IDS:
+        return
+    con = db.connect(path)
+    try:
+        r = con.execute("SELECT value FROM here_state WHERE key = 'me'").fetchone()
+        if r:
+            t = [x[0] for x in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'") if not x[0].startswith(ALONE) and x[0] not in OWN]
+            t = [x for x in t if [c["name"] for c in con.execute(f'PRAGMA table_info("{x}")') if c["pk"]] == ["id"]]
+            last = max(con.execute(f'SELECT MAX(id) FROM "{x}"').fetchone()[0] or 0 for x in t)      # noqa: S608 - names from the database itself
+            db.IDS[path] = Ids(json.loads(r[0])["no"], t, last if last >= 1 << 32 else 0)
     finally:
         con.close()

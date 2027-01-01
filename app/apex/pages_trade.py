@@ -56,6 +56,18 @@ def service_line_missing(name, args, api):
     return ""
 
 
+def once(name, args):
+    """What no two PCs may do in the same minute: a number of a bill, and the settlement of one bill."""
+    d = args[1] if name == "save_bill" and len(args) > 1 and isinstance(args[1], dict) else {}
+    if name == "issue_bill" and args:
+        return [f"number:{args[0]}"]
+    if name == "save_bill" and args[0] == "receipt":
+        return ["number:receipt", *(f"settle:{x.get('doc_id')}" for x in d.get("allocations") or [] if isinstance(x, dict))]
+    if name == "set_vpay_status" and args[1:2] == ["Paid"]:
+        return [f"settle:{args[0]}", "payment"]
+    return []
+
+
 def _may_go_on(path, f):
     """What is still done to a record from before 0.4: material is received, ITC is taken, a refund is entered, and what waits for a decision gets one, or its month could never be closed."""
     m = re.fullmatch(r"/(vendors|orders|vendor-bills|vendor-credits)/(\d{1,15})/(refund|receive|in-2b|decide|cancel|move)", path)
@@ -120,7 +132,14 @@ def add(app):  # noqa: C901 - one flat list of routes
         return note
 
     def check(name, args, api):
-        return service_line_missing(name, args, api) or link.refuse(name, args)
+        stop = service_line_missing(name, args, api) or link.refuse(name, args)
+        keys = [] if stop else once(name, args)
+        if keys and app.config.get("SHARED"):
+            try:
+                app.config["SHARED"].reserve(keys)
+            except Problem as e:
+                return str(e)
+        return stop
     from core import box
     business = Path(app.config["DATA"]) / "business"
     business.mkdir(parents=True, exist_ok=True)

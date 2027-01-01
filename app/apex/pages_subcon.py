@@ -6,7 +6,7 @@ from .access import can
 from .db import Problem
 from .pages_work import project_tabs, the_project
 from .rules.pricing import LINES
-from .web import act, app_config, con, need, official, rid_of, rupees
+from .web import alone, act, app_config, con, need, official, rid_of, rupees
 
 
 def add(app):
@@ -121,10 +121,10 @@ def add(app):
         own = to == "Refused" and g.user["id"] in (x["entered_by"], x["paid_by"])        # a person may withdraw their own
         if not (own or can(g.user, "expense.approve" if to != "Reversed" else "pay.edit")):
             abort(403)
-        return act(lambda: expense.decide(con(), g.user, rid, request.form), lambda to: {"Posted": "Approved and posted to the project.", "Refused": "Not approved.", "Reversed": "Reversed."}[to], url_for("expense_one", rid=rid))
+        return act(lambda: alone("payment") or expense.decide(con(), g.user, rid, request.form), lambda to: {"Posted": "Approved and posted to the project.", "Refused": "Not approved.", "Reversed": "Reversed."}[to], url_for("expense_one", rid=rid))
 
     @app.post("/expenses/reimburse")
     @need("pay.edit")
     def expense_pay():
-        return act(lambda: expense.reimburse(con(), g.user, request.form, request.form.getlist("claim")),
+        return act(lambda: alone("payment") or expense.reimburse(con(), g.user, request.form, request.form.getlist("claim")),
                    lambda r: "Entered. It requires approval by a second person before payment is released." if r[1] else "Reimbursement saved and posted to the accounts.", url_for("expenses"))

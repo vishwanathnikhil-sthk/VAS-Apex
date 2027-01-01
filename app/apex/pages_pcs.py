@@ -1,10 +1,21 @@
 """Office, PCs: which computers may open Apex, and adding one with a join code."""
+import json
+
 from flask import flash, g, redirect, render_template, request, url_for
 
-from . import link
+from . import link, sync
 from .db import Problem, get_setting, log, now, put_quiet, tx
 from .sales import one
 from .web import act, app_config, con, need
+
+
+def _words(v):
+    """A value of a document, for a person who compares two versions of it."""
+    if isinstance(v, list):
+        return "; ".join(_words(x) for x in v)[:600]
+    if isinstance(v, dict):
+        return ", ".join(f"{k.replace('_', ' ')}: {_words(x)}" for k, x in v.items() if x not in ("", None, [], {}) and not k.endswith("id"))[:300]
+    return "" if v is None else str(v)[:300]
 
 
 def add(app):
@@ -16,6 +27,8 @@ def add(app):
     @need("pcs.edit")
     def pcs():
         c, host = con(), app_config("HOST")
+        if app.config.get("SHARED"):
+            return render_template("pcs_shared.html", t=app.config["SHARED"].status())
         code = link.code_now(c) if host else ""
         office, turn = get_setting(c, "office"), app_config("TURN")()
         own = link.pc_key(office["secret"], turn["pc"]) if turn else ""      # this PC may be in the list from a day when another had the records
@@ -23,6 +36,40 @@ def add(app):
         gone = c.execute("SELECT p.*, u.name AS who FROM pcs p LEFT JOIN users u ON u.id = p.removed_by WHERE p.removed_at IS NOT NULL ORDER BY p.removed_at DESC LIMIT 20").fetchall()
         return render_template("pcs.html", rows=rows, gone=gone, host=host, code=link.show_code(code), minutes=link.CODE_MINUTES, turn=turn, out=office.get("out", {}), ask=office.get("ask", {}), live=host.in_use_now() if host else set(),
                                open_=app_config("OPEN_TO_OFFICE")(), here=request.headers.get("User-Agent", "").partition("ApexWindow/")[2].startswith("main"))
+
+    @app.post("/pcs/off")
+    @need("pcs.edit")
+    def pc_off():
+        s, who = app.config.get("SHARED"), request.form.get("pc", "")
+        p = next((x for x in s.status()["others"] if x["pc"] == who), None) if s else None
+        if not p:
+            raise Problem("That PC was not found.")
+        s.remove(who)
+        with tx(con()):
+            log(con(), g.user, "pc", 0, "Removed", p["name"])
+        flash(f"{p['name']} is removed.", "ok")
+        return redirect(url_for("pcs"))
+
+    @app.get("/both")
+    @need("pcs.edit")
+    def both():
+        """What two PCs did at the same time, for a person to put right."""
+        c = con()
+        where = {"projects": "/projects/", "invoices": "/invoices/", "vbills": "/vendor-bills/", "expenses": "/expenses/"}
+        rows = [(what, words, where[t] + str(rid) if t in where else "") for what, words, t, rid in sync.issues(c)]
+        aside = []
+        for r in c.execute("SELECT * FROM set_aside WHERE done_at = '' ORDER BY at DESC LIMIT 100"):
+            a, now_ = json.loads(r["data"]), c.execute("SELECT data FROM docs WHERE path = ?", (r["path"],)).fetchone()
+            b = json.loads(now_[0]) if now_ else {}
+            aside.append({**dict(r), "diff": [(k.replace("_", " ").capitalize(), _words(a.get(k)), _words(b.get(k))) for k in sorted({*a, *b} - sync.BY_PAPER) if a.get(k) != b.get(k)][:40]})
+        return render_template("both.html", rows=rows, aside=aside)
+
+    @app.post("/both/done")
+    @need("pcs.edit")
+    def both_done():
+        with tx(con()):
+            con().execute("UPDATE set_aside SET done_at = ?, done_by = ? WHERE key = ? AND done_at = ''", (now(), g.user["name"], request.form.get("key", "")))
+        return redirect(url_for("both"))
 
     @app.post("/pcs/code")
     @need("pcs.edit")

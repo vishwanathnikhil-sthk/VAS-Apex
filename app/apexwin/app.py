@@ -3,7 +3,6 @@ import argparse
 import contextlib
 import logging
 import os
-import random
 import re
 import socket
 import subprocess
@@ -18,7 +17,7 @@ from apex.db import Problem
 from . import NAME, PORTS, pc, server, shared
 
 LOG = logging.getLogger("apex.app")
-TICK, PING = 5, 30                                        # seconds between two looks at the PC that has the records from OneDrive open, and between two signs of life to it
+PING = 30                                                 # seconds between two signs of life to the main PC
 TITLE, PRACTICE_TITLE = f"{NAME} - VijethaArc Synergies", f"{NAME} Practice - VijethaArc Synergies"
 
 
@@ -59,7 +58,7 @@ class Desk:
         self._end()
 
     def _end(self):
-        """The window is closed. The PC that has the records from OneDrive open sends them and lets go, unless another PC has Apex open."""
+        """The window is closed. With the records in OneDrive, the last changes go out and Apex closes."""
         self.over.set()
         self.watching.set()
         if self.conf.get("use") == "shared" and self.agent == "main":
@@ -82,14 +81,12 @@ class Desk:
 
     def close_down(self):
         """From the Tools menu on a Mac, as Close Apex On This PC does on Windows."""
-        if not self.window.ask("Close Apex on this Mac?", "Another PC can open the records then." if self.conf.get("use") == "shared" else "It remains closed until it is opened here again, and until then other PCs cannot use it."):
+        if not self.window.ask("Close Apex on this Mac?", "The last changes are sent to OneDrive first." if self.conf.get("use") == "shared" else "It remains closed until it is opened here again, and until then other PCs cannot use it."):
             return
         self.watching.set()                                    # or it would start the record keeper again
         if stop_keeper():
             self.over.set()
             self.window.close()
-        elif self.conf.get("use") == "shared":
-            self._follow(self.conf)
         else:
             self._watch_on(pc.data_folder())
 
@@ -111,10 +108,7 @@ class Desk:
         except Exception as e:
             LOG.exception("Apex could not open")
             self.pages.problem = str(e) if isinstance(e, (Trouble, Problem, link.LinkError)) else "An error occurred. Restart this PC and try again. The details are in the Apex Window folder."
-            if isinstance(e, shared.Elsewhere):
-                self.pages.held = "take"                       # it opens by itself when the records are free, or here at once when the person decides so
-            elif self.conf.get("use") == "shared":
-                self.pages.held = "wait"
+            self.pages.held = "wait" if self.conf.get("use") == "shared" else ""
             url = self.pages.url("wait")
         if self.window:
             if ready:
@@ -138,7 +132,7 @@ class Desk:
         if was.get("use") == "main":
             self._watch_on(pc.data_folder())
         elif was.get("use") == "shared":
-            self._follow(was)
+            self._watch_on(pc.data_folder())
 
     @contextlib.contextmanager
     def at_rest(self):
@@ -158,18 +152,14 @@ class Desk:
         if use == "practice":
             return self._practice()
         if use == "shared":
-            take = conf.pop("take", False)
-            if conf != was:                                    # kept first: also while the records are elsewhere, this PC belongs to that folder
+            if conf != was:
                 if not server.stop(pc.data_folder()):
                     self._goes_on(was)
                     raise Trouble("Apex on this PC did not close, so nothing was changed. Restart it and try again.")
                 self._leave()
                 pc.keep(conf)
             self.conf = conf
-            try:
-                url = self._shared(conf, take)
-            finally:
-                self._follow(conf)
+            url = self._shared(conf)
         elif use == "join":
             if was.get("use") in ("main", "shared"):
                 if not server.stop(pc.data_folder()):
@@ -185,11 +175,10 @@ class Desk:
             pc.with_windows(False)
         else:
             if was.get("use") == "shared":
-                try:
-                    self._end_sharing(was)
-                except BaseException:
+                if not server.stop(pc.data_folder()):
                     self._goes_on(was)
-                    raise
+                    raise Trouble("Apex on this PC did not close, so nothing was changed. Restart it and try again.")
+                shared.leave(pc.data_folder())                 # with all it has. The folder stays for the others
                 pc.keep(conf)                                  # the record keeper reads it when it starts
             self._leave()
             url = self._main()
@@ -268,22 +257,8 @@ class Desk:
                 guest.here()
 
     # ---------------- records in a OneDrive folder (see shared.py)
-    def _near(self, s, conf):
-        """The PC of the office that has the records open and answers on this network. Anyone can answer, so it must know the secret of the folder."""
-        found = [x for x in link.look_round(1.5, *self.look) if x["office"] == s.card["id"] and x.get("turn")]
-        for x in sorted(found, key=lambda x: (not s.proves(x), *shared._rank(*x["turn"])))[:3]:
-            if s.proves(x):
-                return x
-            try:                                               # an Apex before 1.4.4 proves it only when it is asked
-                link.enter(x["address"], x["port"], s.card["secret"], conf["pc"], pc.pc_name())
-                return x
-            except link.LinkError as e:
-                if e.refused:                                  # it knows the secret, and does not let this PC in
-                    return x
-        return None
-
-    def _shared(self, conf, take=False, wait=180):
-        """Joins the PC that has the records open, or opens them here. `take`: the person decided to go on without the other PC."""
+    def _shared(self, conf):
+        """This PC has its own copy of the records, and exchanges the changes through the folder."""
         data = pc.data_folder()
         data.mkdir(parents=True, exist_ok=True)
         now = server.running(data)
@@ -292,129 +267,17 @@ class Desk:
                 raise Trouble("Apex on this PC did not close. Restart this PC and open Apex again.")
             now = None
         if not now:
-            s = shared.Shared(conf, data, pc.pc_name(), take)
-            end = time.monotonic() + wait
-            while True:
-                look = s.look()
-                if near := self._near(s, conf):
-                    if s.proves(near):
-                        s.saw(near["turn"])
-                    main = link.enter(near["address"], near["port"], s.card["secret"], conf["pc"], pc.pc_name())
-                    pc.with_windows(False)
-                    return self._join(main, remember=False)
-                if take or look["state"] in ("free", "mine"):
-                    break
-                if look["state"] == "held" or time.monotonic() > end or self.over.is_set():
-                    raise shared.Elsewhere(s.why(look))
-                self.pages.doing = "OneDrive is bringing the latest records to this PC. This can take a few minutes."
-                time.sleep(2)
-            self.pages.doing = ""
             self._leave()
+            if not shared.own(data).get("ready"):
+                self.pages.doing = "OneDrive is bringing the records to this PC. The first time can take a few minutes."
             try:
-                now = self._begin(data, 360, *(["--take"] if take else []))
-            except Trouble as e:
-                try:
-                    first = s.look()["state"] in ("held", "coming")      # another PC was a moment earlier
-                except Problem:                                # the folder cannot be read now. What went wrong here is what the person must see
-                    first = False
-                if first:
-                    raise shared.Elsewhere(str(e)) from e
-                raise
-        self.agent = "main"
-        pc.with_windows(False)                                 # the records are open only while somebody uses them
-        return f"http://127.0.0.1:{now['port']}/"
-
-    def _tell(self, data):
-        """Work of this PC that is not in the records was set aside, and the person has not been told yet."""
-        f = data / "set-aside.txt"
-        try:
-            words = f.read_text(encoding="utf-8")
-        except FileNotFoundError:
-            return
-        except (OSError, ValueError):                          # held by another program: with the next round
-            LOG.debug("%s cannot be read yet", f, exc_info=True)
-            return
-        new, self.told = words != self.told, words             # once, also when the file cannot be removed
-        with contextlib.suppress(OSError):
-            f.unlink()
-            self.told = ""
-        if new:
-            threading.Thread(target=pc.say, args=(words,), daemon=True).start()
-
-    def _follow(self, conf):
-        self.watching.set()                                    # never two at a time
-        if not self.over.is_set():
-            self.watching = threading.Event()
-            threading.Thread(target=self._follow_on, args=(conf, self.watching), daemon=True).start()
-
-    def _follow_on(self, conf, end):
-        """While the window is open: the records stay open on this PC, or this PC stays with the one that has them. When that one is done, this one goes on."""
-        missed, told = 0, time.monotonic()
-        while not end.wait(TICK) and not self.over.is_set():
-            self._tell(pc.data_folder())                       # here, because it can be written while another PC has the records already
-            if self.agent == "main":
-                missed = 0 if server.running(pc.data_folder()) else missed + 1
-            elif self.guest:
-                if not missed and time.monotonic() - told < PING:
-                    continue
-                told = time.monotonic()
-                try:
-                    missed = 0 if self.guest.here() else missed + 1
-                except (link.LinkError, OSError, ValueError):
-                    missed += 1
-            else:
-                missed = 2                                     # the records were elsewhere when Apex opened
-            if missed < 2 or end.wait(random.random() * 3):    # noqa: S311 - so that two PCs rarely try in the same second
-                continue
-            with self.opening:
-                if end.is_set() or self.over.is_set():
-                    return
-                try:
-                    url = self._shared(conf, wait=0)
-                    self.own = self.own | {url.rstrip("/")}
-                    self._name_window()
-                    self.pages.problem, self.pages.held, self.pages.ready_url = "", "", url
-                    missed, told = 0, time.monotonic()
-                except (Trouble, Problem, link.LinkError, OSError) as e:
-                    LOG.info("The records are not free yet: %s", e)
-                    if self.pages.problem:
-                        self.pages.problem = str(e)
-        if self.over.is_set() and self.agent == "main":        # the window closed while this was opening them
-            server.leave(pc.data_folder())
-
-    def _own_turn(self, conf):
-        """The records of the folder, closed, on this PC and nowhere else. Returns (lock, folder). Used before they are replaced or leave the folder."""
-        data = pc.data_folder()
-        s = shared.Shared(conf, data, pc.pc_name())
-        s.look()
-        near = self._near(s, conf)
-        if near and near["turn"][1] != conf["pc"]:
-            raise Trouble(f"The records are open on {near['name']}. Close Apex there first, and on every other PC.")
-        if not server.stop(data):
-            raise Trouble("Apex on this PC did not close. Restart this PC and try again.")
-        end, held = time.monotonic() + 10, server._hold(data)
-        while not held and time.monotonic() < end:
-            time.sleep(.2)
-            held = server._hold(data)
-        if not held:
-            raise Trouble("The records are open in another Apex on this PC. Restart this PC and try again.")
-        try:
-            s.take()
-        except BaseException:
-            held.close()
-            raise
-        return held, s
-
-    def _end_sharing(self, conf):
-        """This PC becomes the main PC with the records of the folder, and no PC opens them from the folder any more."""
-        if shared.ended(conf["folder"]) or not Path(conf["folder"]).is_dir():      # a folder that is gone must not keep the office from its records. The page has said so
-            return
-        held, s = self._own_turn(conf)
-        with contextlib.closing(held):
-            try:
-                s.end(f"{pc.pc_name()} is the main PC now. Join it with a join code.")
+                now = self._begin(data, 360)
             finally:
-                s.close()                                      # or the turn would stay with this PC, and no other could go on
+                self.pages.doing = ""
+        self.agent = "main"
+        self._watch_on(data)
+        pc.with_windows(False)
+        return f"http://127.0.0.1:{now['port']}/"
 
     def _leave(self):
         if self.guest:
@@ -449,8 +312,9 @@ class Desk:
         import zlib
         data, conf = pc.data_folder(), pc.load()
         self.watching.set()
-        if conf.get("use") == "shared":
-            return self._bring_back_shared(file, papers, conf)
+        if conf.get("use") == "shared":                        # every other PC has the later records, and would bring them back
+            self._watch_on(data)
+            return "The records are in OneDrive and on every PC, so a backup cannot be put back while they are. First choose Use This PC Only, then restore the backup, then put the records in a new OneDrive folder. The other PCs join that folder."
         goes_on = conf.get("use") == "main" and (data / "apex.db").exists()
         if not server.stop(data):
             if goes_on:
@@ -474,26 +338,6 @@ class Desk:
             pc.start_hidden("--serve")                         # the other PCs go on with the records as they were
             self._watch_on(data)
         return problem
-
-    def _bring_back_shared(self, file, papers, conf):
-        from apex import backup
-        import sqlite3
-        import zlib
-        with self.opening:
-            try:
-                held, s = self._own_turn(conf)
-            except (Trouble, Problem) as e:
-                self._follow(conf)
-                return str(e)
-            with contextlib.closing(held):
-                try:
-                    backup.restore(file, pc.data_folder() / "apex.db", papers=papers)
-                    return ""
-                except (OSError, ValueError, sqlite3.Error, zlib.error) as e:
-                    LOG.exception("Restore failed")
-                    more = s.close()                           # or the turn stays open when Apex is closed now, and no other PC can go on
-                    self._follow(conf)
-                    return f"{e if isinstance(e, backup.PapersHeld) else f'The backup could not be restored. {e}'} {more}".strip()
 
     def lost(self, url):
         """A page could not be reached and the window shows an empty error page."""
@@ -542,7 +386,6 @@ def main(argv=None):
             setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))     # noqa: SIM115 - for as long as the program runs
     ap = argparse.ArgumentParser(prog="Apex")
     ap.add_argument("--serve", action="store_true", help="keep the records, without a window (started by Apex and by Windows)")
-    ap.add_argument("--take", action="store_true", help="with --serve: open the records from OneDrive although another PC has them, as the person decided")
     ap.add_argument("--practice", action="store_true", help="open the practice copy")
     ap.add_argument("--setup", action="store_true", help="ask again how this PC is used")
     ap.add_argument("--quit", action="store_true", help="close the record keeper")
@@ -553,7 +396,7 @@ def main(argv=None):
         return check(Path(a.check))
     if a.serve:
         conf = pc.load()
-        return server.run(pc.data_folder(), shared=shared.Shared(conf, pc.data_folder(), pc.pc_name(), a.take) if conf.get("use") == "shared" else None)
+        return server.run(pc.data_folder(), shared=shared.Shared(conf, pc.data_folder(), pc.pc_name()) if conf.get("use") == "shared" else None)
     server.log_to(pc.local_folder() / "window.log")
     if a.quit:
         if not pc.only_one(TITLE):                             # an open window would start the record keeper again

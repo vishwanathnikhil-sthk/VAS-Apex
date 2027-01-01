@@ -198,11 +198,13 @@ class Trade:
                 raise base.StorageError(stop)
             with self.span():
                 r = getattr(Api, name)(a, *args)
-                if not r["ok"]:
+                if not r["ok"] and not r["error"].startswith("Saved"):
                     raise base.StorageError(r["error"])
                 note = self.after(_NOW.saved, u["id"]) if self.after and _NOW.saved else ""
         finally:
             _NOW.saved, _NOW.files, users.HERE.pc = old, files, pc
+        if not r["ok"]:
+            raise base.StorageError(r["error"])
         if note:
             raise base.StorageError(note)
         return r["data"]
@@ -286,7 +288,7 @@ class Trade:
                     try:
                         with self.span():
                             r = fn(a, *args)
-                            if not r["ok"]:
+                            if not r["ok"] and not r["error"].startswith("Saved"):      # "Saved, but ...": the document itself is to stay
                                 raise _Refused
                             if _NOW.saved and self.after:
                                 saved, _NOW.saved = _NOW.saved, None

@@ -18,7 +18,7 @@ from .rules import importer
 from .rules.calc import D0, STATES, fmt_inr, to_dec
 from .rules.pricing import paise
 from .sales import show_date
-from .web import act, con, like, listing, need, own_args, rid_of, rupees
+from .web import alone, act, con, like, listing, need, own_args, rid_of, rupees
 from .words import official
 
 
@@ -65,7 +65,7 @@ def add(app):  # noqa: C901 - one flat list of routes
     @app.post("/projects/<int:rid>/refund")
     @need("pay.edit")
     def project_refund(rid):
-        return act(lambda: bill.refund(con(), g.user, rid, request.form), lambda r: "Entered. It requires approval by a second person before payment is released." if r[1] else "Refund recorded and posted to the accounts.", url_for("project_money", rid=rid))
+        return act(lambda: alone("payment") or bill.refund(con(), g.user, rid, request.form), lambda r: "Entered. It requires approval by a second person before payment is released." if r[1] else "Refund recorded and posted to the accounts.", url_for("project_money", rid=rid))
 
     @app.get("/invoices")
     @need("bills.view")
@@ -228,6 +228,7 @@ def add(app):  # noqa: C901 - one flat list of routes
                 spends = [{"account": r["account_row"], "line": r["line"], "project_id": r["spend_project"], "amount": r["amount_row"]} for r in spends]
                 if office and not spends:
                     raise Problem(f"Enter the purpose of the {side.lower()} in at least one row.")
+                alone("payment")
                 mid, wait = bill.save_money(c, g.user, side, f, docs, spends)
                 flash("Entered. It requires approval by a second person before payment is released." if wait else f"{side} saved and posted to the accounts.", "ok")
                 return redirect(url_for("money", rid=mid))
@@ -249,7 +250,7 @@ def add(app):  # noqa: C901 - one flat list of routes
     @app.post("/vendors/<int:rid>/refund")
     @need("pay.edit")
     def vendor_refund(rid):
-        return act(lambda: bill.vendor_refund(con(), g.user, rid, request.form), "Vendor refund recorded and posted to the accounts.", url_for("vendor_tax") if request.form.get("back") == "tax" else url_for("vendor", rid=rid))
+        return act(lambda: alone("payment") or bill.vendor_refund(con(), g.user, rid, request.form), "Vendor refund recorded and posted to the accounts.", url_for("vendor_tax") if request.form.get("back") == "tax" else url_for("vendor", rid=rid))
 
     @app.route("/receipts/new", methods=["GET", "POST"])
     @need("pay.edit")
@@ -296,7 +297,7 @@ def add(app):  # noqa: C901 - one flat list of routes
     @app.post("/money/<int:rid>/decide")
     @need("pay.edit")
     def money_decide(rid):
-        return act(lambda: bill.decide_money(con(), g.user, rid, request.form), lambda to: f"{official(to)}.", url_for("money", rid=rid))
+        return act(lambda: alone("payment") or bill.decide_money(con(), g.user, rid, request.form), lambda to: f"{official(to)}.", url_for("money", rid=rid))
 
     @app.get("/cash")
     @need("books.view")

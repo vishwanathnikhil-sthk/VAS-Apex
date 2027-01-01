@@ -39,7 +39,7 @@ class StartPages:
         self.at_rest = at_rest                                 # closes the record keeper for a step, and lets it go on when the step fails
         self.own_bar, self.key, self.problem, self.lost_why = False, secrets.token_urlsafe(18), "", "Apex stopped answering."
         self.ready_url, self.guard, self.busy = "", threading.Lock(), False
-        self.held, self.doing = "", ""                         # with records in OneDrive: "take" when the person may open them here, "wait" when it is only tried again; and what is being done now
+        self.held, self.doing = "", ""                         # with records in OneDrive: "wait" when it is only tried again; and what is being done now
         self.app = self._app()
         srv = create_server(self.app, host="127.0.0.1", port=0, threads=4, ident=None)
         self.root = f"http://127.0.0.1:{srv.effective_port}"
@@ -145,13 +145,11 @@ class StartPages:
                 f = request.form
                 begin, folder = f.get("do") == "start", (f.get("other") or "").strip() or f.get("folder", "")
                 try:
-                    if begin and now.get("use") in ("join", "shared"):
+                    if begin and (now.get("use") == "join" or now.get("use") == "shared" and not shared.old(now["folder"])):
                         raise Problem("Do this on the main PC, which has the records. On this PC, choose Open The Records There." if now["use"] == "join" else "The records are in OneDrive already.")
                     if begin:
                         shared.empty(folder, pc.data_folder())     # nothing is closed for a folder that cannot be used
-                    joined = None if begin else shared.join(folder, pc.data_folder())      # Windows asks nothing for a folder that cannot be used
-                    if not pc.office_open():                       # every PC may have the records open one day, and the others must reach it then
-                        pc.open_office()
+                    joined = None if begin else shared.join(folder, pc.data_folder(), f.get("key"))      # Windows asks nothing for a folder that cannot be used
                     if joined:
                         return go(joined)
                     if not take():
@@ -168,24 +166,7 @@ class StartPages:
                 except OSError:
                     LOG.exception("The folder could not be used")
                     err = "That folder cannot be used. Check that OneDrive is running and that there is space, then try again."
-            return render_template("shared.html", err=err, now=now, there=there, suggest=shared.suggest(), have=(pc.data_folder() / "apex.db").exists(), v=request.form), 400 if err else 200
-
-        @app.route("/<key>/take", methods=["GET", "POST"])
-        def take_over(key):
-            now = pc.load()
-            if now.get("use") != "shared":
-                return redirect(self.url())
-            if request.method == "POST":
-                return go({**now, "take": True})
-            s = shared.Shared(now, pc.data_folder(), pc.pc_name())
-            try:
-                look, err = s.look(), None
-                look["why"] = s.why(look) if look["state"] in ("held", "coming") else ""
-            except shared.Elsewhere as e:                      # what a turn says cannot be read: the person may go on all the same
-                look, err = {"why": str(e), "who": "the other PCs"}, None
-            except Problem as e:
-                look, err = {}, str(e)
-            return render_template("take.html", look=look, err=err)
+            return render_template("shared.html", err=err, now=now, there=there, suggest=shared.suggest(), have=(pc.data_folder() / "apex.db").exists(), again=now.get("use") == "shared" and shared.old(now["folder"]), v=request.form), 400 if err else 200
 
         @app.route("/<key>/restore", methods=["GET", "POST"])
         def restore(key):

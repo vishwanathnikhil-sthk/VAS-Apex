@@ -17,6 +17,7 @@ from .db import Problem, get_setting, log, next_number, now, put_setting, today,
 from .rules.calc import r2, to_dec
 from .rules.pricing import LINES, inr
 from .sales import as_id, choice, day, one, show_date, text
+from .sync import maker
 
 HQ = "hq"
 ALL = {**LINES, HQ: "Company"}
@@ -123,8 +124,9 @@ def post(con, user, kind, ref_id, dated, note, lines, reverses=None):
         return None
     if sum(r[-1] for r in rows):
         raise ValueError(f"Entry for {kind} {ref_id} does not balance by {sum(r[-1] for r in rows)}")
-    no, at = next_number(con, "entry", dated), now()
-    last = con.execute("SELECT seal FROM entries ORDER BY id DESC LIMIT 1").fetchone()
+    pc = con.ids.no if con.ids else None                         # with several PCs each has journal numbers and a chain of seals of its own, because none of them waits for the others
+    no, at = next_number(con, "entry", dated, pc), now()
+    last = con.execute("SELECT seal FROM entries WHERE id < ? ORDER BY id DESC LIMIT 1", (1 << 32,)).fetchone() if pc is None else con.execute("SELECT seal FROM entries WHERE id >= ? AND (id >> 10 & 511) = ? ORDER BY id DESC LIMIT 1", (1 << 32, pc)).fetchone()
     head = [no, dated, kind, ref_id, note[:300], reverses, user["id"], user["name"], at]
     eid = con.execute("INSERT INTO entries (number, dated, kind, ref_id, note, reverses, user_id, who, at, seal) VALUES (?,?,?,?,?,?,?,?,?,?)", (*head, _seal(last[0] if last else "", head, rows))).lastrowid
     con.executemany("INSERT INTO entry_lines (entry_id, account, line, project_id, party_kind, party_id, doc_kind, doc_id, amount) VALUES (?,?,?,?,?,?,?,?,?)", [(eid, *r) for r in rows])
@@ -149,14 +151,15 @@ def _seal(before, head, rows):
 
 def broken_seal(con):
     """The first entry that was altered behind Apex's back, or None."""
-    before, lines = "", {}
+    before, lines = {}, {}
     for r in con.execute("SELECT entry_id, account, line, project_id, party_kind, party_id, doc_kind, doc_id, amount FROM entry_lines ORDER BY id"):
         lines.setdefault(r[0], []).append(tuple(r)[1:])
     for e in con.execute("SELECT * FROM entries ORDER BY id"):
         head = [e[k] for k in ("number", "dated", "kind", "ref_id", "note", "reverses", "user_id", "who", "at")]
-        if _seal(before, head, lines.pop(e["id"], [])) != e["seal"]:
+        pc = maker(e["id"])
+        if _seal(before.get(pc, ""), head, lines.pop(e["id"], [])) != e["seal"]:
             return e["number"]
-        before = e["seal"]
+        before[pc] = e["seal"]
     return "a statement line with no entry" if lines else None
 
 

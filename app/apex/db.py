@@ -314,6 +314,8 @@ def upgrade(path, before=None, migrations=None):
             return have
         if have and before:
             before(path)
+        from .sync import unwatch
+        unwatch(con)                                            # every PC changes the layout itself: that is not a change to send
         for n in range(have + 1, target + 1):
             con.execute("BEGIN IMMEDIATE")
             try:
@@ -377,12 +379,13 @@ def put_quiet(con, key, value):
     con.execute("INSERT INTO settings VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (key, json.dumps(value)))
 
 
-def next_number(con, kind, dated):
-    """The next number of a series, per financial year. Call inside tx(), so two people can never get the same one."""
+def next_number(con, kind, dated, pc=None):
+    """The next number of a series, per financial year. Call inside tx(), so two people can never get the same one. pc: a series of this PC alone, for numbers that stay in the office."""
     from .rules.calc import financial_year
     fy = financial_year(dated)
-    key = f"{kind}:{fy}"
+    key = f"{kind}:{fy}" if pc is None else f"{kind}:{fy}:{pc}"
     row = con.execute("SELECT next FROM series WHERE key = ?", (key,)).fetchone()
     n = row[0] if row else 1
     con.execute("INSERT INTO series VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET next = excluded.next", (key, n + 1))
+    fy = fy if pc is None else f"{fy}/{pc + 1:02d}"
     return get_setting(con, "numbering")[kind].format(fy=fy, n=n)

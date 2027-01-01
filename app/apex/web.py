@@ -16,7 +16,7 @@ from flask import Flask, Response, abort, flash, g, jsonify, redirect, render_te
 from werkzeug.exceptions import HTTPException
 from werkzeug.routing import IntegerConverter
 
-from . import __version__, access, backup, bill, bridge, buy, db, desk, expense, files, link, menu, plan, printing, sales, work
+from . import __version__, access, backup, bill, bridge, buy, db, desk, expense, files, link, menu, plan, printing, sales, sync, work
 from .access import can
 from .db import Conflict, Missing, Problem
 from .rules import pricing
@@ -36,8 +36,9 @@ def create_app(data_dir, testing=False):
     data.mkdir(parents=True, exist_ok=True)
     path = data / "apex.db"
     db.upgrade(path, before=lambda p: backup.make(p, data / "backups", "before_upgrade"))
+    sync.wake(path)
     app = Flask("apex", root_path=str(Path(__file__).parent))
-    app.config.update(SECRET_KEY=_secret(data), DATA=data, DB=path, TESTING=testing, MAX_CONTENT_LENGTH=12 * 1024 * 1024, MAX_FORM_MEMORY_SIZE=8 * 1024 * 1024,
+    app.config.update(SECRET_KEY=_secret(data), DATA=data, DB=path, TESTING=testing, SHARED=None, MAX_CONTENT_LENGTH=12 * 1024 * 1024, MAX_FORM_MEMORY_SIZE=8 * 1024 * 1024,
                       SESSION_COOKIE_NAME="apex", SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SEND_FILE_MAX_AGE_DEFAULT=86400)
     app.jinja_env.trim_blocks = app.jinja_env.lstrip_blocks = True
     app.url_map.converters["int"] = RecordNumber
@@ -229,6 +230,12 @@ def need(right):
     return wrap
 
 
+def alone(*keys):
+    """Before money is entered on a page of Apex itself: no other PC does the same this minute (apexwin/shared.py)."""
+    if app_config("SHARED"):
+        app_config("SHARED").reserve(list(keys))
+
+
 def act(fn, done, back):
     """Runs one step from a small form. Says what happened, or what to put right, on the page it came from."""
     try:
@@ -281,7 +288,7 @@ def _pages(app):  # noqa: C901 - one flat list of routes
         want = app.config.get("STOP_TOKEN") or ""
         if not want or not hmac.compare_digest(request.headers.get("X-Stop", "").encode(), want.encode()):
             abort(404)
-        app.config["WINDOW"](False) if request.headers.get("X-Leave") else app.config["STOP"].set()      # X-Leave: only the window closes, and the records stay open while another PC needs them
+        app.config["WINDOW"](False) if request.headers.get("X-Leave") else app.config["STOP"].set()
         return jsonify(ok=True)
 
     # ---------------- first run, sign-in

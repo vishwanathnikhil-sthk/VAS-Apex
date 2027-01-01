@@ -18,6 +18,7 @@ from apex import bill, books, db, expense
 from apex.db import Problem
 
 from core import v43  # noqa: E402, I001 - trade/ is on the path once apex is imported
+from core.storage import atomic_write_json
 
 HERE = {**CUST, "name": "Registered Hotels", "gstin": "36AABCU9603R1ZO", "state_code": "36", "address": "Road 9, Banjara Hills\nHyderabad - 500 034, Telangana"}
 AWAY = {**CUST, "name": "Bengaluru Hotels", "gstin": "29AAGCB7383J1Z4", "state_code": "29", "address": "12 MG Road\nBengaluru 560 001, Karnataka"}
@@ -90,8 +91,7 @@ def test_r10_the_notes_of_two_customers_stay_apart(s, one, two):
 def test_r10_the_notes_of_before_go_on(s):
     old = s.trade.store().p("v4", "notes-harbour-hotels.json")
     s.do("sales", "add_note", "Someone", "x")                     # makes the folder
-    with open(old, "w", encoding="utf-8") as f:
-        json.dump({"customer": "Harbour Hotels", "notes": [{"id": "a1", "text": "Old", "by": "Somebody", "at": "2026-01-01T10:00:00"}]}, f)
+    atomic_write_json(old, {"customer": "Harbour Hotels", "notes": [{"id": "a1", "text": "Old", "by": "Somebody", "at": "2026-01-01T10:00:00"}]})
     see = lambda c: [n["text"] for n in s.do("sales", "customer_view", c)["notes"]]  # noqa: E731
     assert see("HARBOUR HOTELS") == ["Old"]
     n = s.do("sales", "add_note", "Harbour Hotels", "New")

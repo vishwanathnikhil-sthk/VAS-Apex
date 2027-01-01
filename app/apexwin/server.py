@@ -15,7 +15,6 @@ from pathlib import Path
 from . import PORTS, pc
 
 LOG = logging.getLogger("apex.server")
-HELD = 60                                                 # seconds without a sign of the window on this PC, after which it counts as closed
 
 
 def log_to(path):
@@ -89,7 +88,7 @@ def stop(data, wait=40):
 
 
 def leave(data):
-    """The window on this PC closes. With records in OneDrive, the turn ends at once when no other PC has Apex open."""
+    """The window on this PC closes. With records in OneDrive, Apex sends the last changes and closes."""
     d = running(data)
     if d and d.get("shared"):
         with contextlib.suppress(OSError):
@@ -115,7 +114,7 @@ def run(data, port=PORTS["pages"], office=True, ready=None, stop_event=None, lin
     from apex import __version__, files
     from apex.backup import daily_backup
     from apex.db import Problem
-    from apex.link import Host, look_round
+    from apex.link import Host
     from apex.web import create_app
     data = Path(data)
     data.mkdir(parents=True, exist_ok=True)
@@ -133,52 +132,46 @@ def run(data, port=PORTS["pages"], office=True, ready=None, stop_event=None, lin
             shared.take()
         app = create_app(data)
         if shared:
-            shared.settle(app.config["DB"])
+            shared.settle(app)
     except Problem as e:                                        # made by a newer Apex, or another PC has them
         LOG.error("%s", e)
         if shared:
-            shared.close(clean=False)
+            shared.close()
         (data / "cannot-start.txt").write_text(str(e), encoding="utf-8")
         held.close()
         return 1
     except Exception:                                           # a damaged file, a full disk, a folder that cannot be written
         LOG.exception("The records could not be opened")
         if shared:
-            shared.close(clean=False)
+            shared.close()
         (data / "cannot-start.txt").write_text("The records on this PC could not be opened. The disk may be full, or the file damaged. Nothing was changed. "
                                                "Close Apex, open Apex Setup, and restore the latest backup.", encoding="utf-8")
         held.close()
         return 1
     (data / "cannot-start.txt").unlink(missing_ok=True)
     over = stop_event or threading.Event()
-    wake, asked = threading.Event(), [time.monotonic()]
-
     def window(there):
         """The window on this PC has just asked for something, or closes. Returns which start of the record keeper this is."""
-        asked[0] = time.monotonic() if there else -1e9
         if not there:
-            wake.set()
+            over.set()
         return app.config["RUN"]
     app.config.update(STOP_TOKEN=secrets.token_hex(24), RUN=secrets.token_hex(8), STOP=over, WINDOW=window)
-    if shared:
-        app.config.update(TURN=shared.status, TURN_BACKUPS=str(shared.folder / "Backups"))
     port = _free(port)
     web = create_server(app, host="127.0.0.1", port=port, threads=12, ident=None, connection_limit=400)       # never the network: that is the link's work
 
     def let_in():
         try:
-            host = Host(app.config["DB"], port, pc.pc_name(), __version__, link_port, find_port, address, turn=[shared.mine["epoch"], shared.me] if shared else None)
+            host = Host(app.config["DB"], port, pc.pc_name(), __version__, link_port, find_port, address)
             app.config.update(HOST=host, OPEN_TO_OFFICE=_remember(pc.office_open, 5))
             return host
         except OSError:
             LOG.exception("The link for other PCs could not start. It is tried again")
             return None
+    office = office and not shared                             # with the records in OneDrive every PC has its own copy, and none joins another
     host = let_in() if office else None
     threading.Thread(target=web.run, daemon=True).start()
     if shared:
-        def in_use():
-            return time.monotonic() - asked[0] < HELD or bool(host and host.in_use())
-        sender = threading.Thread(target=shared.work, args=(over, wake, in_use, lambda: [x for x in look_round(1, find_port) if shared.proves(x)] if office else []), daemon=True)
+        sender = threading.Thread(target=shared.work, args=(over,), daemon=True)
         sender.start()
     copies = threading.Thread(target=daily_backup, args=(app, over), daemon=True)
     copies.start()
@@ -193,7 +186,7 @@ def run(data, port=PORTS["pages"], office=True, ready=None, stop_event=None, lin
                 if office and not host:
                     host = let_in()
                 if host:
-                    pc.awake(host.in_use() if shared else _has_pcs(app.config["DB"]))
+                    pc.awake(_has_pcs(app.config["DB"]))
             except (sqlite3.Error, OSError):                    # busy for a moment: the pages go on, and this is asked again in half a minute
                 LOG.exception("The round every half minute failed")
     except KeyboardInterrupt:
