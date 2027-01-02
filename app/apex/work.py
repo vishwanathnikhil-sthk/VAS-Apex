@@ -19,7 +19,7 @@ EVERY = ("Daily", "Weekly", "Monthly", "Quarterly", "Half-Yearly", "Yearly")
 MONTHS = {"Monthly": 1, "Quarterly": 3, "Half-Yearly": 6, "Yearly": 12}
 SEES_ALL = {"Owner", "Admin", "Project Manager"}
 CLOSES_ALL = {"Owner", "Admin"}                                  # they close it when the person who assigned it has left
-REF = re.compile(r"(?:(?:quote|order|vendor_quote|vendor_po|goods_receipt|vendor_bill|vendor_payment|proforma|invoice|ra_bill|credit_note|receipt|delivery_challan|letter|lead):[0-9a-f]{32}|/(?:projects|extra)/\d{1,12})")
+REF = re.compile(r"(?:(?:quote|order|vendor_quote|vendor_po|goods_receipt|vendor_bill|vendor_payment|proforma|invoice|ra_bill|credit_note|receipt|delivery_challan|letter|lead):[0-9a-f]{32}|/(?:projects|extra|opportunities|designs|boqs|rfqs|pricing|requests|stores|subcontracting|invoices)/\d{1,15})")
 MIN_TASKS = 5                                                     # a share worked out from fewer tasks says nothing
 
 

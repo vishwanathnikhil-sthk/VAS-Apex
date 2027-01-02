@@ -77,7 +77,7 @@ from api.settings import SettingsMixin  # noqa: E402
 from api.stock import StockMixin  # noqa: E402
 from api.system import SystemMixin  # noqa: E402
 
-ROLE = {"Owner": "admin", "Admin": "admin", "Sales": "sales", "Project Manager": "manager", "Site Engineer": "site", "Accountant": "accounts"}
+ROLE = {"Owner": "admin", "Admin": "admin", "Sales": "sales", "Project Manager": "manager", "Site Engineer": "site", "Design Engineer": "design", "Accountant": "accounts"}
 # asked of Compass's own sign-in, window, folder and Atlas link. Apex has its own, so nobody can call these.
 OFF = {"setup_admin", "sign_in", "sign_out", "lock", "set_local", "browse_folder", "browse_pdf_folder", "browse_backup_folder", "tint_title_bar", "win_info", "win_ctl", "win_edge", "win_move", "win_frame",
        "save_user", "reset_user_pin", "forget_user_pc", "forget_this_pc", "unlock_user", "change_my_pin", "save_pdf_copy_settings", "save_pdf_as", "atlas_settings", "save_atlas_settings", "open_atlas_folder",

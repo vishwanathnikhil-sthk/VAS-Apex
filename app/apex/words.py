@@ -18,4 +18,6 @@ def official(word, kind=""):
     w = str(word)
     if kind == "Order to vendor" and w in ORDER:
         return ORDER[w]
+    if kind in ("RFQ", "RFQ vendor"):                            # an RFQ is sent to vendors, and not submitted for approval
+        return w
     return SHOWN.get(w) or _LOW.get(w) or _PHRASE.sub(lambda m: SHOWN[m[0]], w)

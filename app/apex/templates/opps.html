@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block title %}Opportunities{% endblock %}
+{% block page %}<div class="top"><div>{{ m.crumbs() }}<h1>Opportunities</h1><p>Jobs worth spending design time on</p></div><div class="acts"><a class="btn" href="/opportunities/analysis">Analysis</a>{% if can(user, 'opps.edit') %}<a class="btn main" href="/opportunities/new">New Opportunity</a>{% endif %}</div></div>
+<div class="tools"><form method="get">{{ m.sel('s', [('open', 'Open'), ('all', 'All')] + (stages|zip(stages)|list), s, 'Stage') }}{% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}<button class="btn">Show</button></form>{{ m.find(q, 'Find an opportunity', {'s': s}) }}</div>
+{{ m.grid(cols, rows, empty=('No opportunities here', 'Open a lead and select Create Opportunity, or create one directly.')) }}{{ m.pager(pg) }}{% endblock %}

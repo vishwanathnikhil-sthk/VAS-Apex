@@ -294,6 +294,15 @@ def vendor_order(o, lines, t, vend, p, company):
     return _paper("Work Order" if work else "Purchase Order", o["number"], company, _party("To", vend), right, head, rows, tot, amount_in_words(to_dec(t["grand"]) / 100), [("Terms", o["terms"])], draft)
 
 
+def rfq(r, lines, company):
+    """The same paper for every vendor of the RFQ. It shows no selling price, no customer and no other vendor."""
+    right = [(r["title"], 1), (f"Date: {show_date(r['created_at'][:10])}", 0), (f"Reply by: {show_date(r['reply_by'])}", 1)]
+    head = [("No.", 9, 0), ("Description", 0, 0), ("Make", 30, 0), ("HSN", 17, 0), ("Qty", 18, 1), ("Unit", 14, 0), ("Your rate (₹)", 28, 1)]
+    rows = [(False, [str(x["pos"] + 1), x["descr"], x["make"], x["hsn"], fmt_qty(to_dec(x["qty"])), x["unit"], ""]) for x in lines]
+    after = [("Please state", "Validity of the price, delivery period, warranty, payment terms, GST, and freight, packing and insurance if they are extra. Leave the rate empty for an item you do not quote."), ("Note", r["note"])]
+    return _paper("Request For Quotation", r["number"], company, [("To the vendor", 0)], right, head, rows, [], "", [x for x in after if x[1]])
+
+
 def extra_work(c, lines, p, cust, company, mode):
     from .books import gst
     from .rules.pricing import paise

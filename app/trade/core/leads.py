@@ -9,9 +9,9 @@ from decimal import Decimal
 from core.num import D
 from core.v44 import clean_date, days_to, money_in, s2, text
 
-STAGES = [("New", 10), ("Contacted", 15), ("Qualified", 25), ("Proposal", 50), ("Negotiation", 75), ("Won", 100), ("Lost", 0), ("Disqualified", 0)]
+STAGES = [("New", 10), ("Contacted", 15), ("Qualified", 25), ("Proposal", 50), ("Negotiation", 75), ("Converted", 25), ("Won", 100), ("Lost", 0), ("Disqualified", 0)]
 STAGE_PCT = dict(STAGES)
-CLOSED = ("Won", "Lost", "Disqualified")
+CLOSED = ("Won", "Lost", "Disqualified", "Converted")          # Converted: it went on as an opportunity (2.0)
 SOURCES = ["Existing customer", "Referral", "Consultant / architect", "Tender", "Website / enquiry", "Cold call", "Exhibition", "Social media", "Vendor / OEM", "Other"]
 PRIORITIES = ["High", "Medium", "Low"]
 KINDS = ["New customer", "Existing customer"]

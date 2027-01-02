@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block title %}{{ title }}{% endblock %}
+{% block page %}<div class="top"><div>{{ m.crumbs() }}<h1>{{ title }}</h1><p>{{ sub }}</p></div>{% if main %}<div class="acts"><a class="btn main" href="{{ main[1] }}">{{ main[0] }}</a></div>{% endif %}</div>
+{% if tabs %}{{ m.tabs(tabs) }}{% endif %}
+{% for n, cols, rows in blocks %}{{ m.grid(cols, rows, n, rows|length) }}{% else %}<section class="panel"><div class="empty"><h3>{{ empty[0] }}</h3><p>{{ empty[1] }}</p></div></section>{% endfor %}{% endblock %}

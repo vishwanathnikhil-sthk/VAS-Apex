@@ -17,7 +17,8 @@ from .words import official
 
 
 # who may open the page of a record, and who may add a file to it
-RIGHTS_FOR = {"work": ("home", "home"), "task": ("plan.view", "site.edit"), "site_day": ("plan.view", "site.edit"), "snag": ("plan.view", "site.edit"), "project": ("projects.view", "projects.edit"), "customer_order": ("money.view", "projects.edit"), "change": ("changes.view", "changes.edit"), "po": ("buy.view", "buy.edit"), "vbill": ("buy.view", "vbills.edit"), "expense": ("expense.view", "expense.add"), "money": ("books.view", "pay.edit")}
+RIGHTS_FOR = {"work": ("home", "home"), "task": ("plan.view", "site.edit"), "site_day": ("plan.view", "site.edit"), "snag": ("plan.view", "site.edit"), "project": ("projects.view", "projects.edit"), "customer_order": ("money.view", "projects.edit"), "change": ("changes.view", "changes.edit"), "po": ("buy.view", "buy.edit"), "vbill": ("buy.view", "vbills.edit"), "expense": ("expense.view", "expense.add"), "money": ("books.view", "pay.edit"), "opp": ("opps.view", "opps.view"), "design": ("design.view", "design.edit"), "deliverable": ("design.view", "design.edit"), "boq": ("design.view", "design.edit"), "offer": ("rfq.view", "rfq.edit"),
+              "handover": ("projects.view", "site.edit"), "test": ("projects.view", "site.edit"), "recovery": ("recover.edit", "recover.edit")}
 
 
 def grid_rows(names, f=None):

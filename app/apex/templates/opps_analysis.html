@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block title %}Opportunity analysis{% endblock %}
+{% block page %}<div class="top"><div>{{ m.crumbs() }}<h1>Opportunity analysis</h1><p>Pipeline, wins and losses by segment</p></div><div class="acts"><a class="btn" href="/opportunities">List</a></div></div>
+<div class="tools"><form method="get">{{ m.sel('by', segments, by, 'Segment') }}<button class="btn">Show</button></form></div>
+{% for n, cols, rows in blocks %}{{ m.grid(cols, rows, n, empty=('Nothing to show yet', '')) }}{% endfor %}{% endblock %}

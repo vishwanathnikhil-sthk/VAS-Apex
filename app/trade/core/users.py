@@ -73,6 +73,8 @@ BUILTIN = {
                 "funcs": ["see_margins"], "reports": ["order_book", "order_lines", "order_margin", "order_profit", "purchase_register", "payables", "no_project", "exceptions"]},
     "site": {"label": "Site Engineer", "hint": "Plan, progress, daily site reports and goods receipts, inside Projects. Never sees prices",
              "perms": {}, "funcs": [], "reports": []},
+    "design": {"label": "Design Engineer", "hint": "Designs, deliverables and BOQs, inside Design And Pricing. Never sees costs",
+               "perms": {}, "funcs": [], "reports": []},
     "viewer": {"label": "Viewer", "hint": "Read-only: documents, dashboard, reports and exports",
                "perms": dict(_V), "funcs": ["see_margins", "all_reports"], "reports": "all"},
 }

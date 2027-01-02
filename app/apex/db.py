@@ -26,8 +26,9 @@ from .schema_v12 import V12
 from .schema_v13 import V13
 from .schema_v14 import V14
 from .schema_v15 import V15
+from .schema_v16 import V16
 
-SCHEMA_VERSION = 15
+SCHEMA_VERSION = 16
 
 V1 = """
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -109,7 +110,7 @@ CREATE TABLE pcs (
   created_at TEXT NOT NULL, seen_at TEXT, removed_at TEXT, removed_by INTEGER REFERENCES users(id));
 DELETE FROM settings WHERE key = 'look';
 """
-MIGRATIONS = {1: V1, 2: V2, 3: V3, 4: V4, 5: V5, 6: V6, 7: V7, 8: V8, 9: V9, 10: V10, 11: V11, 12: V12, 13: V13, 14: V14, 15: V15}
+MIGRATIONS = {1: V1, 2: V2, 3: V3, 4: V4, 5: V5, 6: V6, 7: V7, 8: V8, 9: V9, 10: V10, 11: V11, 12: V12, 13: V13, 14: V14, 15: V15, 16: V16}
 
 DEFAULTS = {
     "company": {"name": "VijethaArc Synergies Private Limited", "gstin": "36AAMCV3708M1ZS", "cin": "U62099TS2026PTC218167",
@@ -122,7 +123,7 @@ DEFAULTS = {
     "units": ["nos.", "sq m", "sq ft", "rm", "metre", "kg", "set", "lot", "job", "kWp", "point", "days"],
     "numbering": {"enquiry": "VA/E/{fy}/{n:03d}", "quote": "VA/Q/{fy}/{n:03d}", "project": "VA/P/{fy}/{n:03d}", "change": "VA/X/{fy}/{n:03d}", "po": "VA/PO/{fy}/{n:03d}",
                   "work": "VA/WO/{fy}/{n:03d}", "grn": "VA/GR/{fy}/{n:03d}", "vbill": "VA/VB/{fy}/{n:03d}", "invoice": "VA/{fy}/{n:04d}", "credit": "VA/CN/{fy}/{n:03d}",
-                  "receipt": "VA/OR/{fy}/{n:03d}", "payment": "VA/PY/{fy}/{n:03d}", "expense": "VA/EX/{fy}/{n:03d}", "entry": "VA/JV/{fy}/{n:05d}"},
+                  "receipt": "VA/OR/{fy}/{n:03d}", "payment": "VA/PY/{fy}/{n:03d}", "expense": "VA/EX/{fy}/{n:03d}", "entry": "VA/JV/{fy}/{n:05d}", "opp": "VA/OP/{fy}/{n:03d}", "design": "VA/DE/{fy}/{n:03d}", "boq": "VA/BQ/{fy}/{n:03d}", "rfq": "VA/RFQ/{fy}/{n:03d}", "request": "VA/RQ/{fy}/{n:03d}", "held": "VA/SC/{fy}/{n:03d}"},
     "terms": "1. Prices are valid until the date shown above.\n2. GST is charged as shown and at the rate in force on the bill date.\n"
              "3. Payment: 30% with the order, balance against running bills within 30 days.\n"
              "4. Variation orders are executed only after written approval, at the rates in this quotation.",
@@ -133,6 +134,9 @@ DEFAULTS = {
     "office": {"id": "", "code": "", "until": "", "by": None},
     "books": {"locked_to": ""},
     "backup": {"folder": "", "keep": 30},
+    "process": {"owners": {}, "clocks": {}, "targets": {}, "steps_off": []},
+    "margin": {"points": "1", "value": "50000"},                 # a project is listed when it is below its plan by this much
+    "tally": {"company": "", "names": {}},
     "duties": {"sales": "", "customers": "", "prices": "", "security": ""},
 }
 

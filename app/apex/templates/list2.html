@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block title %}{{ title }}{% endblock %}
+{% block page %}<div class="top"><div>{{ m.crumbs() }}<h1>{{ title }}</h1><p>{{ sub }}</p></div>{% if main %}<div class="acts">{% for n, u in [main] + (more or []) %}<a class="btn{{ ' main' if loop.first }}" href="{{ u }}">{{ n }}</a>{% endfor %}</div>{% endif %}</div>
+{% if tabs %}{{ m.tabs(tabs) }}{% endif %}{% if note %}<div class="note">{{ note }}</div>{% endif %}{% if q is defined %}<div class="tools"><span></span>{{ m.find(q, find_label or 'Find') }}</div>{% endif %}
+{{ m.grid(cols, rows, empty=empty or ('Nothing here', '')) }}{{ m.pager(pg) }}{% endblock %}

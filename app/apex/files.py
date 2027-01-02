@@ -9,7 +9,7 @@ from pathlib import Path
 from .db import Problem, log, now, tx
 from .sales import one
 
-KINDS = {"task": "tasks", "site_day": "site_days", "snag": "snags", "change": "changes", "po": "pos", "vbill": "vbills", "project": "projects", "work": "work", "customer_order": "projects", "expense": "expenses", "money": "moneys"}
+KINDS = {"task": "tasks", "site_day": "site_days", "snag": "snags", "change": "changes", "po": "pos", "vbill": "vbills", "project": "projects", "work": "work", "customer_order": "projects", "expense": "expenses", "money": "moneys", "opp": "opps", "design": "designs", "deliverable": "deliverables", "boq": "boqs", "offer": "offers", "handover": "papers", "test": "tests", "recovery": "recoveries"}
 TYPES = {".pdf": "application/pdf", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
          ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".dwg": "application/octet-stream", ".dxf": "application/octet-stream", ".txt": "text/plain", ".csv": "text/csv"}
 MOST, WIDEST = 30, 1800
