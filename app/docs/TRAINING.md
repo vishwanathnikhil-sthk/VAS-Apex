@@ -23,7 +23,7 @@ Open Apex Practice. The usernames are `owner`, `admin`, `sales`, `manager`, `sit
 6. Under All Projects, press New Project and create one of the type Sales Order Awaited. Make a vendor PO and select this project on it. Then press Create Sales Order on the project, enter an item, and save. Note that the PO and its cost are now on the order.
 
 ## Part 3: Site engineers, 15 minutes
-1. Sign in as `site`. Open My Workspace. Accept a task, update it and submit it as completed.
+1. Sign in as `site`. Open My Tasks. Accept a task, update it and submit it as completed.
 2. On the project, open Site and add the daily site report with a photo.
 3. Open Progress and enter the quantities completed today.
 4. Under Projects, Delivery, Goods Receipts, open an order and record a receipt with its challan number.

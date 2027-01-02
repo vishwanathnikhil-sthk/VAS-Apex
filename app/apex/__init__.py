@@ -3,7 +3,7 @@ import os
 import sys
 from pathlib import Path
 
-__version__ = "1.4.10"
+__version__ = "2.0.0"
 
 # BUILD-TEST.bat makes a copy that keeps its own records and marks its papers TEST BUILD. A file beside Apex.exe says which one this is.
 TEST = os.environ.get("APEX_EDITION") == "test" or getattr(sys, "frozen", False) and (Path(sys.executable).parent / "TEST BUILD.txt").exists()

@@ -1,5 +1,20 @@
 # What's new in Apex
 
+## 2.0.0, 2-Jan-2027: one line from the lead to the profit
+
+**Modules.** Twelve modules in the order of a job: Tasks, Sales, Design And Pricing, Projects, Purchase And Material, Subcontracting, Billing And Collections, Accounts, Insights, Master Data, Office, Settings. Each has an Overview page with its steps, what needs attention and its KPIs.
+**Home.** Similar work is one line, and opens into its items. The five most urgent lines show first.
+**Tasks.** A module of its own for all activities: tasks, follow-ups, approvals, team, recurring work and templates. Apex gives a task to the person with the next step.
+**Before the order.** Opportunity, design consulting (optional), final BOQ with versions, RFQs to several vendors with rounds and a comparison, price lock, margin decision, quotation. A step that is skipped is written down.
+**Purchase.** From the lines of an order, from a request, or directly for stock or the office. Delivery tracking, central and site stores, oldest stock out first, transfers, and surplus back to the store. A second person checks a new vendor, and changed bank details.
+**Projects.** Line status from delivered to commissioned, attendance, site sheet, kick-off and handover records, and the profit of one project on one page.
+**Subcontracting.** Bills step by step, and what we paid for a subcontractor is recovered from the next bill.
+**Billing.** Payment stages, Ready To Bill, and follow-up of overdue bills by the Accountant and the seller.
+**Accounts.** Site cash advances, and Copy To Tally with the same voucher numbers.
+**Insights.** Twelve processes with an owner, time limits and 26 KPIs, exceptions, and a monthly review.
+**OneDrive.** Everyone works at once, from anywhere. Every PC has its own copy, and the files in OneDrive are locked with an office key.
+**Records.** The layout is changed. A backup is made first. Install this version on every PC, and read README.txt: the records go into a new OneDrive folder.
+
 ## 1.4.10, 31-Dec-2026: corrections from an outside review
 
 **Unsaved work.** What you type while a document is being saved stays. Until now the answer of the save took its place, and terms typed after a save could be lost. A half filled form in Projects and Accounts asks also when you open another page there.

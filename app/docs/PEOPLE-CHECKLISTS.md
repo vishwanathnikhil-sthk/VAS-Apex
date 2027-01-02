@@ -9,7 +9,7 @@
 **Leaves, on the same day**
 - [ ] Users, open their name, Deactivate
 - [ ] Apex shows how many open records they still have. Under Sales, Leads & Pipeline, filter by their name and change the owner of each open lead
-- [ ] Open My Workspace, choose their name, and reassign each task, follow-up and snag. Change the manager of their projects
+- [ ] Open My Tasks, choose their name, and reassign each task, follow-up and snag. Change the manager of their projects
 - [ ] If they had access to the Apex PC, change its Windows password
 
 **Every three months**

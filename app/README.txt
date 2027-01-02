@@ -1,4 +1,4 @@
-APEX 1.4.10 - how to set it up
+APEX 2.0.0 - how to set it up
 
 Apex is a program for Windows 10 and 11. For a Mac, read README-MAC.txt. It opens in its own window. Nothing is on the web, and no browser is used.
 One PC is the main PC and keeps the records. Every other PC runs the same program and joins it over the office network.
@@ -10,7 +10,7 @@ Already using 0.3.0? Read "To get a newer version later". Using 0.1.0 or 0.2.0? 
 THE MAIN PC (about 10 minutes)
 
  1. Choose a PC that stays on during working hours. Use the same Windows user on it every day.
- 2. Right-click Apex.zip, choose Extract All, and extract it to C:\Apex 1.4.10. Do not run it from inside the zip.
+ 2. Right-click Apex.zip, choose Extract All, and extract it to C:\Apex 2.0.0. Do not run it from inside the zip.
  3. Open the Apex folder in it and double-click Apex.
     If Windows says "Windows protected your PC", press More info, then Run anyway. Apex is not signed yet, so Windows asks once.
  4. Press Keep The Records Here.
@@ -23,7 +23,7 @@ while other PCs belong to it.
 
 EVERY OTHER PC (about 3 minutes each)
 
- 1. On the main PC: open Settings, People & Access, PCs. The first time, press Let Other PCs In, and Yes when Windows asks.
+ 1. On the main PC: open Settings, PCs. The first time, press Let Other PCs In, and Yes when Windows asks.
     The office network must be Private in Windows: Settings, Network and internet, Properties, Private network.
  2. Press Add A PC. A join code shows. It works for 30 minutes, on as many PCs as you like.
  3. Copy the same zip to the other PC with a USB drive or a shared folder. Extract it and double-click Apex.
@@ -35,51 +35,60 @@ Both PCs must be on the same office network. A guest Wi-Fi often keeps PCs apart
 To stop a PC using Apex, press Remove beside it on the PCs page.
 
 
-RECORDS IN ONEDRIVE, WITHOUT A MAIN PC
+RECORDS IN ONEDRIVE, EVERYONE AT ONCE
 
-The records can be in a OneDrive folder that every PC has. Then no PC has to stay on. How it works:
- - One PC at a time has the records open, on its own disk. Others on the same office network work through it, all at once.
- - It sends the records to OneDrive about every 3 minutes (large records less often, up to 15), and when the Apex window closes. The next PC goes on from there.
- - A PC on another network cannot work at the same time. It waits until the first one has closed Apex.
+Every PC has its own copy of the records. The changes travel through a OneDrive folder. All can work at the same time, from the
+office, home or site. No PC has to stay on. The files in the folder are locked, and open only with the office key.
 
-Set it up in this order:
+If you used Apex 1.4 before, do this once, in this order:
 
- 1. On every PC: extract version 1.4.10, and check that OneDrive is running and signed in.
- 2. On the main PC: press Back Up Now in Apex. Then close Apex on every other PC.
- 3. On the main PC: double-click Apex Setup, press Records In OneDrive, check the folder, and press Move The Records To OneDrive.
-    Press Yes when Windows asks about the network. The network must be Private in Windows, as above.
-    With no Apex records yet, the button is called Start In OneDrive.
- 4. In File Explorer, right-click the new folder Apex Records and choose Always keep on this device. Do this on every PC.
- 5. If each person has an account of their own: share the folder in OneDrive with edit rights. They open it on the web and press
+ 1. Close Apex on every PC. Wait until OneDrive shows that it is up to date.
+ 2. On the PC that used Apex last: extract version 2.0.0, open it, check that your latest records are there, and press Back Up Now.
+ 3. In OneDrive, make a new empty folder, such as Apex Office. Do not use the folder of the older version.
+ 4. On that same PC: close Apex, double-click Apex Setup, press Records In OneDrive, select the new folder, and press
+    Put The Records In OneDrive.
+ 5. Open Apex, then Settings, PCs, and Show the office key. Write it down and keep it outside OneDrive. Nobody can open the files
+    without it.
+ 6. Right-click the new folder in File Explorer and choose Always keep on this device.
+ 7. If each person has a OneDrive account of their own: share the folder with edit rights. They open it on the web and press
     Add shortcut to My files.
- 6. On every other PC, when OneDrive shows the folder: Apex Setup, Records In OneDrive, choose the folder, Open The Records There.
-    No join code is needed.
+
+On every other PC, when OneDrive has brought the folder:
+
+ 8. Extract version 2.0.0, double-click Apex Setup, press Records In OneDrive, select the folder, enter the office key, and press
+    Open The Records There. The key is asked once on each PC.
+ 9. Keep the old folder for a month, then delete it.
+
+New to Apex? Start at step 3. The button is then called Start In OneDrive.
 
 Every day:
- - Close the Apex window before you shut the PC down, and wait until OneDrive shows that it is up to date.
- - If a PC lost its power with the records open, open Apex on it again: it goes on by itself. If that PC cannot be used, press
-   Open The Records Here on another one. The work since the last sending can be missing then.
- - Work that could not go into the records is never thrown away. Apex says so, and lists it in the folder Set Aside.
+ - Before you shut a PC down, wait until OneDrive shows that it is up to date.
+ - A change reaches the others when OneDrive has carried it, usually within a few minutes. Without internet you can go on working.
+ - If two people change the same record at the same time, one change counts and the other is kept. Settings, PCs, Changed On Two PCs
+   lists such cases, also a number that was given twice. Look there once a day.
+ - To be sure of the bill numbers, let one PC issue the tax invoices.
 
 Keep in mind:
- - Everyone who can open the folder can read all records. When a person leaves, stop sharing the folder with them too. Removing
-   their PC in Apex is not enough.
- - Once a PC has been removed, a PC that is new to the office waits until the Owner or an Admin presses Approve on the PCs page.
- - Do not edit, rename or move anything in the folder. The PDFs under business may be opened and copied.
- - Keep one backup outside OneDrive as well, such as on a USB drive: Settings, Data & Backup.
+ - When a person leaves, stop sharing the folder with them too. Removing their PC in Apex is not enough.
+ - Do not edit, rename or move anything in the folder.
+ - Keep one backup outside OneDrive as well, such as on a USB drive: Settings, Backups And Error Log.
  - To go back to one main PC: close Apex on all others, then Apex Setup, Keep The Records Here. The others join with a join code.
 
 
 THEN, IN THIS ORDER
 
  1. Settings, Company: check the address, PIN code and GSTIN. Add phone, email, bank details and the authorised signatory.
- 2. Settings, Data & Backup, Projects And Accounts Settings: type a second backup folder, such as a OneDrive folder or a USB drive.
- 3. Settings, Data & Backup, Backups And Error Log: press Back Up Now. The title should say "Backups are running".
- 4. Settings, Rules & Limits: check the approval limits.
- 5. Settings, People & Access, Users: add one user for each person. Never share a username.
- 6. Catalogue, Products: add the items you quote most.
- 7. Accounts, Books Of Accounts, Chart Of Accounts: rename "Bank: Main Current Account" to your bank.
+ 2. Settings, Limits And Holidays: type a second backup folder, such as a OneDrive folder or a USB drive.
+ 3. Settings, Backups And Error Log: press Back Up Now. The title should say "Backups are running".
+ 4. Settings, Rules And Limits: check the approval limits.
+ 5. Settings, Users: add one user for each person. Never share a username.
+ 6. Master Data, Products: add the items you quote most.
+ 7. Master Data, Chart Of Accounts: rename "Bank: Main Current Account" to your bank.
  8. With your chartered accountant: Accounts, Books Of Accounts, Day Book, Opening Balances.
+ 9. Settings, Process Owners And Clocks: check who answers for each process, and set the time limits.
+10. Settings, Limits And Holidays: check the wastage limit.
+11. Accounts, Books, Copy To Tally, Ledger Names: enter the company's name in Tally. Agree the ledger names with your CA, and let
+    the CA import one file into a trial company first.
 
 
 TO PRACTISE FIRST
@@ -98,7 +107,7 @@ FROM AN OLDER APEX (0.1.0 or 0.2.0)
 
 TO GET A NEWER VERSION LATER
 
-With records in OneDrive, every PC needs it: a PC with an older version cannot open records that a newer one has saved.
+With records in OneDrive, every PC needs it: a PC with an older version cannot take the changes of a newer one.
 With a main PC, only that one needs it. Close the Apex window there, extract the new zip next to the old folder, and open Apex from the new
 folder. It takes over by itself, after a backup. The other PCs show the new version the next time they open a page.
 Keep the old folder for a month.
@@ -123,5 +132,5 @@ itself. Check that both PCs are on the same office network, or close Apex on the
 "Awaiting the main PC": check that the main PC is on, signed in to Windows, and on the same network. The page tries again by itself.
 "This PC is not approved yet": the Owner or an Admin approves it under PCs. It then opens by itself.
 "No longer authorised": the PC was removed, or an earlier backup was restored. Join again with a new code.
-A message with a code such as "A1B2C3": the error is saved under Settings, Data & Backup, Backups And Error Log. Send that text.
+A message with a code such as "A1B2C3": the error is saved under Settings, Backups And Error Log. Send that text.
 Apex does not open at all: send the file window.log from  %LOCALAPPDATA%\VijethaArc\Apex Window
