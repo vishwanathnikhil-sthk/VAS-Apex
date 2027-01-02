@@ -584,13 +584,13 @@ def add(app):  # noqa: C901 - one flat list of routes
             def go():
                 f = request.form
                 with tx(con()):
+                    n = sales.text(f.get("name"), "Package", 60, need=True)
+                    if con().execute("SELECT 1 FROM packages WHERE name = ? AND id <> ?", (n, rid_of(f.get("id", "")) or 0)).fetchone():
+                        raise Problem("There is a package with this name.")
                     if rid_of(f.get("id", "")):
                         p = one(con(), "packages", rid_of(f["id"]), "package")
-                        con().execute("UPDATE packages SET name = ?, line = ?, active = ?, rev = rev + 1 WHERE id = ?", (sales.text(f.get("name"), "Package", 60, need=True), sales.choice(f.get("line"), list(LINES), "Service line"), int(f.get("active") == "yes"), p["id"]))
+                        con().execute("UPDATE packages SET name = ?, line = ?, active = ?, rev = rev + 1 WHERE id = ?", (n, sales.choice(f.get("line"), list(LINES), "Service line"), int(f.get("active") == "yes"), p["id"]))
                     else:
-                        n = sales.text(f.get("name"), "Package", 60, need=True)
-                        if con().execute("SELECT 1 FROM packages WHERE name = ?", (n,)).fetchone():
-                            raise Problem("There is a package with this name.")
                         con().execute("INSERT INTO packages (name, line) VALUES (?, ?)", (n, sales.choice(f.get("line"), list(LINES), "Service line")))
             return act(go, "Saved.", url_for("packages_page"))
         return render_template("packages.html", rows=con().execute("SELECT * FROM packages ORDER BY line, name").fetchall(), lines=list(LINES.items()))

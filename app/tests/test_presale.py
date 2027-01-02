@@ -179,3 +179,8 @@ def test_who_may_open_what(f):
         f.get("owner", url)
     f.post("owner", "/packages", name="Lifts", line="in")
     assert "Lifts" in f.get("owner", "/packages")
+
+
+def test_two_packages_cannot_have_one_name(f):
+    f.post("owner", "/packages", "There is a package with this name", id="1", name="flooring", line="in", active="yes")
+    f.post("owner", "/packages", id="1", name="Ceiling", line="in", active="yes")
