@@ -50,9 +50,9 @@ def with_work():
 
 def project_tabs(p, here):
     u, base = g.user, f"/projects/{p['id']}"
-    rows = [("Overview", base, "home", "projects.view"), ("Plan", f"{base}/plan", "plan", "plan.view"), ("Progress", f"{base}/progress", "progress", "plan.view"), ("Material", f"{base}/material", "material", "plan.view"), ("Subcontractors", f"{base}/subcontractors", "subcon", "buy.view"),
-            ("Site", f"{base}/site", "site", "plan.view"), ("Variation Orders", f"{base}/extra", "extra", "changes.view"), ("Expenses", f"{base}/expenses", "expenses", "expense.view"), ("Financials", f"{base}/money", "money", "bills.view"), ("Order", f"{base}/order", "order", "projects.view")]
-    none = () if p["kind"] == "Order" else ("progress", "extra", "order")      # these three are counted against the items of a sales order
+    rows = [("Overview", base, "home", "projects.view"), ("Plan", f"{base}/plan", "plan", "plan.view"), ("Line Status", f"{base}/lines", "lines", "plan.view"), ("Progress", f"{base}/progress", "progress", "plan.view"), ("To Buy", f"{base}/buy", "buy", "plan.view"), ("Material", f"{base}/material", "material", "plan.view"), ("Subcontractors", f"{base}/subcontractors", "subcon", "buy.view"),
+            ("Site", f"{base}/site", "site", "plan.view"), ("Attendance", f"{base}/attendance", "people", "plan.view"), ("Records", f"{base}/papers", "papers", "projects.view"), ("Variation Orders", f"{base}/extra", "extra", "changes.view"), ("Expenses", f"{base}/expenses", "expenses", "expense.view"), ("Financials", f"{base}/money", "money", "bills.view"), ("Order", f"{base}/order", "order", "projects.view")]
+    none = () if p["kind"] == "Order" else ("lines", "buy", "progress", "extra", "order")      # these are counted against the items of a sales order
     return [(n, url, k == here) for n, url, k, right in rows if can(u, right) and k not in none]
 
 

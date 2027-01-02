@@ -6,6 +6,8 @@ from types import SimpleNamespace
 
 from core.leads import CLOSED
 
+NAME_OF = {"quote": "quotation", "order": "sales order", "vendor_po": "vendor PO", "vendor_quote": "RFQ award", "vendor_bill": "vendor bill", "vendor_payment": "payment", "invoice": "tax invoice", "ra_bill": "RA bill", "credit_note": "credit note", "letter": "letter"}
+
 
 class DeskMixin:
 
@@ -60,9 +62,9 @@ class DeskMixin:
         # ---- approvals waiting for me
         for a in _ctx.safe(type(self).approvals_pending, self) or []:
             if a.get("can_approve"):
-                _ctx.T.append(v5.task("red", f"Approve {a['doc_no']} · {a['party']}", "; ".join(a.get("reasons") or [])[:140] or "Pending your approval",
+                _ctx.T.append(v5.task("red", f"Approve the {NAME_OF.get(a['kind'], 'document')} for {a['party']}", "; ".join([a["doc_no"] or "Draft", *(a.get("reasons") or [])])[:160],
                                  a.get("value"), open_={"kind": a["kind"], "id": a["id"]}, action="Review",
-                                 desks=("sales", "purchase", "accounts", "management"), key="ap" + a["id"]))
+                                 desks=(v5.default_desk(self._roles(), _ctx.allowed),), key="ap" + a["id"]))
 
     def _desk_build_customers_overdue_proforma_advances_(self, _ctx):
         """_desk_build: customers: overdue, proforma advances, bills pending issue."""
@@ -79,7 +81,7 @@ class DeskMixin:
         for cu, c in sorted(_ctx.by_cust.items(), key=lambda kv: -kv[1]["amt"])[:4]:
             _ctx.T.append(v5.task("red" if c["days"] > 30 else "amber", f"Collect from {cu}",
                              f"{c['n']} bill{'s' if c['n'] > 1 else ''} overdue · oldest {c['days']} days late", c["amt"],
-                             open_={"kind": c["kind"], "id": c["id"]}, action="Send reminder", desks=("accounts", "management", "sales"),
+                             open_={"kind": c["kind"], "id": c["id"]}, action="Send reminder", desks=("accounts",),
                              key="col" + cu, late=True))
         for x in _ctx.rec:
             if D(x["balance"]) > 0 and x["pay_status"] != "Overdue" and v5.in_week(x.get("due_date"), _ctx.today):
@@ -98,17 +100,17 @@ class DeskMixin:
         # ---- buying
         if _ctx.can("po", "E"):
             for o in (_ctx.dash.get("to_buy") or [])[:4]:
-                _ctx.T.append(v5.task("amber", f"Purchase for {o['doc_no']} · {o['customer']}", f"{o['lines']} line{'s' if o['lines'] > 1 else ''} pending purchase",
+                _ctx.T.append(v5.task("amber", f"Purchase for {o['customer']}", f"{o['doc_no']}, {o['lines']} line{'s' if o['lines'] > 1 else ''} pending purchase",
                                  "", open_={"kind": "order", "id": o["id"]}, action="Raise PO", desks=("purchase",), key="buy" + o["id"]))
             for p in (_ctx.dash.get("po_drafts") or [])[:3]:
-                _ctx.T.append(v5.task("blue", f"Finish draft PO {p['doc_no'] or ''} · {p['vendor']}", "Draft vendor PO", "",
+                _ctx.T.append(v5.task("blue", f"Finish the PO to {p['vendor']}", "Draft vendor PO", "",
                                  open_={"kind": "vendor_po", "id": p["id"]}, desks=("purchase",), key="pod" + p["id"]))
         if _ctx.can("po"):
             pos = self._all_pos()
             for p in v43.late_pos(pos, _ctx.today)[:5]:
-                _ctx.T.append(v5.task("red" if p["days_late"] > 7 else "amber", f"Follow up {p['vendor']} · PO {p['doc_no']}",
-                                 f"{p['days_late']} days past its delivery date" + (f" · for {p['so_no']}" if p["so_no"] else ""), "",
-                                 open_={"kind": "vendor_po", "id": p["id"]}, action="Follow up", desks=("purchase", "stores", "projects"), key="late" + p["id"], late=True))
+                _ctx.T.append(v5.task("red" if p["days_late"] > 7 else "amber", f"Follow up the delivery of {p['vendor']}",
+                                 f"PO {p['doc_no']}, {p['days_late']} days past its delivery date" + (f" · for {p['so_no']}" if p["so_no"] else ""), "",
+                                 open_={"kind": "vendor_po", "id": p["id"]}, action="Follow up", desks=("purchase",), key="late" + p["id"], late=True))
             for p in pos:
                 if p.get("status") in ("Issued", "Accepted", "Partly delivered") and v5.in_week(p.get("delivery_date"), _ctx.today):
                     _ctx.W.append(v5.week_item(p["delivery_date"], f"Material due · {(p.get('vendor') or {}).get('name') or ''}", f"PO {p.get('doc_no') or ''}",
@@ -116,7 +118,7 @@ class DeskMixin:
             if _ctx.can("po", "E"):
                 for p in (_ctx.safe(type(self).pos_to_receive, self) or [])[:4]:
                     _ctx.T.append(v5.task("blue", f"Receive material · {p['vendor']}", f"PO {p['doc_no']} · {p['left']} pending delivery", "",
-                                     go="grns", action="Receive", desks=("stores", "projects"), key="rcv" + p["id"]))
+                                     go="grns", action="Receive", desks=("stores", *(("projects",) if "stores" not in _ctx.allowed else ())), key="rcv" + p["id"]))
 
     def _desk_build_payables(self, _ctx):
         """_desk_build: payables."""
@@ -124,8 +126,8 @@ class DeskMixin:
         if _ctx.can("vbill") or _ctx.can("vpay"):
             for x in AP.payables(self._all_vbills(), self._all_vpays(), _ctx.today, debits=self._ap_debits()):
                 if x["pay_status"] == "Overdue" and D(x["balance"]) > 0:
-                    _ctx.T.append(v5.task("amber", f"Pay {x['vendor']} · {x['inv_no'] or x['doc_no']}", f"{x['days_overdue']} days overdue",
-                                     x["balance"], open_={"kind": "vendor_bill", "id": x["id"]}, action="Pay", desks=("accounts", "purchase"),
+                    _ctx.T.append(v5.task("amber", f"Pay {x['vendor']}", f"Bill {x['inv_no'] or x['doc_no']}, {x['days_overdue']} days overdue",
+                                     x["balance"], open_={"kind": "vendor_bill", "id": x["id"]}, action="Pay", desks=("accounts",),
                                      key="vb" + x["id"], late=True))
                 elif D(x["balance"]) > 0 and v5.in_week(x.get("due_date"), _ctx.today):
                     _ctx.W.append(v5.week_item(x["due_date"], f"Pay {v5.money_short(x['balance'])} · {x['vendor']}", x["inv_no"] or x["doc_no"],
@@ -138,18 +140,18 @@ class DeskMixin:
             for d in self._dc_list_all():
                 st = d.get("status") or "Draft"
                 if st == "Draft" and _ctx.can("so", "E"):
-                    _ctx.T.append(v5.task("amber", f"Issue challan {d.get('doc_no') or ''} · {(d.get('customer') or {}).get('name') or ''}",
+                    _ctx.T.append(v5.task("amber", f"Issue the challan for {(d.get('customer') or {}).get('name') or ''}",
                                      "Draft delivery challan", d.get("total_value"), open_={"kind": "delivery_challan", "id": d["id"]},
-                                     action="Issue", desks=("stores", "sales"), key="dc" + d["id"]))
+                                     action="Issue", desks=("stores",), key="dc" + d["id"]))
                 elif st == "Issued" and str(d.get("date") or _ctx.tiso)[:10] < (_ctx.today - timedelta(days=3)).isoformat():
-                    _ctx.T.append(v5.task("blue", f"Obtain signed copy · {d.get('doc_no') or ''}", f"{(d.get('customer') or {}).get('name') or ''} · sent {v43.fmt_date(d.get('date'))}",
+                    _ctx.T.append(v5.task("blue", f"Obtain the signed challan from {(d.get('customer') or {}).get('name') or ''}", f"{d.get('doc_no') or ''}, sent {v43.fmt_date(d.get('date'))}",
                                      "", open_={"kind": "delivery_challan", "id": d["id"]}, action="Mark delivered", desks=("stores",),
                                      key="dcs" + d["id"]))
 
             for m in self._mirs():
                 if m.get("status") == "Issued" and str(m.get("inspect_on") or "9") < _ctx.tiso:
-                    _ctx.T.append(v5.task("amber", f"Record the inspection result · {m.get('doc_no') or ''}", f"{(m.get('customer') or {}).get('name') or ''} · inspection on {v43.fmt_date(m.get('inspect_on'))}", "", open_={"kind": "mir", "id": m["id"]},
-                                          action="Record result", desks=("stores", "projects"), key="mir" + m["id"], late=True))
+                    _ctx.T.append(v5.task("amber", f"Record the inspection result for {(m.get('customer') or {}).get('name') or ''}", f"{m.get('doc_no') or ''}, inspection on {v43.fmt_date(m.get('inspect_on'))}", "", open_={"kind": "mir", "id": m["id"]},
+                                          action="Record result", desks=("projects",), key="mir" + m["id"], late=True))
 
     def _desk_build_quotations_to_follow_up(self, _ctx):
         """_desk_build: quotations to follow up."""
@@ -159,8 +161,8 @@ class DeskMixin:
             me_ = self._uname()
             for q in [x for x in fu.get("quotes") or [] if (x.get("owner") == me_ or _ctx.has("all_reports")) and (x.get("follow_up") or "") <= _ctx.tiso][:6]:
                 if (q.get("follow_up") or "") <= _ctx.tiso:
-                    _ctx.T.append(v5.task("amber", f"Follow up {q.get('quote_no') or ''} · {q.get('customer') or ''}",
-                                     q.get("why") or q.get("note") or "Follow-up due", q.get("value") or "",
+                    _ctx.T.append(v5.task("amber", f"Follow up the quotation to {q.get('customer') or ''}",
+                                     ", ".join(x for x in (q.get("quote_no"), q.get("why") or q.get("note") or "Follow-up due") if x), q.get("value") or "",
                                      open_={"kind": "quote", "id": q.get("id")}, action="Follow up", desks=("sales",), key="fu" + str(q.get("id")), late=bool(q.get("follow_up")) and q["follow_up"] < _ctx.tiso))
 
     def _desk_build_leads_tenders_and_bank_guarantees_th(self, _ctx):

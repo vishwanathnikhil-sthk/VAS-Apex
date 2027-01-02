@@ -327,10 +327,11 @@ class Trade:
         return f[1]
 
 
-def page(token, version, look):
+def page(token, version, look, menu):
     """Compass's page, with Apex's addresses and the token that proves a request came from it."""
     t = (HERE / "ui" / "index.html").read_text(encoding="utf-8")
     t = t.replace('<meta name="apex-token" content="">', f'<meta name="apex-token" content="{token}">').replace("__V__", version)
+    t = t.replace('<script type="application/json" id="apexMenu"></script>', f'<script type="application/json" id="apexMenu">{menu}</script>')
     return t.replace("<html ", f'<html data-window="{look}" ', 1)
 
 

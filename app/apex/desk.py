@@ -1,4 +1,5 @@
 """Home: what needs this person, where the money is, and how we are doing (E6, P1, P6, P8)."""
+import re
 from datetime import date, timedelta
 
 from . import bill, books, buy, expense, plan, tax, work
@@ -69,6 +70,7 @@ def needs(con, user):
             add(_due(when) if dated else _waiting(when), title, sub, who, None, f"/workspace/{wid}", act)
     _work(con, user, boss, p, add)
     _money(con, user, p, add)
+    _steps(con, user, p, add)
     if can(user, "users.edit"):
         last = con.execute("SELECT MAX(at) FROM history WHERE kind = 'access'").fetchone()[0]
         if _age(last) > 90 or not last and _age(con.execute("SELECT MIN(created_at) FROM users").fetchone()[0]) > 90:
@@ -151,6 +153,73 @@ def _money(con, user, p, add):
         for r in con.execute("SELECT b.id, b.bill_no, b.due, v.name vend, SUM(l.amount) v FROM entry_lines l JOIN vbills b ON b.id = l.doc_id JOIN vendors v ON v.id = b.vendor_id WHERE l.doc_kind = 'vbill' AND l.account IN (1301, 1302, 1303, 1304) AND b.due <= :soon GROUP BY b.id HAVING SUM(l.amount) < 0 ORDER BY b.due LIMIT 40", p).fetchall():
             if -r["v"] > bill.waiting_on(con, "vbill", r["id"]):
                 add(_due(r["due"]), f"Pay bill {r['bill_no']}", r["vend"], "Accounts", -r["v"], f"/vendor-bills/{r['id']}", "Open")
+
+
+def _steps(con, user, p, add):
+    """What waits in the modules of 2.0: requests, designs, BOQs, margins, vendor prices, vendor checks, and projects below their margin."""
+    from . import process, ready, rfq
+    me = user["id"]
+    if can(user, "request.approve"):
+        for r in con.execute("SELECT r.*, j.title proj, u.name who FROM requests r LEFT JOIN projects j ON j.id = r.project_id JOIN users u ON u.id = r.by_id WHERE r.status = 'Waiting For Approval' AND r.by_id <> :me ORDER BY r.id LIMIT 40", p):
+            add(_waiting(r["created_at"]), f"Approve the request for {r['note'] or r['proj'] or r['purpose'].lower()}", f"{r['number']}. {r['reason']}"[:160], r["who"], None, f"/requests/{r['id']}", "Review")
+    if can(user, "boq.freeze"):
+        for b in con.execute("SELECT b.*, o.customer, u.name who FROM boqs b JOIN opps o ON o.id = b.opp_id JOIN users u ON u.id = b.by_id WHERE b.status = 'For Review' AND b.by_id <> :me LIMIT 40", p):
+            add(_waiting(b["created_at"]), f"Approve the BOQ for {b['customer']}", f"{b['title']}, version {b['version']}", b["who"], None, f"/boqs/{b['id']}", "Review")
+    if can(user, "design.approve"):
+        for d in con.execute("SELECT x.*, d.opp_id, o.customer, u.name who FROM deliverables x JOIN designs d ON d.id = x.design_id JOIN opps o ON o.id = d.opp_id JOIN users u ON u.id = x.owner_id WHERE x.status = 'For Review' AND x.owner_id <> :me LIMIT 40", p):
+            add(_waiting(d["created_at"]), f"Approve {d['name']} for {d['customer']}", d["kind"], d["who"], None, f"/designs/{d['design_id']}", "Review")
+    if can(user, "margin.decide"):
+        for m in con.execute("SELECT m.*, b.title, o.customer, u.name who FROM margin_calls m JOIN boqs b ON b.id = m.boq_id JOIN opps o ON o.id = b.opp_id JOIN users u ON u.id = m.asked_by WHERE m.status = 'Asked' ORDER BY m.id LIMIT 40"):
+            add(_waiting(m["asked_at"]), f"Approve the margin for {m['customer']}", f"{m['title']}, {m['margin']}%", m["who"], m["sell"], f"/pricing/{m['boq_id']}", "Review")
+    if can(user, "checks.decide") and (user["role"] in ("Owner", "Admin") or process.owner(con, 11) == me):
+        n = con.execute("SELECT COUNT(*), MIN(at), MIN(vendor) FROM vendor_checks WHERE status = 'Asked' AND by_id <> :me", p).fetchone()
+        if n[0]:
+            add(_waiting(n[1]), f"Approve {n[0]} vendor {'check' if n[0] == 1 else 'checks'}", n[2], "Accounts", None, "/vendor-checks", "Review")
+    if user["role"] == "Design Engineer" or can(user, "design.edit") and user["role"] != "Sales":
+        for d in con.execute("SELECT x.*, o.customer FROM deliverables x JOIN designs d ON d.id = x.design_id JOIN opps o ON o.id = d.opp_id WHERE x.owner_id = :me AND (x.status IN ('To Do', 'In Progress') AND x.due <= :soon OR x.status = 'Changes Requested') ORDER BY x.due LIMIT 40", p):
+            add(_due(d["due"]), f"{'Change' if d['status'] == 'Changes Requested' else 'Prepare'} {d['name']} for {d['customer']}", d["kind"], user["name"], None, f"/designs/{d['design_id']}", "Open", ("design", "projects", "management"))
+    if can(user, "opps.edit"):
+        mine = "" if user["role"] in ("Owner", "Admin") else " AND o.owner_id = :me"
+        for o in con.execute("SELECT o.*, u.name who FROM opps o JOIN users u ON u.id = o.owner_id WHERE o.stage NOT IN ('Won', 'Lost') AND o.next_on <> '' AND o.next_on <= :today" + mine + " ORDER BY o.next_on LIMIT 40", p):  # noqa: S608 - fixed words
+            add(_due(o["next_on"]), f"{o['next_what'] or 'Follow up'}: {o['customer']}", o["title"], o["who"], o["value"], f"/opportunities/{o['id']}", "Open", ("sales",))
+    if can(user, "rfq.edit") and user["role"] in ("Sales", "Owner", "Admin"):
+        end = [k for k in rfq.ending(con) if k["valid_until"] <= p["soon"]]
+        if end:
+            add(_due(end[0]["valid_until"]), f"Renew {len(end)} vendor {'price' if len(end) == 1 else 'prices'}", "Locked prices that end, or have ended", "Sales", None, "/rfqs/validity", "Open", ("sales",))
+    if can(user, "cost.view") and user["role"] in ("Owner", "Admin", "Project Manager"):
+        for j in con.execute("SELECT * FROM projects WHERE status = 'Live' AND kind = 'Order'" + ("" if user["role"] in ("Owner", "Admin") else " AND manager_id = :me"), p).fetchall():  # noqa: S608
+            low = ready.low(con, j)
+            if low:
+                add(("Below plan", "due", 0), f"{j['title']} is below its margin", f"{low[0]} points below what was decided", "", low[1], f"/projects/{j['id']}/profit", "Open", ("management", "projects") if user["role"] == "Project Manager" else ("management",))
+    if can(user, "ready.view") and can(user, "bills.draft") and user["role"] != "Project Manager":
+        for x in ready.board(con)[:40]:
+            add(("Ready", "due", x["days"]), f"Bill {x['p']['cust']} for {x['p']['title']}", x["why"], "Accounts", x["ready"], "/ready", "Bill", ("accounts",))
+
+
+SAME = [  # what is one kind of work: (how its lines begin, one line for several, where its list is)
+    (r"Approve ", "{n} approvals wait for you", "apex:/approvals", 2), (r"Collect ", "Collect {n} overdue payments", "apex:/collections", 2), (r"Bill ", "Bill {n} projects that are ready", "apex:/ready", 2), (r"Pay ", "Pay {n} vendor bills", "#rep:payables", 2), (r"Follow up the delivery|Follow up order", "Follow up {n} late deliveries", "apex:/deliveries", 2),
+    (r"Receive material", "Receive material from {n} vendors", "", 2), (r"Purchase for ", "Purchase for {n} orders", "apex:/projects", 2), (r"Finish the PO", "Finish {n} draft POs", "pos", 2), (r"Follow up the quotation", "Follow up {n} quotations", "register", 2), (r"\d+ overdue tasks? on ", "Review {all} overdue tasks on {n} projects", "apex:/tasks/all?s=late", 2),
+    (r"Order \d+ materials? for ", "Order material for {n} projects", "apex:/projects", 2), (r"(Hand over|Complete) ", "Hand over {n} projects", "apex:/projects", 2), (r".* is below its margin$", "{n} projects are below their margin", "apex:/accounts/projects", 2), (r"Issue the challan", "Issue {n} challans", "dcs", 2), (r"Obtain the signed challan", "Obtain {n} signed challans", "dcs", 2),
+    (r"Record the inspection", "Record {n} inspection results", "mirs", 2), (r"Milestone overdue", "{n} milestones are overdue", "projects", 2), (r"Reimburse ", "Reimburse {n} people", "apex:/expenses", 2), (r"Order .*|Issue order|Submit variation|Obtain approval for variation", "{n} orders and variations to issue", "apex:/approvals", 9)]
+LINES_SHOWN = 5
+
+
+def short(tasks):
+    """Similar work as one line, late work first, so that a desk can be read at a glance. A line of several opens into its items."""
+    left, out = list(tasks), []
+    groups = [(re.compile(a), b, c, d, lambda t, a=a: re.match(a, t["title"])) for a, b, c, d in SAME]
+    groups.append((None, "{n} of your tasks are due", "apex:/workspace", 3, lambda t: str(t.get("go") or "").startswith(("apex:/workspace/", "apex:/tasks/", "apex:/projects/")) and t["key"].startswith("ax")))
+    for _rx, words, go, least, fits in groups:
+        mine = [t for t in left if fits(t)]
+        if len(mine) < least:
+            continue
+        left = [t for t in left if t not in mine]
+        rank = {"red": 0, "amber": 1, "blue": 2}
+        n_all = sum(int(m[0]) for t in mine if (m := re.match(r"\d+", t["title"])))
+        names = [re.sub(r"^(Approve|Collect from|Collect payment on|Pay|Follow up the (delivery of|quotation to)|Receive material · |Purchase for|Finish the PO to|\d+ overdue tasks? on|Order \d+ materials? for|Hand over|Complete|Issue the challan for|Obtain the signed challan from|Record the inspection result for|Milestone overdue · |Reimburse|Bill) ?|( is below its margin)$", "", t["title"]) for t in mine]
+        out.append({"tone": min((t["tone"] for t in mine), key=lambda x: rank.get(x, 3)), "late": any(t["late"] for t in mine), "title": words.format(n=len(mine), all=n_all), "sub": ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else ""), "amount": f"{sum(float(t['amount'] or 0) for t in mine):.2f}" if any(t["amount"] for t in mine) else "", "go": go or mine[0].get("go") or "", "open": None, "action": "Show", "desks": [], "key": "grp" + words, "items": mine})
+    rank = {"red": 0, "amber": 1, "blue": 2}
+    return sorted([*out, *left], key=lambda t: (not t["late"], rank.get(t["tone"], 3)))
 
 
 def projects_desk(con, user):

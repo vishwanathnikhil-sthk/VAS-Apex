@@ -13,7 +13,7 @@ import time
 from collections import deque
 from decimal import Decimal
 
-from . import advance, bill, books, buy, db, plan, starts
+from . import advance, bill, books, buy, db, plan, starts, stores
 from .books import CREDITS, CUST_ADVANCE, CUSTOMERS, GST_TDS_IN, HQ, INPUT_WAIT, OUT, PAYABLES, RETENTION, ROUND, TDS_IN, TDS_KINDS, VEND_ADVANCE, ln, owed, share
 from .db import log, now, tx
 from .rules.calc import financial_year, to_dec
@@ -27,6 +27,7 @@ ORDER = ["masters/customers", "masters/vendors", "orders", "purchase", "grns", "
 STAGE = {f: n for n, fs in enumerate((ORDER[0:2], *([f] for f in ORDER[2:5]), ORDER[5:7], ORDER[7:8], ORDER[8:])) for f in fs}     # bills and receipts lean on each other, so they go by date
 OF_VENDOR = {"vendor_bills": "SELECT vendor_id FROM vbills WHERE id = ?", "vendor_payments": "SELECT party_id FROM moneys WHERE id = ?", "vendor_debit_notes": "SELECT b.vendor_id FROM vcredits x JOIN vbills b ON b.id = x.vbill_id WHERE x.id = ?"}
 WORK = {"Labour With Material": 4102, "Labour Only": 4101, "Installation And Testing": 4103}     # the account head of each type of work order
+STOCK = 2201                                                       # what is bought for the store is an asset until it is issued to a project
 COST = {"in": 4003, "it": 4001, "re": 4005, "co": 4104, HQ: 5122}     # the usual cost account of each service line, when nobody chose one
 
 
@@ -412,10 +413,11 @@ class Bridge:
             right_heading(con, user, vid)
         pid = self._pid(con, user, d, None) if d.get("so_id") or d.get("project_ref") else None
         home = one(con, "projects", pid, "project") if pid else None
+        purpose = "" if work or pid else str(d.get("purpose") or "") if d.get("purpose") in ("Stock", "Office") else ""
         t = d.get("totals") or {}
         status = {"Draft": "Draft", "Issued": "Sent", "Accepted": "Sent", "Partly delivered": "Part Received", "Delivered": "Received", "Closed": "Closed", "Cancelled": "Cancelled"}.get(st, "Sent")
         due = max(first_date(d.get("delivery_date"), d.get("deliver_by")) or add_days(d["date"], 15), d["date"])
-        vals = {"kind": "Work" if work else "Purchase", "vendor_id": vid, "project_id": pid, "dated": d["date"], "due": due, "place": str(d.get("deliver_to") or "")[:300], "status": status, "taxable": P(t.get("taxable")), "tax": P(t.get("total_tax")), "grand": P(t.get("grand_total"))}
+        vals = {"kind": "Work" if work else "Purchase", "vendor_id": vid, "project_id": pid, "dated": d["date"], "due": due, "place": str(d.get("deliver_to") or "")[:300], "purpose": purpose, "status": status, "taxable": P(t.get("taxable")), "tax": P(t.get("total_tax")), "grand": P(t.get("grand_total"))}
         if r:
             oid = r["id"]
             con.execute(f"UPDATE pos SET {', '.join(k + ' = ?' for k in vals)}, status_at = ?, rev = rev + 1 WHERE id = ?", (*vals.values(), now(), oid))  # noqa: S608
@@ -429,7 +431,7 @@ class Bridge:
             q = D(x.get("qty"))
             hsn = str(x.get("hsn") or "").strip()
             need = con.execute("SELECT id FROM needs WHERE id = ? AND project_id = ?", (x.get("need") or 0, pid or 0)).fetchone() or (con.execute("SELECT id FROM needs WHERE project_id = ? AND order_line_id = ? AND dropped = 0", (pid, x["_oid"])).fetchone() if x["_oid"] and pid else None)
-            row = {"pos": n, "need_id": need["id"] if need else None, "line": x["_line"], "account": home["account"] if home and home["account"] else work if work else 4103 if hsn.startswith("99") else COST[x["_line"]], "descr": str(x.get("desc") or "Item")[:4000], "hsn": hsn, "unit": str(x.get("unit") or "nos."), "qty": f"{q:f}",
+            row = {"pos": n, "need_id": need["id"] if need else None, "order_line_id": x["_oid"], "line": x["_line"], "account": home["account"] if home and home["account"] else work if work else STOCK if purpose == "Stock" and not hsn.startswith("99") else 4103 if hsn.startswith("99") else COST[x["_line"]], "descr": str(x.get("desc") or "Item")[:4000], "hsn": hsn, "unit": str(x.get("unit") or "nos."), "qty": f"{q:f}",
                    "rate": f"{(net_of(x) * f / q) if q else Decimal(0):.6f}", "gst_pct": pct(x.get("gst_pct"))}
             k = x.get("line_id") or f"{ext}:{n}"
             o = have.pop(k, None)
@@ -447,6 +449,7 @@ class Bridge:
         if not d or d.get("status") != "Recorded":
             if r:                                                 # cancelled: it no longer counts as received
                 con.execute("UPDATE grn_lines SET qty = '0', rejected = '0' WHERE grn_id = ?", (r["id"],))
+                stores.received(con, user, r["id"])
             return (r["id"] if r else None), ""
         o = con.execute("SELECT id FROM pos WHERE ext = ?", (d.get("po_id"),)).fetchone()
         if not o:
@@ -461,6 +464,7 @@ class Bridge:
             pl = con.execute("SELECT id FROM po_lines WHERE ext = ? AND po_id = ?", (x.get("po_line"), o["id"])).fetchone()
             if pl and D(x.get("qty")) + D(x.get("rejected")):
                 con.execute("INSERT INTO grn_lines (grn_id, po_line_id, qty, rejected) VALUES (?,?,?,?)", (gid, pl["id"], f"{D(x.get('qty')):f}", f"{D(x.get('rejected')):f}"))
+        stores.received(con, user, gid)
         return gid, ""
 
     # ------------------------------------------------------------ tax invoices, RA bills and credit notes
@@ -779,7 +783,8 @@ class Bridge:
                 if amt:
                     q = Decimal(amt) / 100 / D(x["rate"]) if D(x["rate"]) else D(x["qty"])
                     q = D(x["qty"]) if abs(q - D(x["qty"])) < Decimal("0.005") else q
-                    out.append((x["id"], self._line_for(con, acct or x["account"], line or x["line"]), acct or x["account"], x["descr"], f"{q:.6f}".rstrip("0").rstrip("."), x["rate"], x["gst_pct"], amt))
+                    head = x["account"] if x["account"] == STOCK else acct or x["account"]
+                    out.append((x["id"], self._line_for(con, head, line or x["line"]), head, x["descr"], f"{q:.6f}".rstrip("0").rstrip("."), x["rate"], x["gst_pct"], amt))
             return out
         a = acct or COST.get(line or "it", 4001)
         return [(None, self._line_for(con, a, line or "it"), a, str(d.get("notes") or "Vendor bill")[:300] or "Vendor bill", "1", f"{Decimal(base) / 100:f}", "0", base)]

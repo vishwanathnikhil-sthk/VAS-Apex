@@ -1,5 +1,4 @@
 /* Settings, Modules: the Owner or an Admin enables or disables a module for the whole company (core/modules.py) */
-NAV3.find(m => m.g === 'settings').cats.find(c => c.c === 'System').pages.unshift(['Modules', 'settings:modules']);
 GROUPS.settings.push(['settings:modules', 'Modules']);
 $('#st-controls').insertAdjacentHTML('beforebegin', `<div class="st-pane hidden" id="st-modules"><div class="card"><h3>Modules</h3>
   <p class="small muted" style="margin-top:0">A disabled module is hidden from every user and its steps are refused. No record is deleted, the accounts do not change, and it returns as it was when it is enabled.

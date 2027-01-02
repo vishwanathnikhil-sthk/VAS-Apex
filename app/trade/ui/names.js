@@ -86,7 +86,7 @@ function pageScore(q, t, label) {
 /* where a page sits in the sidebar: "Purchase › POs & goods received" */
 function pagePlace(t) {
   if (V5_DESK_PAGES.includes(t)) return 'Home';
-  for (const m of NAV3) { const g = (V5_TREE[m.g] || []).find(x => x[2].includes(t)); if (g) return `${m.name} › ${g[0]}`; }
+  for (const m of NAV3) { const g = (V5_TREE[m.g] || []).find(x => x[2].includes(t)); if (g) return g[0] ? `${m.name} › ${g[0]}` : m.name; }
   return '';
 }
 (() => {

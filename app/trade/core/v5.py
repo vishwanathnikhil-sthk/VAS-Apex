@@ -6,10 +6,10 @@ person sees follows their roles (C4 E5: users see only their work); the default 
 """
 from datetime import date, timedelta
 
-DESKS = [("sales", "Sales"), ("projects", "Projects"), ("purchase", "Purchase"), ("stores", "Stores"), ("accounts", "Accounts"), ("management", "Management")]
+DESKS = [("sales", "Sales"), ("design", "Design"), ("projects", "Projects"), ("purchase", "Purchase"), ("stores", "Stores"), ("accounts", "Accounts"), ("management", "Management")]
 DESK_LABEL = dict(DESKS)
 ROLE_DESK = {"admin": "management", "approver": "management", "accounts": "accounts", "purchase": "purchase",
-             "sales": "sales", "viewer": "management", "manager": "projects", "site": "projects"}
+             "sales": "sales", "viewer": "management", "manager": "projects", "site": "projects", "design": "design"}
 TONE_RANK = {"red": 0, "amber": 1, "blue": 2}
 
 
@@ -30,6 +30,8 @@ def desks_for(can, has, roles=()):
         if can("invoice", lv if lv == "V" else "I") or can("receipt", lv if lv == "V" else "I") or can("vbill", lv):
             out.append("accounts")
         return out
+    if list(roles) == ["design"]:
+        return ["design"]
     runs = [r for r in roles if r in ("manager", "site")]            # their day is their projects, so that desk comes first
     out = (["projects"] if runs else []) + pick("E")
     if runs == list(roles) and "sales" in out:                       # a Project Manager enters orders, and has nothing to follow up in Sales

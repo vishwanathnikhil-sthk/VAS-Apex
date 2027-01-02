@@ -4,10 +4,10 @@
    Principles: X1 one pattern everywhere, X2 Module › Group › Page in the sidebar, X7 tokens only,
    X9/X10 keyboard and focus, E5 each person sees their own work. */
 const V5 = { desk: null, data: null, uid: null, built: '', mode: 'list', peek: null, seq: 0, loading: false };
-const V5_DESKS = { sales: ['Sales', 'sales'], projects: ['Projects', 'projects'], purchase: ['Purchase', 'purchase'], stores: ['Stores', 'catalogue'], accounts: ['Accounts', 'billing'], management: ['Management', 'insights'] };
+const V5_DESKS = { sales: ['Sales', 'sales'], design: ['Design', 'pricing'], projects: ['Projects', 'projects'], purchase: ['Purchase', 'purchase'], stores: ['Stores', 'catalogue'], accounts: ['Accounts', 'billing'], management: ['Management', 'insights'] };
 /* the module and group a desk opens on, when the page on screen is not in the tree (My desk) */
-const V5_DESK_OPEN = { sales: ['sales', 'Pre-sales'], projects: ['projects', 'Delivery'], purchase: ['purchase', 'POs & goods received'], stores: ['purchase', 'POs & goods received'],
-  accounts: ['billing', 'Invoicing'], management: ['insights', 'Dashboards'] };
+const V5_DESK_OPEN = { sales: ['sales', ''], design: ['pricing', ''], projects: ['projects', ''], purchase: ['purchase', 'Purchase'], stores: ['purchase', 'Material'],
+  accounts: ['billing', ''], management: ['tasks', ''] };
 const v5store = { get(k, d) { try { const v = localStorage.getItem('compass.v5.' + k); return v == null ? d : JSON.parse(v); } catch (e) { uiErr(e, 'v5.get'); return d; } }, set(k, v) { try { localStorage.setItem('compass.v5.' + k, JSON.stringify(v)); } catch (e) { uiErr(e, 'v5.js:12'); } } };
 const v5label = t => (everyPage().find(p => p.tab === t) || {}).label || t;
 const v5known = t => everyPage().some(p => p.tab === t);
@@ -29,6 +29,7 @@ const V5I = { chev: '<path d="M6 9l6 6 6-6"/>', car: '<path d="M9 6l6 6-6 6"/>',
 function v5Desks() { return (V5.data && V5.data.desks) || v5GuessDesks(); }
 function v5GuessDesks() {          // before the first answer from the PC: a desk for each kind of work this role may prepare
   const out = [], run = (me().roles || []).filter(r => r === 'manager' || r === 'site').length, only = run && run === me().roles.length;
+  if ((me().roles || []).includes('design')) return [{ key: 'design', label: 'Design' }];
   if (!only && (can('quote', 'E') || can('so', 'E'))) out.push('sales');
   if (run || isAdmin()) out.push('projects');
   if (can('vq', 'E') || can('po', 'E')) out.push('purchase');
@@ -37,7 +38,7 @@ function v5GuessDesks() {          // before the first answer from the PC: a des
   if (isAdmin() || hasF('all_reports')) out.push('management');
   return (out.length ? out : ['sales']).map(k => ({ key: k, label: V5_DESKS[k][0] }));
 }
-const V5_ROLE = { manager: 'projects', site: 'projects', admin: 'management', approver: 'management', viewer: 'management', accounts: 'accounts', purchase: 'purchase', sales: 'sales', stores: 'stores' };
+const V5_ROLE = { manager: 'projects', site: 'projects', design: 'design', admin: 'management', approver: 'management', viewer: 'management', accounts: 'accounts', purchase: 'purchase', sales: 'sales', stores: 'stores' };
 function v5RoleDesk(desks) {        // the same first choice as the PC makes (core/v5.default_desk)
   for (const r of me().roles || []) { const k = V5_ROLE[r]; if (k && desks.some(d => d.key === k)) return k; }
   return desks[0].key;
@@ -52,12 +53,12 @@ function v5Build() {
   V5.built = key;
   $('#v5side').innerHTML = `
     <div class="v5brand" id="v5Brand" role="button" tabindex="0" title="Home"><img src="apex-mark.svg" alt=""><span class="v5word">Apex<small>VijethaArc Synergies</small></span></div>
-    <button type="button" class="v5deskbtn" id="v5DeskBtn" aria-haspopup="menu" aria-expanded="false" ${desks.length < 2 ? 'aria-disabled="true"' : ''}>
+    <button type="button" class="v5deskbtn" id="v5DeskBtn" aria-haspopup="menu" aria-expanded="false" ${desks.length < 2 ? 'aria-disabled="true" hidden' : ''}>
       <span class="v5deskic">${v5ic(V5_DESKS[V5.desk][1])}</span><span class="v5deskt"><span class="v5deskk">Desk</span><b>${esc(V5_DESKS[V5.desk][0])}</b></span>${desks.length > 1 ? v5svg(V5I.chev) : ''}</button>
     <nav class="v5nav" id="v5Nav" aria-label="Pages">
       <button type="button" class="v5ni" data-v5go="home">${v5ic('home')}<span>Home</span><span class="v5cnt" id="v5Cnt"></span></button>
       ${V5_DESK_PAGES.filter(t => v5known(t) && tabOk(t)).map(t => `<button type="button" class="v5ni v5dp" data-v5go="${esc(t)}"><span>${esc(v5label(t))}</span></button>`).join('')}
-      <div class="v5sec" id="v5ModH">Modules</div>
+      <div class="v5vh" id="v5ModH">Modules</div>
       <div class="v5tree" id="v5Tree" role="tree" aria-labelledby="v5ModH"></div>
       <button type="button" class="v5ni v5all" id="v5All"></button>
     </nav>`;
@@ -85,20 +86,22 @@ function v5Mark() {                 // the page on screen: My desk, or its modul
   $$('#v5Tree [data-v5go], #v5side .v5dp').forEach(b => { const on = !home && b.dataset.v5go === t; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   $$('#v5Tree [data-tm]').forEach(b => b.classList.toggle('here', !!w && w.m === b.dataset.tm));
   $$('#v5Tree [data-tg]').forEach(b => b.classList.toggle('here', !!w && w.m === b.dataset.tm2 && w.g === +b.dataset.tg));
-  const n = V5.data ? V5.data.tasks.length + (V5.data.more || 0) : 0;
+  const n = V5.data ? V5.data.count ?? V5.data.tasks.length : 0;
   const c = $('#v5Cnt'); if (c) c.textContent = n ? String(n) : '';
 }
 /* the tree in the sidebar: Module › Group › Page. One module and one group open at a time, so it stays short */
 function v5TreePaint(focusSel) {
   const box = $('#v5Tree'); if (!box) return;
   const tree = V5.tree = v5Tree(), nav = V5.nav || {};
-  box.innerHTML = tree.map(x => {
+  const pageBtn = (t, level) => `<button type="button" class="v5ni v5tp" role="treeitem" aria-level="${level}" data-v5go="${esc(t)}"><span>${esc(v5label(t))}</span></button>`;
+  box.innerHTML = tree.map((x, xi) => {
     const mo = nav.m === x.m.g;
-    return `<button type="button" class="v5ni v5tm" role="treeitem" data-tm="${x.m.g}" aria-expanded="${mo}" aria-level="1">${v5ic(x.m.icon)}<span>${esc(x.m.name)}</span>${v5svg(V5I.car)}</button>` +
+    return menuGroup(x.m.g, (tree[xi - 1] || { m: {} }).m.g) + `<button type="button" class="v5ni v5tm" role="treeitem" data-tm="${x.m.g}" aria-expanded="${mo}" aria-level="1">${v5ic(x.m.icon)}<span>${esc(x.m.name)}</span>${v5svg(V5I.car)}</button>` +
       (mo ? `<div class="v5tgs" role="group">${x.groups.map((g, gi) => {
         const go = nav.g === gi;
+        if (!g.name) return g.pages.map(t => pageBtn(t, 2)).join('');
         return `<button type="button" class="v5ni v5tg" role="treeitem" data-tg="${gi}" data-tm2="${x.m.g}" aria-expanded="${go}" aria-level="2"><span>${esc(g.name)}</span>${v5svg(V5I.car)}</button>` +
-          (go ? `<div class="v5tps" role="group">${g.pages.map(t => `<button type="button" class="v5ni v5tp" role="treeitem" aria-level="3" data-v5go="${esc(t)}"><span>${esc(v5label(t))}</span></button>`).join('')}</div>` : '');
+          (go ? `<div class="v5tps" role="group">${g.pages.map(t => pageBtn(t, 3)).join('')}</div>` : '');
       }).join('')}</div>` : '');
   }).join('');
   v5AllBtn();
@@ -124,39 +127,8 @@ function v5TreeToggle(b) {
 /* The sidebar tree, three steps: Module › Group › Page. The groups put related pages together; a page added later by
    another layer and not placed here still shows, under "More" in its module, so nothing can go missing. */
 /* pages that belong to the person's own day, not to one module: they sit under Home */
-const V5_DESK_PAGES = ['apex:/workspace'];
-const V5_TREE = {
-  projects: [['Delivery', 'Projects from order to handover', ['apex:/projects', 'apex:/subcontractors', 'apex:/expenses', 'apex:/timeline', 'apex:/orders']], ['Team', 'Regular work of the team', ['apex:/team']], ['Project costing', 'Cost against the budget', ['projects']]],
-  accounts: [['Financial statements', 'Profit and balance sheet', ['apex:/accounts', 'apex:/accounts/sheet', 'apex:/accounts/trial']], ['Books of accounts', 'Day book, bank, chart', ['apex:/accounts/entries', 'apex:/payments', 'apex:/receipts', 'apex:/accounts/bank', 'apex:/accounts/chart']],
-    ['Ageing and taxation', 'GST, TDS and ageing', ['apex:/accounts/ages', 'apex:/accounts/gst', 'apex:/accounts/vendors', 'apex:/cash']], ['Closing', 'Month by month', ['apex:/accounts/close']]],
-  sales: [['Pre-sales', 'Leads and tenders', ['leads', 'tenders']], ['Quotations', 'Prepare and submit', ['register']],
-    ['Orders & delivery', 'Customer orders to site', ['orders', 'dcs', 'mirs']], ['Customers', 'Master, history and follow-ups', ['masters:customer', 'cust360', 'followups']]],
-  purchase: [['Overview', 'Purchase status', ['p2p']], ['Sourcing', 'RFQs and vendor quotations', ['vqs']],
-    ['POs & goods received', 'Vendor POs and goods receipts', ['pos', 'grns', 'serials']], ['Payables', 'Bills, debit notes, payments', ['vbills', 'dns', 'vpays', '#rep:payables']],
-    ['Vendors', 'Vendor master', ['masters:vendor']]],
-  billing: [['Invoicing', 'Bills to customers', ['bills:proforma', 'bills:invoice', 'bills:ra_bill', 'bills:credit_note']],
-    ['Collections', 'Receipts and receivables', ['bills:receipt', '#rep:receivables', '#rep:tally']]],
-  insights: [['Dashboards', 'The business at a glance', ['dashboard', 'analytics']], ['Approvals & requests', 'Pending decisions', ['approvals']],
-    ['Exceptions', 'Outside the limits', ['#rep:exceptions', '#rep:exceptions_month', '#rep:unlinked']],
-    ['Sales reports', 'Orders, margin, people', ['#rep:order_book', '#rep:order_lines', '#rep:order_margin', '#rep:order_profit', '#rep:sales_people']],
-    ['Purchase reports', 'POs and vendor payments', ['#rep:purchase_register', '#rep:vendor_payments']],
-    ['GST & finance', 'Registers and ledgers', ['#rep:sales_register', '#rep:hsn_summary', '#rep:retention', '#rep:payments']]],
-  catalogue: [['Products', 'Items on quotes and POs', ['masters:product']], ['HSN / SAC', 'Tax codes', ['hsn:search', 'hsn:master']]],
-  settings: [['Company', 'Company details and branding', ['settings:company']], ['Documents', 'Numbering, PDFs, terms', ['settings:series', 'settings:defaults', 'settings:terms']],
-    ['Rules & limits', 'Approval limits, billing, period close', ['settings:rules']],
-    ['People & access', 'Users and controls', ['apex:/users', 'apex:/pcs', 'settings:modules', 'settings:controls']], ['Data & backup', 'Backups and errors', ['apex:/system', 'apex:/settings']]],
-};
-/* The pages each role uses day to day. The sidebar shows these; "Show all pages" adds the rest of what the role may open. Search (Ctrl+K) always finds every page. */
-const V5_BOOKS = ['apex:/accounts', 'apex:/accounts/sheet', 'apex:/accounts/bank', 'apex:/accounts/gst', 'apex:/accounts/close', 'apex:/cash'];
-const V5_BILLS = ['bills:invoice', 'bills:ra_bill', 'bills:receipt', '#rep:receivables'];
-const V5_OWNER = ['apex:/projects', 'apex:/subcontractors', 'apex:/expenses', 'apex:/team', 'leads', 'register', 'orders', 'masters:customer', 'pos', 'vbills', 'vpays', '#rep:payables', ...V5_BILLS, 'apex:/accounts', 'apex:/accounts/sheet', 'apex:/cash', 'approvals', 'dashboard'];
-const V5_DAILY = {
-  Owner: V5_OWNER,
-  Admin: [...V5_OWNER, 'apex:/users', 'apex:/system', 'settings:modules'],
-  Sales: ['leads', 'tenders', 'register', 'orders', 'masters:customer', 'cust360', 'followups', 'apex:/projects', 'bills:proforma', 'bills:receipt', 'masters:product'],
-  'Project Manager': ['apex:/projects', 'apex:/subcontractors', 'apex:/expenses', 'apex:/timeline', 'apex:/team', 'orders', 'mirs', 'vqs', 'pos', 'grns', 'vbills', 'masters:vendor', 'bills:ra_bill', 'approvals'],
-  Accountant: ['apex:/projects', 'apex:/subcontractors', 'apex:/expenses', 'vbills', 'vpays', '#rep:payables', ...V5_BILLS, 'apex:/accounts/entries', ...V5_BOOKS],
-};
+const V5_DESK_PAGES = [];
+const V5_TREE = {}, V5_DAILY = {};             // filled by menu.js. The pages a role uses day to day show first; "Show all pages" adds the rest, and the search (Ctrl+K) always finds every page
 const v5Role = () => (me() || {}).role_label;
 const v5All = () => !V5_DAILY[v5Role()] || v5store.get('all.' + me().id, false);
 function v5AllBtn() {
@@ -273,7 +245,7 @@ VIEW_HOOKS.home = loadHome;
 
 /* the desk follows the page: open a Purchase page and the desk becomes Purchase (or Stores), and so on.
    Catalogue and Settings belong to every desk, so they leave it as it is. */
-const V5_MOD_DESK = { sales: ['sales'], purchase: ['purchase', 'stores'], billing: ['accounts'], insights: ['management'] };
+const V5_MOD_DESK = { sales: ['sales'], pricing: ['design', 'sales'], projects: ['projects'], purchase: ['purchase', 'stores', 'projects'], subcon: ['projects', 'accounts'], billing: ['accounts'], accounts: ['accounts'], insights: ['management'] };
 function v5FollowDesk() {
   if (!me() || S.view === 'home' || !V5.desk || pageParent(pageTab()) !== pageTab()) return;      // an open document does not change the desk
   const w = v5Where(V5.tree || v5Tree()); if (!w) return;
@@ -293,7 +265,7 @@ function v5PageTitle() {
   const t = pageTab(), tree = V5.tree || v5Tree(), w = v5Where(tree), mine = V5_DESK_PAGES.includes(t); if (!w && !mine) return;
   const x = w && tree.find(y => y.m.g === w.m), g = w && x.groups[w.g];
   const el = document.createElement('div'); el.id = 'v5Title'; el.className = 'v5title';
-  el.innerHTML = `<span class="v5bc">${mine ? 'Home' : `${esc(x.m.name)} › ${esc(g.name)}`}</span><h1>${esc(v5label(t))}</h1>`;
+  el.innerHTML = `<span class="v5bc">${mine ? 'Home' : `${esc(x.m.name)}${g.name ? ' › ' + esc(g.name) : ''}`}</span><h1>${esc(v5label(t))}</h1>`;
   sn.insertBefore(el, sn.firstChild); sn.classList.add('v5titled');
 }
 
@@ -332,7 +304,7 @@ function v5Task(t, i) {
     <span class="v5dot" aria-hidden="true"></span>
     <span class="v5tx"><b>${esc(t.title)}</b>${t.sub ? `<span>${esc(t.sub)}</span>` : ''}</span>
     <span class="v5amt">${amt}</span>
-    <button type="button" class="btn sm" data-i="${i}" tabindex="-1">${esc(t.action || 'Open')}</button></div>`;
+    <button type="button" class="btn sm" data-i="${i}" tabindex="-1">${esc(t.items ? V5.open === t.key ? 'Hide' : 'Show' : t.action || 'Open')}</button></div>` + (t.items && V5.open === t.key ? `<div class="v5items">${t.items.map((x, n) => `<div class="v5task v5sub t-${esc(x.tone)}" role="listitem" tabindex="0" data-i="${i}" data-n="${n}"><span class="v5dot" aria-hidden="true"></span><span class="v5tx"><b>${esc(x.title)}</b>${x.sub ? `<span>${esc(x.sub)}</span>` : ''}</span><span class="v5amt">${v5amt(x.amount)}</span><button type="button" class="btn sm" data-i="${i}" data-n="${n}" tabindex="-1">${esc(x.action || 'Open')}</button></div>`).join('')}${t.go ? `<button type="button" class="btn sm" data-v5list="${i}">Open The List</button>` : ''}</div>` : '');
 }
 function v5Day(iso) {
   const d = new Date(iso + 'T00:00:00'), t = new Date(todayISO() + 'T00:00:00'), n = Math.round((d - t) / 864e5);
@@ -344,11 +316,10 @@ function v5Day(iso) {
    measures, dates and tips in the narrower right column. */
 function v5Paint() {
   const d = V5.data; if (!d) return;
-  const n = d.tasks.length + (d.more || 0), red = d.late || 0;
+  const n = d.count ?? d.tasks.length, red = d.late || 0, top = V5.all ? d.tasks.length : d.shown || 5, rest = d.tasks.length - top;
   const first = (d.name || me().name || '').split(' ')[0];
   const today = new Date(d.date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
-  const ins = d.insight || {}, showIns = !!(ins.go || ins.open);
-  const views = typeof savedViews === 'function' ? savedViews() : [];
+  const views = typeof savedViews === 'function' ? savedViews() : [], w = d.week[0];
   $('#v5home').innerHTML = `
     <div class="v5hello"><div>
       <h1>${n ? `${n} pending action${n > 1 ? 's' : ''}${red ? `<span class="v5late">${red} overdue</span>` : ''}` : 'No pending actions'}</h1>
@@ -356,23 +327,19 @@ function v5Paint() {
       <div class="v5sp"></div>
       <button type="button" class="btn primary" data-v5act="new" aria-haspopup="menu">${v5svg(V5I.plus)}<span>New</span></button>
       <button type="button" class="iconbtn v5ref" data-v5act="reload" aria-label="Refresh" title="Refresh">${v5svg(V5I.refresh)}</button></div>
-    <div class="v5grid">
-      <section class="v5card v5desk" aria-labelledby="v5DeskH"><h2 id="v5DeskH" class="v5vh">Your desk, highest value at risk first</h2>
-        ${d.tasks.length ? `<div class="v5tasks" role="list">${d.tasks.map(v5Task).join('')}</div>${d.more ? `<p class="small muted v5more">${d.more} more, smaller ones. They move up as earlier items are completed.</p>` : ''}`
+    <div class="v5one">
+      <section class="v5card v5desk" aria-labelledby="v5DeskH"><h2 id="v5DeskH" class="v5vh">Your desk, late work first</h2>
+        ${d.tasks.length ? `<div class="v5tasks" role="list">${d.tasks.slice(0, top).map(v5Task).join('')}</div>${rest > 0 ? `<button type="button" class="btn sm v5morebtn" data-v5act="all">Show ${rest} More</button>` : ''}`
           : `<div class="v5empty"><b>No pending items.</b><span>Nothing on the ${esc(V5_DESKS[d.desk][0])} desk needs you. New work shows here as it comes in.</span></div>`}</section>
-      <div class="v5col">
-        ${showIns ? `<section class="v5card v5ins" aria-labelledby="v5InH"><h2 id="v5InH">${esc(ins.title || 'For review')}</h2><p>${esc(ins.text || '')}</p><button type="button" class="btn sm" data-v5act="insight">Open</button></section>` : ''}
-        <section class="v5card" aria-labelledby="v5RgH"><h2 id="v5RgH">Desk performance</h2><div class="v5rings">${d.rings.map(v5Ring).join('')}</div></section>
-        <section class="v5card" aria-labelledby="v5WkH"><h2 id="v5WkH">Next 7 days</h2>
-          ${d.week.length ? `<div class="v5week" role="list">${d.week.map((w, i) => `<div class="v5wk t-${esc(w.tone)}" role="listitem" tabindex="0" data-w="${i}"><span class="v5wd">${esc(v5Day(w.date))}</span><span class="v5tx"><b>${esc(w.title)}</b>${w.sub ? `<span>${esc(w.sub)}</span>` : ''}</span></div>`).join('')}</div>`
-            : '<p class="small muted v5none">No items fall due in the next 7 days.</p>'}</section>
-        ${views.length ? `<section class="v5card" aria-labelledby="v5VwH"><h2 id="v5VwH">Saved views</h2><div class="v5views">${views.map((v, i) => `<span class="v5vw"><button type="button" data-v5view="${i}">${esc(v.name)}</button><button type="button" class="iconbtn" data-v5vdel="${i}" aria-label="Remove the saved view ${esc(v.name)}" title="Remove">${v5svg(V5I.x)}</button></span>`).join('')}</div></section>` : ''}
-      </div></div>`;
+      ${w ? `<div class="v5card v5next v5wk t-${esc(w.tone)}" tabindex="0" role="button" data-w="0"><b>Coming Up</b><span>${esc(v5Day(w.date))}: ${esc(w.title)}${d.week.length > 1 ? `, and ${d.week.length - 1} more in the next 7 days` : ''}</span></div>` : ''}
+      ${views.length ? `<section class="v5card" aria-labelledby="v5VwH"><h2 id="v5VwH">Saved views</h2><div class="v5views">${views.map((v, i) => `<span class="v5vw"><button type="button" data-v5view="${i}">${esc(v.name)}</button><button type="button" class="iconbtn" data-v5vdel="${i}" aria-label="Remove the saved view ${esc(v.name)}" title="Remove">${v5svg(V5I.x)}</button></span>`).join('')}</div></section>` : ''}
+    </div>`;
   v5Mark();
 }
 function v5Open(el) {
   const d = V5.data; if (!d) return;
-  const t = el.dataset.i != null ? d.tasks[+el.dataset.i] : el.dataset.w != null ? d.week[+el.dataset.w] : null;
+  const t = el.dataset.n != null ? d.tasks[+el.dataset.i].items[+el.dataset.n] : el.dataset.i != null ? d.tasks[+el.dataset.i] : el.dataset.w != null ? d.week[+el.dataset.w] : null;
+  if (t && t.items && !document.body.classList.contains('axmap-on')) { V5.open = V5.open === t.key ? '' : t.key; v5Paint(); const r = $(`.v5task[data-i="${el.dataset.i}"]`); r && r.focus(); return; }      // a line of several opens into its items
   if (t) v5Go(t);
 }
 async function v5Go(t) {
@@ -385,10 +352,11 @@ function v5HomeClick(e) {
   const a = e.target.closest('[data-v5act]');
   if (a) {
     if (a.dataset.v5act === 'reload') return v5Load();
-    if (a.dataset.v5act === 'insight') return v5Go(V5.data.insight || {});
+    if (a.dataset.v5act === 'all') { V5.all = true; return v5Paint(); }
     if (a.dataset.v5act === 'new') return popMenu(a, CK_ACTIONS.filter(x => x.icon === 'plus' || x.icon === 'rupee').filter(x => !x.need || needOk(x.need))
       .map(x => ({ label: x.label.charAt(0).toUpperCase() + x.label.slice(1), icon: x.icon, act: x.go })), { alignRight: true });
   }
+  const ls = e.target.closest('[data-v5list]'); if (ls) return v5Go({ go: V5.data.tasks[+ls.dataset.v5list].go });
   const vw = e.target.closest('[data-v5view]'); if (vw) return openView(savedViews()[+vw.dataset.v5view]);
   const vd = e.target.closest('[data-v5vdel]'); if (vd) { const l = savedViews(); l.splice(+vd.dataset.v5vdel, 1); store.set('views', l); return v5Paint(); }
   const r = e.target.closest('.v5task, .v5wk'); if (r) v5Open(r);

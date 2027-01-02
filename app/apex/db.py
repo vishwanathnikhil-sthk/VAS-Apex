@@ -117,7 +117,7 @@ DEFAULTS = {
                 "city": "Hyderabad", "pin": "501301",
                 "address": "2nd Floor, Plot no. 2A-3B, Kommu Valley, Near Silver Oak Bungalows, Cherlapally, Hyderabad - 501301",
                 "phone": "", "email": "", "signatory": "", "bank": ""},
-    "limits": {"min_margin": "15", "quote_value": "2500000", "price_days": 90, "valid_days": 30, "idle_minutes": 30, "po_value": "500000", "pay_value": "100000", "expense_value": "100000"},
+    "limits": {"min_margin": "15", "quote_value": "2500000", "price_days": 90, "valid_days": 30, "idle_minutes": 30, "po_value": "500000", "pay_value": "100000", "expense_value": "100000", "wastage": "5"},
     "tax": {"goods_tds": False},                                 # TDS on goods: only a buyer whose turnover was above ₹10 crore last year
     "gst_rates": ["0", "5", "18", "40"],
     "units": ["nos.", "sq m", "sq ft", "rm", "metre", "kg", "set", "lot", "job", "kWp", "point", "days"],

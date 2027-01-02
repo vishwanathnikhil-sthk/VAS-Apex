@@ -291,7 +291,7 @@ def add(app):  # noqa: C901 - one flat list of routes
         rows = grid_rows(BOQ_COLS) if err else presale.boq_lines(c, rid)
         from core import defaults
         return render_template("boq.html", b=b, o=one(c, "opps", b["opp_id"], "opportunity"), rows=rows, edit=edit, err=err, lines=list(LINES.items()), packages=packages(), units=[*dict.fromkeys(["nos.", *(x["unit"] for x in rows if x["unit"]), *defaults.APP["units"]])], stop=presale.not_ready(c, rid) if b["status"] in B_OPEN else [],
-                               versions=c.execute("SELECT id, version, status FROM boqs WHERE number = ? ORDER BY version DESC", (b["number"],)).fetchall(), diff=presale.compare(c, b), affected=presale.affected(c, b) if b["status"] == "Frozen" else [], remarks=presale.remarks_of(c, "boq", rid), people=everyone(), sources=presale.SOURCES,
+                               versions=c.execute("SELECT id, version, status FROM boqs WHERE number = ? ORDER BY version DESC", (b["number"],)).fetchall(), diff=presale.compare(c, b), affected=presale.affected(c, b) if b["status"] == "Frozen" and can(g.user, "rfq.view") else [], remarks=presale.remarks_of(c, "boq", rid), people=everyone(), sources=presale.SOURCES,
                                tasks=tasks_on(c, f"/boqs/{rid}"), papers=files.of(c, "boq", rid).get(rid, []), hist=db.history(c, "boq", rid), by=one(c, "users", b["by_id"], "user")["name"]), 400 if err else 200
 
     app.jinja_env.globals["lines_of_boq"] = lambda rows: [(x["id"], f"{x['pos'] + 1}. {x['descr'][:60]}") for x in rows if "id" in x.keys()]      # noqa: SIM118 - a database row

@@ -735,6 +735,7 @@ def decide_money(con, user, mid, f):
                 books.undo_document(con, user, "money", mid, max(today(), m["dated"]), f"{m['kind']} {m['number']} reversed: {why}")
                 if m["party_id"]:
                     books.level_advances(con, user, "money", mid, max(today(), m["dated"]), m["party_kind"], m["party_id"])
+            con.execute("UPDATE cash_held SET status = 'Reversed', rev = rev + 1 WHERE money_id = ?", (mid,))      # site cash that was set against expenses is with the person again
             con.execute("UPDATE moneys SET status = 'Reversed', status_at = ?, rev = rev + 1 WHERE id = ?", (now(), mid))
             log(con, user, "money", mid, "Reversed", why)
             done = "Reversed"

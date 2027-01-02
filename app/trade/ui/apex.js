@@ -6,24 +6,9 @@ const AX_ICON = {
   accounts: { o: '<path class="o" d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12"/>', f: '<path class="f" d="M5 3h12a2 2 0 0 1 2 2v13H7a2 2 0 0 0-2 1z"/>', d: '<path class="d" d="M9 7h6M9 11h6"/>' },
 };
 Object.assign(VI, AX_ICON);
+/* pages of Compass that Apex does another way. Their place in the menu is in menu.js */
 (() => {
-  const P = {
-    'apex:/projects': ['All Projects', 'jobs | sites'], 'apex:/timeline': ['Timeline', 'gantt | schedule'], 'apex:/workspace': ['My Workspace', 'my work | my tasks | to do | snags | follow-up | reminders'], 'apex:/orders': ['Goods Receipts', 'receive | material | GRN | delivery'], 'apex:/expenses': ['Site Expenses', 'claims | reimbursement | travel | petty cash'], 'apex:/subcontractors': ['Subcontractors', 'work orders | labour | retention | measurement'], 'apex:/team': ['Team Tasks', 'assign | delegate | productivity | recurring | kpi'],
-    'apex:/accounts': ['Profit And Loss', 'results | profit and loss | P&L'], 'apex:/accounts/sheet': ['Balance Sheet', ''], 'apex:/accounts/trial': ['Trial Balance', 'ledger'],
-    'apex:/accounts/entries': ['Day Book', 'entries | journal | voucher'], 'apex:/accounts/bank': ['Bank Reconciliation', 'bank reconciliation | BRS | bank book'], 'apex:/payments': ['Payments Register', 'other payments | rent | salary | tax'], 'apex:/receipts': ['Receipts Register', 'money received | capital | loan | interest'], 'apex:/accounts/chart': ['Chart Of Accounts', 'ledger list'],
-    'apex:/accounts/ages': ['Ageing Analysis', 'who owes what | ageing'], 'apex:/accounts/gst': ['GST And TDS', 'GSTR-3B'], 'apex:/accounts/vendors': ['Vendor Tax Details', 'MSME | Udyam | reverse charge | RCM | TDS rate'], 'apex:/cash': ['Cash Flow Forecast', 'cash flow'], 'apex:/accounts/close': ['Month-End Closing', 'month close | lock'],
-    'apex:/users': ['Users', 'people | roles | passwords'], 'apex:/pcs': ['PCs', 'join code | computers'], 'apex:/system': ['Backups And Error Log', 'system | restore'], 'apex:/settings': ['Projects And Accounts Settings', 'holidays | limits'],
-  };
-  Object.assign(PAGE_NAMES, P);
-  const cat = (c, d, tabs) => ({ c, d, pages: tabs.map(t => [PAGE_NAMES[t][0], t]) });
-  NAV3.unshift( { g: 'projects', name: 'Projects', icon: 'projects', cats: [cat('Delivery', 'Projects from order to handover', ['apex:/projects', 'apex:/subcontractors', 'apex:/expenses', 'apex:/timeline', 'apex:/orders', 'apex:/team', 'apex:/workspace'])] });
-  NAV3.splice(NAV3.findIndex(m => m.g === 'insights'), 0, { g: 'accounts', name: 'Accounts', icon: 'accounts', cats: [cat('Books', 'The accounts by service line',
-    ['apex:/accounts', 'apex:/accounts/sheet', 'apex:/accounts/trial', 'apex:/accounts/entries', 'apex:/payments', 'apex:/receipts', 'apex:/accounts/bank', 'apex:/accounts/chart', 'apex:/accounts/ages', 'apex:/accounts/gst', 'apex:/accounts/vendors', 'apex:/cash', 'apex:/accounts/close'])] });
-  NAV3.find(m => m.g === 'settings').cats.push(cat('Office', 'People, PCs and backups', ['apex:/users', 'apex:/pcs', 'apex:/system', 'apex:/settings']));
-  // pages of Compass that Apex does another way
-  const gone = new Set(['settings:users', 'settings:folder', 'settings:backup', 'settings:atlas', 'handoffs', 'bankrec', '#rep:no_project']);
-  NAV3.forEach(m => { m.cats.forEach(c => { c.pages = c.pages.filter(p => !gone.has(p[1])); }); m.cats = m.cats.filter(c => c.pages.length); });
-  gone.forEach(t => { const b = document.querySelector(`.settabs [data-st="${t.split(':')[1]}"]`); if (b && t.startsWith('settings:')) b.remove(); });
+  ['users', 'folder', 'backup', 'atlas'].forEach(k => { const b = document.querySelector(`.settabs [data-st="${k}"]`); if (b) b.remove(); });
   GROUPS.projects = [['apex:/projects', 'All Projects']];
 })();
 /* which page of Apex's own is on screen */
@@ -38,8 +23,9 @@ goTab = async function (tab) {
 };
 /* the sidebar entry that an address belongs to: /projects/3/plan is under All Projects */
 function axTabOf(path) {
-  const p = path.split(/[?#]/)[0], all = S.init.apex || [], more = { '/tasks': '/projects', '/extra': '/projects', '/accounts/ledger': '/accounts/trial', '/accounts/journal': '/accounts/entries' };
+  const p = path.split(/[?#]/)[0], all = S.init.apex || [], q = (path.split('?')[1] || '').split('#')[0].split('&'), more = { '/tasks': '/projects', '/extra': '/projects', '/accounts/ledger': '/accounts/trial', '/accounts/journal': '/accounts/entries' };
   for (const [k, v] of Object.entries(more)) if (p.startsWith(k)) return v;
+  const exact = all.find(x => x.includes('?') && x.split('?')[0] === p && q.includes(x.split('?')[1])); if (exact) return exact;
   return all.filter(x => p === x || p.startsWith(x + '/')).sort((a, b) => b.length - a.length)[0] || AX.tab || '/projects';
 }
 async function axOpen(path) {
@@ -189,6 +175,7 @@ window.apexGo = async (what, more) => {
       await ensureVendors();
       const d = id ? await call('vendor_doc_from_order', 'vendor_po', id, []) : await call('new_vendor_doc', 'vendor_po', null);
       if (more && more.items) { d.items = more.items; d.delivery_date = d.delivery_date || more.due; }
+      if (more && more.purpose && more.purpose !== 'Project') d.purpose = more.purpose;
       if (more && more.project) pjPut('po', d, (await pjLoad(true)).find(p => p.ref === more.project));
       loadVendor('po', d, true, 'New Vendor PO'); return toast(more && more.items ? 'The selected material is filled in. Choose the vendor and check the rates.' : 'Choose the vendor and add the items.', false, 6000);
     }
@@ -204,7 +191,7 @@ window.apexShown = path => {
   const f = $('#apexFrame'); if (f.contentDocument && f.contentDocument.querySelector('[data-go]')) return;       // a doorway, not a page
   AX.path = path; const t = axTabOf(path); if (t !== AX.tab) { AX.tab = t; renderNav(); }
   const tree = V5.tree || v5Tree(), w = v5Where(tree), x = w && tree.find(y => y.m.g === w.m), c = f.contentDocument?.querySelector('.crumb');
-  if (c) c.textContent = x ? `${x.m.name} › ${x.groups[w.g].name}` : 'Home › My workspace';
+  if (c) c.textContent = x ? `${x.m.name}${x.groups[w.g].name ? ' › ' + x.groups[w.g].name : ''}` : 'Home';
 };
 
 /* ================================================================== My Desk: dark, with projects and the money of each service line */

@@ -45,13 +45,17 @@ def create_app(data_dir, testing=False):
     _filters(app)
     _guards(app)
     _pages(app)
-    from . import pages_money, pages_pcs, pages_presale, pages_subcon, pages_tax, pages_team, pages_trade, pages_work
+    from . import pages_money, pages_over, pages_pcs, pages_presale, pages_ready, pages_site, pages_stock, pages_subcon, pages_tax, pages_team, pages_trade, pages_work
     pages_work.add(app)
     pages_team.add(app)
     pages_money.add(app)
     pages_pcs.add(app), pages_tax.add(app), pages_subcon.add(app)
     pages_trade.add(app)
     pages_presale.add(app)
+    pages_stock.add(app)
+    pages_site.add(app)
+    pages_ready.add(app)
+    pages_over.add(app)
     return app
 
 

@@ -10,7 +10,7 @@ from urllib.parse import quote, urlsplit
 
 from flask import Response, abort, flash, g, redirect, render_template, request, send_file, send_from_directory
 
-from . import __version__, access, bill, bridge, buy, db, desk, menu, plan, starts, work
+from . import __version__, access, bill, bridge, buy, db, desk, menu, plan, ready, starts, steps, work
 from .access import can
 from .books import TDS_KINDS
 from .db import Problem
@@ -127,12 +127,24 @@ def add(app):  # noqa: C901 - one flat list of routes
     def after(saved, uid):
         with db.together(app.config["DB"]):                        # with the documents, or not at all
             note = link.after(saved, uid)
+            c = db.connect(app.config["DB"])
+            try:
+                with db.tx(c):
+                    steps.after(c, trade.store(), saved, c.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone())
+            finally:
+                c.close()
         if any(f in ("settings/entities", "settings/app") for f, _ in saved):
             take_company(app, trade, uid)
         return note
 
     def check(name, args, api):
         stop = service_line_missing(name, args, api) or link.refuse(name, args)
+        if not stop:
+            c = db.connect(app.config["DB"])
+            try:
+                stop = steps.refuse(c, trade.store(), name, args)
+            finally:
+                c.close()
         keys = [] if stop else once(name, args)
         if keys and app.config.get("SHARED"):
             try:
@@ -151,6 +163,11 @@ def add(app):  # noqa: C901 - one flat list of routes
     billing.RECOVERED = link.recovered
     first_day(app, trade)
     link.all()
+    c = db.connect(app.config["DB"])
+    try:
+        steps.first_start(c, trade.store())
+    finally:
+        c.close()
 
     def key():
         return g.sess["token"]
@@ -167,6 +184,7 @@ def add(app):  # noqa: C901 - one flat list of routes
             carry[t] = (key(), more)
             return redirect(f"/app/#go={quote(what, safe='')}&more={t}")
         return redirect("/app/#go=" + quote(what, safe=""))
+    app.config["GO"] = go
 
     @app.get("/app-more/<t>")
     @need("home")
@@ -425,7 +443,7 @@ def add(app):  # noqa: C901 - one flat list of routes
     @need("home")
     def desk_app():
         trade.write_people()
-        r = Response(host.page(g.sess["csrf"], __version__, "own" if OWN_BAR in request.headers.get("User-Agent", "") else "plain"), mimetype="text/html")
+        r = Response(host.page(g.sess["csrf"], __version__, "own" if OWN_BAR in request.headers.get("User-Agent", "") else "plain", menu.script()), mimetype="text/html")
         r.headers["Content-Security-Policy"] = APP_CSP
         return r
 
@@ -476,28 +494,28 @@ def add(app):  # noqa: C901 - one flat list of routes
 
     def with_projects(d):
         """My Desk also shows what waits in Projects and Accounts, and the money of each service line."""
-        c, mine = con(), []
+        from core import v5
+        c, mine, role = con(), [], host.ROLE[g.user["role"]]
         work.roll(c)
+        ready.chase(c)
+        first = v5.default_desk([role], [x["key"] for x in d["desks"]])      # what has no desk of its own shows once, on the desk this person opens first
         for x in desk.needs(c, g.user):
-            if not x["url"].startswith(CLOSED) and not modules.of_path(x["url"]) and (not x["desks"] or d["desk"] in x["desks"]):
-                mine.append({"tone": "red" if x["state"] == "late" else "amber" if x["sort"] >= 0 else "blue", "late": x["overdue"], "title": x["title"], "sub": ". ".join(t for t in (x["sub"], x["age"]) if t), "amount": f"{x['value'] / 100:.2f}" if x["value"] else "", "go": "apex:" + x["url"], "open": None,
+            if not x["url"].startswith(CLOSED) and not modules.of_path(x["url"]) and (d["desk"] in x["desks"] if x["desks"] else d["desk"] == first):
+                mine.append({"tone": "red" if x["state"] == "late" else "amber" if x["sort"] >= 0 else "blue", "late": x["overdue"], "title": x["title"], "sub": ". ".join(t for t in (x["sub"], x["age"]) if t), "amount": f"{x['value'] / 100:.2f}" if x["value"] and can(g.user, "money.view") else "", "go": "apex:" + x["url"], "open": None,
                              "action": x["act"], "desks": [], "key": "ax" + x["url"] + x["title"]})
-        for m in bridge.waiting(c) if can(g.user, "books.view") and d["desk"] in ("accounts", "management") else []:
-            mine.append({"tone": "red", "late": False, "title": f"{m['number']} is not posted to the accounts", "sub": m["problem"], "amount": "", "go": "apex:/accounts/close", "open": None, "action": "View reason", "desks": [], "key": "ax" + m["ext"]})
-        d = {**d, "tasks": [t for t in d["tasks"] if t["key"] != "access"]}      # the review of users is on Apex's own page (desk.needs)
-        rank = {"red": 0, "amber": 1, "blue": 2}
-        tasks = sorted([*d["tasks"], *mine], key=lambda t: (not t["late"], rank.get(t["tone"], 3)))
-        out = {**d, "tasks": tasks[:30], "more": (d.get("more") or 0) + max(0, len(tasks) - 30), "late": (d.get("late") or 0) + sum(t["late"] for t in mine)}
+        for m in bridge.waiting(c) if can(g.user, "books.view") and d["desk"] == "accounts" else []:
+            mine.append({"tone": "red", "late": False, "title": f"{m['number']} is not posted to the accounts", "sub": m["problem"], "amount": "", "go": "apex:/accounts/close", "open": None, "action": "View reason", "desks": [], "key": "ax" + m["number"]})
+        ours = [t for t in d["tasks"] if not t["key"].startswith(("access", "pj"))]      # the review of users, and margins below plan, are on Apex's own pages (desk.needs)
+        every = [*ours, *mine]
+        tasks = desk.short(every)
+        out = {**d, "tasks": tasks[:40], "shown": desk.LINES_SHOWN, "count": len(every), "more": 0, "late": sum(t["late"] for t in every)}
         soon, week = db.today(), (date.today() + timedelta(days=7)).isoformat()
         due = [{"date": w[0], "title": w[1], "sub": w[2] or "Task", "tone": "blue", "go": f"apex:/workspace/{w[4]}", "open": None, "desks": []} for w in work.waiting(c, g.user) if w[6] and w[5] != "Accept" and soon < w[0] <= week]
         if d["desk"] == "projects":
-            from core import v5
             rings, more = desk.projects_desk(c, g.user)
             out["rings"] = [v5.ring(n, p, sub, v5.tone_for(p)) for n, p, sub in rings]
             due += [{"date": w[0], "title": w[1], "sub": w[2], "tone": "blue", "go": "apex:" + w[3], "open": None, "desks": []} for w in more]
         out["week"] = sorted((w for w in [*d["week"], *due] if not modules.of_path(w.get("go") or "")), key=lambda w: w["date"])[:8]
-        if mine and not (d["insight"].get("go") or d["insight"].get("open")):
-            out["insight"] = {"title": "No overdue items", "text": f"{len(tasks)} item{'s' if len(tasks) > 1 else ''} on your desk, none overdue.", "go": ""} if not tasks[0]["late"] else {"title": "Start here", "text": f"{tasks[0]['title']}: {tasks[0]['sub']}." if tasks[0]["sub"] else tasks[0]["title"], "go": tasks[0]["go"], "open": tasks[0]["open"]}
         if can(g.user, "money.view"):
             quoted = dict.fromkeys(LINES, 0)
             for q in trade.store().load_all_quotes()[0]:

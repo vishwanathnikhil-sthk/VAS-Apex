@@ -99,11 +99,10 @@ CREATE TABLE recoveries (
   id INTEGER PRIMARY KEY, vendor TEXT NOT NULL, project_id INTEGER NOT NULL REFERENCES projects(id), po TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL, day TEXT NOT NULL, amount INTEGER NOT NULL, note TEXT NOT NULL, ref TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL, bill TEXT NOT NULL DEFAULT '', user_id INTEGER NOT NULL REFERENCES users(id), at TEXT NOT NULL, done_by INTEGER REFERENCES users(id), done_at TEXT NOT NULL DEFAULT '', rev INTEGER NOT NULL DEFAULT 1);
 CREATE INDEX recoveries_vendor ON recoveries(vendor, status);
-CREATE TABLE wastage (po_line TEXT PRIMARY KEY, pct TEXT NOT NULL);
 CREATE TABLE bill_steps (id INTEGER PRIMARY KEY, bill TEXT NOT NULL, step TEXT NOT NULL, user_id INTEGER NOT NULL REFERENCES users(id), at TEXT NOT NULL, note TEXT NOT NULL DEFAULT '');
 CREATE INDEX bill_steps_bill ON bill_steps(bill);
 CREATE TABLE cash_held (
-  id INTEGER PRIMARY KEY, number TEXT NOT NULL UNIQUE, user_id INTEGER NOT NULL REFERENCES users(id), project_id INTEGER REFERENCES projects(id), kind TEXT NOT NULL, dated TEXT NOT NULL, amount INTEGER NOT NULL, account INTEGER, note TEXT NOT NULL DEFAULT '',
+  id INTEGER PRIMARY KEY, number TEXT NOT NULL UNIQUE, user_id INTEGER NOT NULL REFERENCES users(id), project_id INTEGER REFERENCES projects(id), kind TEXT NOT NULL, dated TEXT NOT NULL, amount INTEGER NOT NULL, account INTEGER, note TEXT NOT NULL DEFAULT '', money_id INTEGER,
   status TEXT NOT NULL, by_id INTEGER NOT NULL REFERENCES users(id), at TEXT NOT NULL, rev INTEGER NOT NULL DEFAULT 1);
 CREATE INDEX cash_held_user ON cash_held(user_id);
 CREATE TABLE pay_stages (
@@ -123,6 +122,11 @@ CREATE TABLE actions (
   status TEXT NOT NULL, by_id INTEGER NOT NULL REFERENCES users(id), at TEXT NOT NULL, done_at TEXT NOT NULL DEFAULT '', rev INTEGER NOT NULL DEFAULT 1);
 CREATE INDEX actions_status ON actions(status, due);
 ALTER TABLE users ADD COLUMN post TEXT NOT NULL DEFAULT '';
+ALTER TABLE po_lines ADD COLUMN order_line_id INTEGER;
+CREATE INDEX po_lines_order ON po_lines(order_line_id);
+UPDATE po_lines SET order_line_id = (SELECT order_line_id FROM needs WHERE needs.id = po_lines.need_id) WHERE need_id IS NOT NULL;
+ALTER TABLE pos ADD COLUMN purpose TEXT NOT NULL DEFAULT '';
+INSERT INTO stores (id, name, kind) VALUES (1, 'Central Store', 'Central');
 INSERT INTO packages (id, name, line) VALUES (1, 'False Ceiling', 'in'), (2, 'Partitions', 'in'), (3, 'Flooring', 'in'), (4, 'Furniture', 'in'), (5, 'Electrical', 'in'), (6, 'CCTV', 'it'), (7, 'Access Control', 'it'), (8, 'Fire Alarm', 'it'), (9, 'Networking', 'it'),
   (10, 'Audio Visual', 'it'), (11, 'Servers And Storage', 'it'), (12, 'Solar PV', 're'), (13, 'Design And Consulting', 'co');
 """

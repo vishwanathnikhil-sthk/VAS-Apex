@@ -310,6 +310,11 @@ def billed_by_line(con, oid):
     return out
 
 
+def billed_of(con, line):
+    """Quantity of one PO line on posted bills."""
+    return sum((to_dec(r[0]) for r in con.execute("SELECT b.qty FROM vbill_lines b JOIN vbills v ON v.id = b.vbill_id WHERE b.po_line_id = ? AND v.status = 'Posted'", (line,))), D0)
+
+
 def receive(con, user, oid, f, rows):
     d = day(f.get("day"), "Day")
     if d > today():
@@ -363,18 +368,18 @@ def _come(got, lines):
 
 
 def stock(con, pid):
-    """What is at site: received, less used, wasted and returned."""
+    """What is at site: received, less used, wasted, returned, and moved to the store."""
     out = {}
     for r in con.execute("SELECT l.id, l.descr, l.unit, l.line, l.rate, g.qty, p.number FROM grn_lines g JOIN po_lines l ON l.id = g.po_line_id JOIN pos p ON p.id = l.po_id JOIN accounts a ON a.code = l.account "
                          "WHERE p.project_id = ? AND p.kind = 'Purchase' AND a.grp = 'Materials' ORDER BY l.id", (pid,)):
-        x = out.setdefault(r["id"], {"id": r["id"], "descr": r["descr"], "unit": r["unit"], "line": r["line"], "rate": r["rate"], "number": r["number"], "in": D0, "Used": D0, "Wasted": D0, "Returned": D0})
+        x = out.setdefault(r["id"], {"id": r["id"], "descr": r["descr"], "unit": r["unit"], "line": r["line"], "rate": r["rate"], "number": r["number"], "in": D0, "Used": D0, "Wasted": D0, "Returned": D0, "Moved": D0})
         x["in"] += to_dec(r["qty"])
     for r in con.execute("SELECT po_line_id, kind, qty FROM stock_moves WHERE project_id = ?", (pid,)):
         if r["po_line_id"] in out:
             out[r["po_line_id"]][r["kind"]] += to_dec(r["qty"])
     rows = [x for x in out.values() if x["in"]]
     for x in rows:
-        x["left"] = x["in"] - x["Used"] - x["Wasted"] - x["Returned"]
+        x["left"] = x["in"] - x["Used"] - x["Wasted"] - x["Returned"] - x["Moved"]
     return rows
 
 

@@ -67,7 +67,7 @@ def test_one_job_from_lead_to_quotation(f, s):
     assert f.one("opps", o)["stage"] == "Quoted"
     for who in ("designer",):
         page = f.get(who, f"/boqs/{b}")
-        assert "Pricing" not in page and "3,600" not in page
+        assert 'href="/pricing' not in page and "3,600" not in page
         f.get(who, f"/pricing/{b}", 403), f.get(who, f"/rfqs/{r}", 403)
 
 

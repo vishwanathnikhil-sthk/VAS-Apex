@@ -208,7 +208,7 @@ def done(con, ref, title=None):
     """The step is recorded, so its task closes by itself."""
     for w in con.execute("SELECT id, title FROM work WHERE ref = ? AND status NOT IN ('Completed', 'Cancelled')", (ref,)).fetchall():
         if title is None or w["title"].startswith(title):
-            con.execute("UPDATE work SET status = 'Completed', outcome = 'Done. Closed by Apex when the step was recorded', submitted_at = ?, done_at = ?, rev = rev + 1 WHERE id = ?", (now(), now(), w["id"]))
+            con.execute("UPDATE work SET status = 'Completed', outcome = 'Done. Closed by Apex when the step was recorded', started_at = CASE started_at WHEN '' THEN created_at ELSE started_at END, submitted_at = ?, done_at = ?, rev = rev + 1 WHERE id = ?", (now(), now(), w["id"]))
 
 
 def save_deliverable(con, user, did, f, xid=None):
