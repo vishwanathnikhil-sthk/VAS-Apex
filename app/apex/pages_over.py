@@ -163,7 +163,7 @@ def add(app):  # noqa: C901 - one flat list of routes
                 err = str(e)
         s, f = db.get_setting(c, "process"), request.form
         people = [(u["id"], u["name"]) for u in everyone()]
-        fields = [{"n": f"owner{p[0]}", "l": f"{p[0]}. {p[1]}", "t": "opt", "o": people, "v": f.get(f"owner{p[0]}") if err else s["owners"].get(str(p[0])), "b": f"The first {p[4]}"} for p in process.P]
+        fields = [{"n": f"owner{p[0]}", "l": f"{p[0]}. {p[1]}", "t": "opt", "o": people, "v": f.get(f"owner{p[0]}") if err else s["owners"].get(str(p[0])), "b": f"First person with the role {p[4]}"} for p in process.P]
         clocks = [{"n": f"clock_{k}", "l": name, "t": "num", "v": f.get(f"clock_{k}") if err else s["clocks"].get(k, ""), "h": f"Days. Proposed: {d}. Blank: no limit"} for k, _p, name, d in process.CLOCKS]
         target = [{"n": f"target_{k}", "l": process.KPI[k][1], "t": "num", "v": f.get(f"target_{k}") if err else s["targets"].get(k, ""), "h": f"{'At least' if process.KPI[k][3] else 'At most'}, in {process.KPI[k][2]}"} for k in process.KPI]
         return render_template("owners.html", err=err, groups=[("Owners", "One person answers for each process from its first step to its last.", fields), ("Time limits", "When a step waits longer than this, it shows under Needs attention. Dates that a person entered are always followed.", clocks), ("Targets", "Leave these blank for the first three months, then set them from your own figures.", target)],

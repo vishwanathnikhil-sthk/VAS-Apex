@@ -453,8 +453,9 @@ def year_start(d):
 def totals(con, since, upto, project=None):
     """{account: {line: paise}} between two dates."""
     out = {}
-    for r in con.execute("SELECT l.account, l.line, SUM(l.amount) FROM entry_lines l JOIN entries e ON e.id = l.entry_id WHERE e.dated BETWEEN ? AND ? AND (? IS NULL OR l.project_id = ?) GROUP BY l.account, l.line",
-                         (since, upto, project, project)):
+    one_project = " AND l.project_id = ?" if project is not None else ""          # its own words, so that the index of the project is used
+    for r in con.execute("SELECT l.account, l.line, SUM(l.amount) FROM entry_lines l JOIN entries e ON e.id = l.entry_id WHERE e.dated BETWEEN ? AND ?" + one_project + " GROUP BY l.account, l.line",  # noqa: S608 - fixed words
+                         (since, upto, *([project] if one_project else []))):
         if r[2]:
             out.setdefault(r[0], {})[r[1]] = r[2]
     return out

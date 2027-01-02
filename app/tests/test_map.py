@@ -109,9 +109,9 @@ def test_a_service_line_shows_its_own_path_and_figures(browser, base):  # noqa: 
 def test_map_or_list_is_remembered_and_a_small_window_gets_the_list(browser, base):  # noqa: F811
     g = desk(browser, base, "manager")
     g.click('.axtolist')
-    assert g.locator(".axmap").count() == 0 and g.locator(".v5grid").is_visible()
+    assert g.locator(".axmap").count() == 0 and g.locator(".v5one").is_visible()
     g.reload()
-    g.wait_for_selector("#v5home .v5grid")
+    g.wait_for_selector("#v5home .v5one")
     assert g.locator(".axmap").count() == 0
     g.click('[data-axview="map"]')
     assert g.locator(".axmap").is_visible()
@@ -123,7 +123,7 @@ def test_map_or_list_is_remembered_and_a_small_window_gets_the_list(browser, bas
     assert g.evaluate("getComputedStyle(document.documentElement).backgroundImage") == "none", "only the dashboard is dark"
     g.context.close()
     g = desk(browser, base, "sales", 1000, 700)
-    assert g.locator(".axmap").count() == 0 and g.locator(".v5grid").is_visible()
+    assert g.locator(".axmap").count() == 0 and g.locator(".v5one").is_visible()
     g.click('.axseg [data-axview="map"]')
     assert g.locator(".axmap").is_visible()
     g.context.close()
@@ -141,7 +141,7 @@ def test_the_map_works_with_the_keyboard(browser, base):  # noqa: F811
     assert g.locator('.axline[aria-pressed="true"]').count() == 0
     g.focus('.axnode[data-node="sales"] li button')
     g.keyboard.press("Enter")
-    g.wait_for_function("S.view === 'register'")
+    g.wait_for_function("() => S.view === 'leads'")
     g.context.close()
 
 

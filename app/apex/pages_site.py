@@ -11,7 +11,7 @@ from .pages_work import everyone, live_projects, project_tabs, the_project
 from .process import docs
 from .rules.calc import to_dec
 from .rules.pricing import LINES
-from .sales import one, show_date
+from .sales import day, one, show_date
 from .web import act, con, listing, need, rid_of, rupees
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -19,6 +19,11 @@ XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 def qty(v):
     return f"{v.normalize():f}" if v else ""
+
+
+def bill_total(d):
+    """Paise of a vendor bill, GST included."""
+    return int(to_dec((d.get("totals") or {}).get("grand_total") or 0) * 100)
 
 
 def head(rid, tab, title=None, **k):
@@ -34,7 +39,7 @@ def add(app):  # noqa: C901 - one flat list of routes
     def line_cells(r, money):
         def step(s):
             b = r["by_step"][s]
-            return "" if b is None else {"bar": b["pct"], "kind": "done" if b["pct"] == 100 else "fg", "t": f"{qty(b['q']) or 0} of {qty(r['qty_d'])}"}
+            return "" if b is None else {"bar": b["pct"], "t": f"{qty(b['q']) or 0} of {qty(r['qty_d'])}"}
         return [{"t": f"{r['no']} {r['descr']}".strip()[:240], "sub": ", ".join(x for x in (r["package"], r["place"]) if x)}, {"line": r["line"]}, f"{qty(r['qty_d'])} {r['unit']}", qty(r["on_po"]), *[step(s) for s in site.STEPS], *([qty(r["billed"])] if money else []), {"pill": {"Bill": "To Bill"}.get(r["next"], r["next"]), "cls": "due"} if r["next"] else {"pill": "Completed", "cls": "done"}]
 
     def line_cols(money):
@@ -50,7 +55,7 @@ def add(app):  # noqa: C901 - one flat list of routes
             if not rows:
                 continue
             t = site.totals(rows)
-            out.append({"cells": [{"t": p["title"], "url": f"/projects/{p['id']}/lines", "sub": f"{p['cust']}, {len(rows)} lines"}, *[({"bar": t[s], "kind": "done" if t[s] == 100 else "fg", "t": f"{t[s]}%"} if t[s] is not None else "") for s in site.STEPS], sum(bool(r["next"]) for r in rows), show_date(p["handover"])]})
+            out.append({"cells": [{"t": p["title"], "url": f"/projects/{p['id']}/lines", "sub": f"{p['cust']}, {len(rows)} lines"}, *[({"bar": t[s], "t": f"{t[s]}%"} if t[s] is not None else "") for s in site.STEPS], sum(bool(r["next"]) for r in rows), show_date(p["handover"])]})
         return render_template("page.html", title="Line Status", sub="How far the lines of each order are, by value" if money else "How far the lines of each order are", blocks=[{"cols": [("Project", "roomy"), *[(s, "") for s in site.STEPS], ("Lines open", "num"), ("Handover", "nowrap")], "rows": out, "empty": ("No active order", "")}])
 
     @app.get("/projects/<int:rid>/lines")
@@ -143,7 +148,11 @@ def add(app):  # noqa: C901 - one flat list of routes
     @app.route("/projects/<int:rid>/attendance", methods=["GET", "POST"])
     @need("plan.view")
     def project_attendance(rid):
-        c, err, d = con(), None, request.values.get("day") or db.today()
+        c, err = con(), None
+        try:
+            d = day(request.values.get("day") or db.today(), "Day")
+        except Problem as e:
+            d, err = db.today(), str(e)
         ed = can(g.user, "people.edit") and one(c, "projects", rid, "project")["status"] in ("Live", "Handed Over")
         if request.method == "POST":
             if not ed:
@@ -312,7 +321,7 @@ def add(app):  # noqa: C901 - one flat list of routes
             here = "Paid" if paid else "Certified" if "Certified" in m else "Measured" if "Measured" in m else "Received" if "Received" in m else "To Be Received"
             nxt = None if paid or here == "Certified" else recover.BILL_STEPS[("To Be Received", "Received", "Measured").index(here)]
             wait = (t - date.fromisoformat(m["Received"]["at"][:10])).days if "Received" in m and "Certified" not in m else 0
-            rows.append({"cells": [{"t": (d.get("vendor") or {}).get("name") or "", "url": f"/app/#vendor_bill:{d['id']}", "sub": f"{d.get('inv_no') or d.get('doc_no')}, {works[d['po_id']]['proj'] or ''}"}, rupees(int(to_dec(d.get("total") or 0) * 100)) if d.get("total") else "", *[{"t": show_date(m[s]["at"][:10]), "sub": m[s]["who"]} if s in m else "" for s in recover.BILL_STEPS], {"pill": d["status"]}, late_cell(d.get("due_date"), paid),
+            rows.append({"cells": [{"t": (d.get("vendor") or {}).get("name") or "", "url": f"/app/#vendor_bill:{d['id']}", "sub": f"{d.get('inv_no') or d.get('doc_no')}, {works[d['po_id']]['proj'] or ''}"}, rupees(bill_total(d)), *[{"t": show_date(m[s]["at"][:10]), "sub": m[s]["who"]} if s in m else "" for s in recover.BILL_STEPS], {"pill": d["status"]}, late_cell(d.get("due_date"), paid),
                                    {"pill": f"{wait} days", "cls": "late" if lim and wait > lim else ""} if wait else "", {"acts": [{"name": f"Mark As {nxt}", "slim": True, "post": f"/subcontracting/bills/{d['id']}", "hide": {"step": nxt}, "fields": [{"n": "note", "l": "Note", "max": 300}], "done": "Save"}]} if nxt and (nxt != "Certified" and can(u, "buy.view") or can(u, "buy.edit")) else ""]})
         money = []
         for o in subcon.work_orders(c):

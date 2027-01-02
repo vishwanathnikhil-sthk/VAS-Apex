@@ -13,7 +13,7 @@ import pytest
 from conftest import PORTS, ROOT
 
 pw = pytest.importorskip("playwright.sync_api")
-from apex import practice  # noqa: E402
+from apex import db, practice  # noqa: E402
 
 CHROME = os.environ.get("APEX_CHROME") or next(iter(sorted(Path("/opt/pw-browsers").glob("chromium-*/chrome-linux64/chrome"))), None)
 PORT = 8973 + PORTS
@@ -24,6 +24,9 @@ BASE = f"http://127.0.0.1:{PORT}"
 def server(tmp_path_factory):
     d = tmp_path_factory.mktemp("window")
     practice.build(d)
+    con = db.connect(d / "apex.db")                                           # the check of a new vendor has its own tests (test_delivery)
+    db.put_setting(con, con.execute("SELECT * FROM users LIMIT 1").fetchone(), "process", {**db.get_setting(con, "process"), "steps_off": ["vendor_check"]})
+    con.close()
     p = subprocess.Popen([sys.executable, str(ROOT / "run.py"), "--port", str(PORT)], env={**os.environ, "APEX_DATA": str(d)}, stdout=subprocess.DEVNULL)
     for _ in range(100):
         try:
@@ -75,7 +78,7 @@ def pages(g):
 def show(g, tab):
     g.evaluate("t => { goPage(t); }", tab)
     if tab.startswith("apex:"):
-        g.wait_for_function("p => { const d = document.querySelector('#apexFrame').contentDocument, l = d && d.location; return l && l.pathname === p && d.readyState === 'complete' && d.querySelector('h1'); }", arg=tab[5:])
+        g.wait_for_function("p => { const d = document.querySelector('#apexFrame').contentDocument, l = d && d.location; return l && l.pathname === p && d.readyState === 'complete' && d.querySelector('h1'); }", arg=tab[5:].split('?')[0])
     g.wait_for_timeout(250)
 
 
@@ -84,7 +87,7 @@ def test_every_page_of_every_role(server, browser, who, least):
     g = enter(browser, who)
     if who != "site":                                             # the sidebar starts with the daily pages of the role (1.2.0)
         daily = pages(g)
-        assert 10 <= len(daily) <= 25, (len(daily), daily)
+        assert 10 <= len(daily) <= 45, (len(daily), daily)
         g.evaluate("goPage('masters:product')")                   # a page outside the daily ones, opened from search, still shows where it is
         g.wait_for_timeout(500)
         assert g.evaluate("(document.querySelector('#v5side [aria-current=page]') || {dataset: {}}).dataset.v5go") == "masters:product" or who == "site"

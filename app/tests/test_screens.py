@@ -342,24 +342,20 @@ def test_eight_people_at_once(server):
 def test_sidebar_modules_and_sub_modules(server, browser):
     g = enter(browser)
     seen = lambda: g.evaluate("[...document.querySelectorAll('.menu a, .menu button')].filter(e => e.offsetParent).map(e => e.innerText.trim())")  # noqa: E731
-    assert seen() == ["Dashboard", "Sales", "Projects", "Purchase", "Billing", "Accounts", "Office"]
+    assert seen() == ["Dashboard", "Tasks", "Sales", "Design And Pricing", "Projects", "Purchase And Material", "Subcontracting", "Billing And Collections", "Accounts", "Insights", "Master Data", "Office", "Settings"]
     g.click(".mod:has-text('Accounts')")
-    assert "Profit And Loss" in seen() and "Day Book" not in seen()
+    assert "Overview" in seen() and "Day Book" not in seen()
     g.click(".sub:has-text('Books')")
-    assert "Day Book" in seen() and "Profit And Loss" not in seen(), "one sub-module open at a time"
-    g.click(".mod:has-text('Sales')")
-    assert "Quotations" in seen() and "Books Of Accounts" not in seen(), "one module open at a time"
-    g.focus(".mod:has-text('Office')")
-    g.keyboard.press("ArrowRight")
-    for k in ("ArrowRight", "ArrowDown", "ArrowDown"):
-        g.keyboard.press(k)
-    assert g.evaluate("document.activeElement.innerText.trim()") == "PCs"
-    g.keyboard.press("ArrowLeft")
-    assert "People And PCs" in g.evaluate("document.activeElement.innerText")
+    assert "Day Book" in seen() and "Vendor Bills" not in seen(), "one sub-module open at a time"
+    g.click(".mod:has-text('Settings')")
+    assert "PCs" in seen() and "Day Book" not in seen(), "one module open at a time"
     g.keyboard.press("ArrowLeft")
     assert "PCs" not in seen()
+    g.focus(".mod:has-text('Settings')")
+    g.keyboard.press("ArrowRight")
+    assert "PCs" in seen()
     g.goto(BASE + "/accounts/ledger/2402")
-    assert g.inner_text(".mod.here") == "Accounts" and g.inner_text(".pages [aria-current]") == "Trial Balance" and "Financial Statements" in g.inner_text(".crumb")
+    assert g.inner_text(".mod.here") == "Accounts" and g.inner_text(".pages [aria-current]") == "Trial Balance" and "Books" in g.inner_text(".crumb")
     g.set_viewport_size({"width": 900, "height": 700})
     pw.expect(g.locator(".side-bar")).not_to_be_visible()
     g.click("#menu-open")

@@ -161,7 +161,7 @@ def _steps(con, user, p, add):
     me = user["id"]
     if can(user, "request.approve"):
         for r in con.execute("SELECT r.*, j.title proj, u.name who FROM requests r LEFT JOIN projects j ON j.id = r.project_id JOIN users u ON u.id = r.by_id WHERE r.status = 'Waiting For Approval' AND r.by_id <> :me ORDER BY r.id LIMIT 40", p):
-            add(_waiting(r["created_at"]), f"Approve the request for {r['note'] or r['proj'] or r['purpose'].lower()}", f"{r['number']}. {r['reason']}"[:160], r["who"], None, f"/requests/{r['id']}", "Review")
+            add(_waiting(r["created_at"]), f"Approve the request for {r['note'] or r['proj'] or r['purpose'].lower()}", f"{r['number']}. {r['reason']}"[:160].rstrip(". "), r["who"], None, f"/requests/{r['id']}", "Review")
     if can(user, "boq.freeze"):
         for b in con.execute("SELECT b.*, o.customer, u.name who FROM boqs b JOIN opps o ON o.id = b.opp_id JOIN users u ON u.id = b.by_id WHERE b.status = 'For Review' AND b.by_id <> :me LIMIT 40", p):
             add(_waiting(b["created_at"]), f"Approve the BOQ for {b['customer']}", f"{b['title']}, version {b['version']}", b["who"], None, f"/boqs/{b['id']}", "Review")
@@ -216,7 +216,7 @@ def short(tasks):
         left = [t for t in left if t not in mine]
         rank = {"red": 0, "amber": 1, "blue": 2}
         n_all = sum(int(m[0]) for t in mine if (m := re.match(r"\d+", t["title"])))
-        names = [re.sub(r"^(Approve|Collect from|Collect payment on|Pay|Follow up the (delivery of|quotation to)|Receive material · |Purchase for|Finish the PO to|\d+ overdue tasks? on|Order \d+ materials? for|Hand over|Complete|Issue the challan for|Obtain the signed challan from|Record the inspection result for|Milestone overdue · |Reimburse|Bill) ?|( is below its margin)$", "", t["title"]) for t in mine]
+        names = [re.sub(r"^(Approve the|Approve|Collect from|Collect payment on|Pay|Follow up the (delivery of|quotation to)|Receive material · |Purchase for|Finish the PO to|\d+ overdue tasks? on|Order \d+ materials? for|Hand over|Complete|Issue the challan for|Obtain the signed challan from|Record the inspection result for|Milestone overdue · |Reimburse|Bill) ?|( is below its margin)$", "", t["title"]) for t in mine]
         out.append({"tone": min((t["tone"] for t in mine), key=lambda x: rank.get(x, 3)), "late": any(t["late"] for t in mine), "title": words.format(n=len(mine), all=n_all), "sub": ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else ""), "amount": f"{sum(float(t['amount'] or 0) for t in mine):.2f}" if any(t["amount"] for t in mine) else "", "go": go or mine[0].get("go") or "", "open": None, "action": "Show", "desks": [], "key": "grp" + words, "items": mine})
     rank = {"red": 0, "amber": 1, "blue": 2}
     return sorted([*out, *left], key=lambda t: (not t["late"], rank.get(t["tone"], 3)))

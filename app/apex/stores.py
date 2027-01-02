@@ -96,19 +96,9 @@ def save_request(con, user, f, rows):
         rid = con.execute(f"INSERT INTO requests ({', '.join(v)}) VALUES ({','.join('?' * len(v))})", tuple(v.values())).lastrowid  # noqa: S608 - fixed column names
         con.executemany(f"INSERT INTO request_lines (request_id, pos, {', '.join(lines[0])}) VALUES (?,?,{','.join('?' * len(lines[0]))})", [(rid, n, *x.values()) for n, x in enumerate(lines)])  # noqa: S608
         log(con, user, "request", rid, "Created", f"{len(lines)} {'line' if len(lines) == 1 else 'lines'}. {why}".strip())
-        if why:
-            for boss in _approvers(con, user, pid):
-                propose(con, user, boss, f"Approve request {v['number']}", today(), f"/requests/{rid}", v["number"])
-        else:
+        if not why:
             _hand_on(con, user, rid, v)
     return rid
-
-
-def _approvers(con, user, pid):
-    """The project's manager, or the Owner when the manager asked for it."""
-    boss = one(con, "projects", pid, "project")["manager_id"] if pid else None
-    u = con.execute("SELECT id FROM users WHERE active = 1 AND id = ? AND id <> ?", (boss or 0, user["id"])).fetchone() or con.execute("SELECT id FROM users WHERE active = 1 AND role IN ('Owner', 'Admin') AND id <> ? ORDER BY role <> 'Owner', id LIMIT 1", (user["id"],)).fetchone()
-    return [u["id"]] if u else []
 
 
 def _hand_on(con, user, rid, r):

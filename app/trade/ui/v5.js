@@ -284,7 +284,7 @@ async function v5Load() {
 }
 function v5Skeleton() {
   return `<div class="v5hello"><div><div class="v5sk" style="width:320px;height:30px"></div><div class="v5sk" style="width:240px;height:16px;margin-top:10px"></div></div></div>
-    <div class="v5grid"><div class="v5card"><div class="v5sk" style="height:260px"></div></div><div class="v5card"><div class="v5sk" style="height:200px"></div></div></div>`;
+    <div class="v5one"><div class="v5card"><div class="v5sk" style="height:260px"></div></div></div>`;
 }
 function v5Hello() {
   const h = new Date().getHours();

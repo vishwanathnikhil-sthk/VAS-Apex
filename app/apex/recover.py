@@ -4,7 +4,7 @@ import json
 from . import books, expense
 from .access import can
 from .db import Problem, log, next_number, now, today, tx
-from .presale import done, propose
+from .presale import done
 from .books import HQ
 from .sales import as_id, choice, day, one, same_rev, staff, text
 
@@ -184,18 +184,12 @@ def _bank(m):
 
 
 def ask_check(con, user, m, what):
-    """Asks for the check of a vendor, once."""
-    from . import process
+    """Asks for the check of a vendor, once. It waits on the desk and under Approvals of those who may decide it."""
     have = con.execute("SELECT * FROM vendor_checks WHERE master = ? AND what = ? AND status = 'Asked'", (m["id"], what)).fetchone()
     if have:
         con.execute("UPDATE vendor_checks SET bank = ? WHERE id = ?", (_bank(m), have["id"]))
         return have["id"]
     cid = con.execute("INSERT INTO vendor_checks (master, vendor, what, bank, status, by_id, at) VALUES (?,?,?,?,'Asked',?,?)", (m["id"], m.get("name") or "", what, _bank(m), user["id"], now())).lastrowid
-    who = process.owner(con, 11)
-    if who == user["id"]:
-        who = next((r["id"] for r in con.execute("SELECT id FROM users WHERE active = 1 AND role IN ('Owner', 'Admin') AND id <> ? ORDER BY role <> 'Owner', id", (user["id"],))), None)
-    if who:
-        propose(con, user, who, f"Check vendor {m.get('name')}: {what.lower()}"[:160], today(), "/vendor-checks", m.get("name") or "")
     return cid
 
 

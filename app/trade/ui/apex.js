@@ -202,15 +202,7 @@ v5Paint = function () {
   _v5Paint_ax();
   setTimeout(() => { const b = held && document.activeElement === document.body && document.querySelector('#v5home ' + held); if (b) b.focus(); }, 0);      // fresh figures do not take the keyboard away
   const d = V5.data, h = $('#v5home'); if (!d || !h) return;
-  const g = h.querySelector('.v5grid'); if (!g) return;
   mapPaint(); if (AXI.go) AXI.go();
-  if (d.strip && (d.money || []).length) g.insertAdjacentHTML('beforebegin', `<section class="axstrip" aria-label="Financial position">${d.money.map(m => `<button type="button" data-axgo="${esc(m.go)}"><span>${esc(m.name)}</span><b>${axRs(m.value)}</b></button>`).join('')}</section>`);
-  if ((d.lines || []).length) {
-    const top = Math.max(1, ...d.lines.flatMap(l => [l.quoted, l.orders, l.receive]));
-    const cell = (v, c) => `<td><span class="axbarv">${v ? axRs(v) : '<i>Nil</i>'}</span><span class="axbar ${c}" style="width:${v > 0 ? Math.max(2, v / top * 100).toFixed(1) : 0}%"></span></td>`;
-    h.querySelector('.v5desk').insertAdjacentHTML('beforeend', `<div class="axlines"><h2>Service lines</h2><table><thead><tr><th scope="col">Line</th><th scope="col">Quoted, open</th><th scope="col">Order book</th><th scope="col">Receivable</th></tr></thead><tbody>${d.lines.map(l => `<tr><th scope="row">${esc(l.name)}</th>${cell(l.quoted, 'q')}${cell(l.orders, 'o')}${cell(l.receive, 'r')}</tr>`).join('')}</tbody></table></div>`);
-  }
-  if ((d.jobs || []).length) h.querySelector('.v5col').insertAdjacentHTML('afterbegin', `<section class="v5card" aria-labelledby="axJobsH"><h2 id="axJobsH">Next handovers</h2><div class="axjobs keepcase">${d.jobs.slice(0, 5).map(j => `<button type="button" data-axgo="/projects/${+j.id}"><b>${esc(j.title)}</b><span>${dfmt(j.handover)}${j.late ? ` · <em>${j.late} day${j.late > 1 ? 's' : ''} late</em>` : ''}</span><i class="axprog"><i style="width:${+j.done}%"></i></i></button>`).join('')}</div></section>`);
 };
 $('#view-home').addEventListener('click', e => { const b = e.target.closest('[data-axgo]'); if (b) window.apexGo('apex:' + b.dataset.axgo); });
 /* a link that opened the window at a document: /app/#go=invoice:... */

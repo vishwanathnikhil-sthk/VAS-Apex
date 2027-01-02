@@ -321,9 +321,6 @@ def ask(con, user, bid, note):
         con.execute("UPDATE margin_calls SET status = 'Changed Since' WHERE boq_id = ? AND status = 'Asked'", (bid,))
         mid = con.execute("INSERT INTO margin_calls (boq_id, cost, sell, margin, mark, note, status, asked_by, asked_at) VALUES (?,?,?,?,?,?,'Asked',?,?)", (bid, int(r2(s["cost"]) * 100), int(r2(s["sell"]) * 100), f"{s['margin']:.2f}", s["mark"], text(note, "Note", 500), user["id"], now())).lastrowid
         log(con, user, "boq", bid, "Margin decision asked", f"{s['margin']:.2f}%")
-        boss = con.execute("SELECT id FROM users WHERE active = 1 AND role = 'Owner' ORDER BY id LIMIT 1").fetchone()
-        if boss and boss["id"] != user["id"]:
-            propose(con, user, boss["id"], f"Decide the margin: {b['title']}", today(), f"/pricing/{bid}", b["number"])
     return mid
 
 

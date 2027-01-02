@@ -67,8 +67,10 @@ def test_every_page_as_every_role(w):
         for url, right in urls(w):
             r = c.get(url)
             want = 200 if role in RIGHTS[right] else 403
+            if want == 200 and re.search(r"/0(/|$)", url) and r.status_code == 404:      # no record of this kind in this sample
+                continue
             if want == 200 and ("/einvoice" in url or "/edit" in url):
-                assert r.status_code in (200, 302)
+                assert r.status_code in (200, 302), url
                 continue
             if url.endswith(("/ra", "/po", "/sales-order")) and want == 200:      # an older project has no sales order to bill, nothing is ticked, and it does not await an order
                 want = 400

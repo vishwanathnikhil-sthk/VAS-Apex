@@ -165,7 +165,7 @@ def sub(con, user, f, docs):
     marks = {}
     for r in con.execute("SELECT bill, step, at FROM bill_steps"):
         marks.setdefault(r["bill"], {})[r["step"]] = r["at"]
-    amt = lambda xs: int(sum(to_dec(x.get("total") or 0) for x in xs) * 100)  # noqa: E731
+    amt = lambda xs: int(sum(to_dec((x.get("totals") or {}).get("grand_total") or 0) for x in xs) * 100)  # noqa: E731
     cert = [d for d in bills if "Certified" in marks.get(d["id"], {})]
     steps = [("Work orders", len(live), sum(r["value"] for r in live), "/work-orders"), ("Measured, not billed", sum(bool(r["to_bill"]) for r in rows), sum(r["to_bill"] for r in rows), "/subcontracting/bills"), ("Bills open", len(bills), amt(bills), "/subcontracting/bills"), ("Certified", len(cert), amt(cert), "/subcontracting/bills"), ("Payable", sum(bool(r["payable"]) for r in rows), sum(r["payable"] for r in rows), "/subcontractors"), ("Retention held", sum(bool(r["held"]) for r in rows), sum(r["held"] for r in rows), "/subcontractors")]
     need = []

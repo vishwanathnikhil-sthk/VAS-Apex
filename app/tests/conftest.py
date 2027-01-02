@@ -90,3 +90,12 @@ def w(tmp_path):
     x = World(tmp_path)
     yield x
     x.con.close()
+
+
+@pytest.fixture(autouse=True)
+def vendors_are_known(request, monkeypatch):
+    """The tests from before 2.0 issue POs to vendors they make up on the way. The check of a new vendor has its own tests in test_delivery, where it stays on."""
+    from apex import process
+    if request.module.__name__ not in ("test_delivery", "test_presale", "test_pages"):
+        real = process.on
+        monkeypatch.setattr(process, "on", lambda con, step: step != "vendor_check" and real(con, step))

@@ -8,27 +8,27 @@ const MAP_IC = {
 };
 /* node: where it stands (share of the panel's width and height), its page, and its links. The figures are filled in from the desk's data */
 const MAP_NODES = {
-  sales: { at: [.17, .21], name: 'Sales', go: 'register', links: [['Quotations', 'register'], ['Orders', 'orders'], ['Pre-Sales', 'leads']] },
-  projects: { at: [.5, .5], name: 'Projects', go: 'apex:/projects', links: [['All Projects', 'apex:/projects'], ['Timeline', 'apex:/timeline'], ['Team Tasks', 'apex:/team'], ['My Workspace', 'apex:/workspace']] },
-  purchase: { at: [.17, .79], name: 'Purchase', go: 'pos', links: [['Vendor POs', 'pos'], ['Goods Received', 'grns'], ['Vendor Bills', 'vbills']] },
-  billing: { at: [.83, .21], name: 'Billing', go: 'bills:invoice', links: [['Invoices', 'bills:invoice'], ['RA Bills', 'bills:ra_bill'], ['Receipts', 'bills:receipt']] },
-  insights: { at: [.83, .5], name: 'Insights', go: 'dashboard', links: [['Overview', 'dashboard'], ['Approvals', 'approvals']] },
-  accounts: { at: [.83, .79], name: 'Accounts', go: 'apex:/accounts', links: [['Financial Statements', 'apex:/accounts'], ['GST And TDS', 'apex:/accounts/gst'], ['Bank', 'apex:/accounts/bank']] },
+  sales: { at: [.17, .21], name: 'Sales', go: 'apex:/overview/sales', links: [['Leads', 'leads'], ['Opportunities', 'apex:/opportunities'], ['Quotations', 'register']] },
+  projects: { at: [.5, .5], name: 'Projects', go: 'apex:/overview/projects', links: [['All Projects', 'apex:/projects'], ['Line Status', 'apex:/lines'], ['Timeline', 'apex:/timeline']] },
+  purchase: { at: [.17, .79], name: 'Purchase', go: 'apex:/overview/purchase', links: [['Requests', 'apex:/requests'], ['Vendor POs', 'pos'], ['Deliveries', 'apex:/deliveries']] },
+  billing: { at: [.83, .21], name: 'Billing', go: 'apex:/overview/billing', links: [['Ready To Bill', 'apex:/ready'], ['Invoices', 'bills:invoice'], ['Collection', 'apex:/collections']] },
+  insights: { at: [.83, .5], name: 'Insights', go: 'apex:/overview/insights', links: [['Process KPIs', 'apex:/kpis'], ['Monthly Review', 'apex:/review']] },
+  accounts: { at: [.83, .79], name: 'Accounts', go: 'apex:/overview/accounts', links: [['Profit And Loss', 'apex:/accounts'], ['By Project', 'apex:/accounts/projects'], ['Bank', 'apex:/accounts/bank']] },
 };
 /* is this module busy for this service line? It decides which connections are lit */
 function mapBusy(d, line, m) {
   const l = (d.lines || []).find(x => x.line === line) || {}, a = (d.active || {})[line] || {};
   return !!{ sales: l.quoted || l.orders, projects: (a.projects || []).length, purchase: a.pay || a.pos, billing: l.receive || a.unbilled, accounts: a.revenue || a.margin, insights: a.revenue }[m];
 }
-/* the modules that carry no money stand at the foot, since this view has no sidebar */
-const MAP_MORE = [['Catalogue', 'masters:product', 'catalogue'], ['Letters', 'letters', 'office'], ['Settings', 'settings:company', 'settings']];
+/* the other modules stand at the foot, since this view has no sidebar */
+const MAP_MORE = [['Tasks', 'apex:/overview/tasks', 'tasks'], ['Design And Pricing', 'apex:/overview/pricing', 'pricing'], ['Subcontracting', 'apex:/overview/subcon', 'subcon'], ['Master Data', 'apex:/overview/master', 'catalogue'], ['Office', 'apex:/overview/office', 'office'], ['Settings', 'apex:/overview/settings', 'settings']];
 const MAP_LINES = ['in', 'it', 're', 'co'], MAP_Y = { in: .19, it: .42, re: .65, co: .88 };
 /* which module a task belongs to, for the red counts */
 const MAP_OF = { lead: 'sales', quote: 'sales', order: 'sales', delivery_challan: 'sales', mir: 'sales', vendor_po: 'purchase', vendor_bill: 'purchase', vendor_payment: 'purchase', invoice: 'billing', ra_bill: 'billing', proforma: 'billing', credit_note: 'billing', receipt: 'billing' };
 function mapModule(t) {
   if (t.open) return MAP_OF[t.open.kind] || '';
-  const go = String(t.go || ''), w = go.startsWith('apex:') ? { m: /^apex:\/(projects|tasks|extra|team|timeline)/.test(go) ? 'projects' : /^apex:\/(accounts|cash|money)/.test(go) ? 'accounts' : '' } : Object.entries(V5_TREE).map(([m, gs]) => ({ m, on: gs.some(g => g[2].includes(go)) })).find(x => x.on);
-  return w ? w.m : '';
+  const go = String(t.go || '').split('#')[0], path = go.split('?')[0], on = ([, , pages]) => pages.some(p => p === go || path.startsWith(p.split('?')[0] + '/') || path === p), hit = Object.entries(V5_TREE).find(([, gs]) => gs.some(on));
+  return hit ? { pricing: 'sales', subcon: 'projects' }[hit[0]] || hit[0] : '';
 }
 const mapWide = () => innerWidth >= 1120 && innerHeight >= 640;
 /* each person's own choice is kept on this PC. Before the first choice, a small window gets the list */
@@ -64,7 +64,7 @@ function mapPaint() {
   if (MAP.uid !== me().id) { MAP.uid = me().id; MAP.pick = ''; }
   const one = MAP.pick && (d.active || {})[MAP.pick], live = one ? one.projects.length : d.live || 0;
   const facts = mapFacts(d), jobs = (d.jobs || []).filter(j => !one || one.projects.includes(j.id)), next = jobs[0], done = jobs.length ? Math.round(jobs.reduce((a, j) => a + +j.done, 0) / jobs.length) : 0, count = {};
-  d.tasks.forEach(t => { const m = mapModule(t); if (m) count[m] = (count[m] || 0) + 1; });
+  d.tasks.flatMap(t => t.items || [t]).forEach(t => { const m = mapModule(t); if (m) count[m] = (count[m] || 0) + 1; });
   const badge = k => count[k] && !one ? `<em class="axn" title="${count[k]} pending">${count[k]}<span class="v5vh"> pending</span></em>` : '';
   const links = n => n.links.filter(l => canTab(l[1])).slice(0, 3).map(l => `<li><button type="button" data-mapgo="${esc(l[1])}">${esc(l[0])}</button></li>`).join('');
   const lines = all;
@@ -76,8 +76,8 @@ function mapPaint() {
     return `<section class="axnode" data-node="${k}" ${at}><button type="button" class="axhead" data-mapgo="${esc(go)}"><span class="axtile">${v5ic(k)}</span><span class="axname">${esc(n.name)}${badge(k)}</span></button><div class="axfacts keepcase">${facts[k].filter(Boolean).map(f => `<p>${f}</p>`).join('')}</div><ul>${links(n)}</ul></section>`;
   };
   const line = l => `<button type="button" class="axline" data-node="${l.line}" data-pick="${l.line}" aria-pressed="${MAP.pick === l.line}" title="Show only ${esc(l.name)}" style="top:${MAP_Y[l.line] * 100}%"><span class="axtile"><svg viewBox="0 0 24 24" aria-hidden="true">${MAP_IC[l.line]}</svg></span><span><b>${esc(l.name)}</b>${l.none ? '' : `<span><strong>${l.orders ? axRs(l.orders) : 'Nil'}</strong> order book</span><span>${l.quoted ? axRs(l.quoted) : 'Nil'} quoted</span>`}</span></button>`;
-  const wait = d.tasks.slice(0, 4).map((t, i) => `<button type="button" class="axwait keepcase t-${esc(t.tone)}" data-i="${i}" title="${esc(t.title)}"><i aria-hidden="true"></i><span class="v5vh">${esc(V5_TONE[t.tone] || '')}: </span><span class="keepcase">${esc(t.title)}</span></button>`).join('');
-  const rest = d.tasks.length + (d.more || 0) - Math.min(4, d.tasks.length);
+  const wait = d.tasks.slice(0, 3).map((t, i) => `<button type="button" class="axwait keepcase t-${esc(t.tone)}" data-i="${i}" title="${esc(t.title)}"><i aria-hidden="true"></i><span class="v5vh">${esc(V5_TONE[t.tone] || '')}: </span><span class="keepcase">${esc(t.title)}</span></button>`).join('');
+  const rest = d.tasks.length - Math.min(3, d.tasks.length);
   h.insertAdjacentHTML('beforeend', `<div class="axmap"><div class="axstage" id="axStage"><div class="axpanel left" aria-hidden="true"></div><div class="axpanel right" aria-hidden="true"></div><canvas aria-hidden="true"></canvas>
     <section class="axside left" aria-labelledby="axLinesH"><h2 id="axLinesH" class="axph">Service Lines</h2>${lines.map(line).join('')}</section>
     <section class="axside right" aria-labelledby="axModsH"><h2 id="axModsH" class="axph">${one ? esc(all.find(x => x.line === MAP.pick).name) : 'All Modules'}</h2>${one ? '<button type="button" class="axall" data-pick="">Show All Lines</button>' : ''}${Object.entries(MAP_NODES).map(node).join('')}</section></div>

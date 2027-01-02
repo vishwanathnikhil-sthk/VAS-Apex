@@ -167,20 +167,26 @@ def profit(con, p):
             grp[g] = grp.get(g, 0) + sum(by.values())
     days, people = site.cost_of_days(con, p["id"])
     subs = sum(v for o, v in buy.unbilled(con, p["id"]).items() if con.execute("SELECT kind FROM pos WHERE id = ?", (o,)).fetchone()[0] == "Work")
-    back = con.execute("SELECT COALESCE(SUM(amount), 0) FROM recoveries WHERE project_id = ? AND status = 'To Recover'", (p["id"],)).fetchone()[0]
+    back = _to_recover(con, p["id"])
     cost = m["spent"] + people - back
     likely = max(cost + m["to_come"], m["budget"])
     return {**m, "groups": grp, "days": days, "people": people, "sub_to_come": subs, "mat_to_come": m["to_come"] - subs, "back": back, "cost": cost, "likely_all": likely, "now": m["done"] - cost, "at_end": m["order"] - likely, "decided": m["order"] - m["budget"]}
 
 
+def _to_recover(con, pid):
+    return con.execute("SELECT COALESCE(SUM(amount), 0) FROM recoveries WHERE project_id = ? AND status = 'To Recover'", (pid,)).fetchone()[0]
+
+
 def low(con, p):
     """Whether a project is below its decided margin by more than the limit in Settings: (points, rupees) or None."""
+    from . import books, buy
     from .db import get_setting
-    m, s = profit(con, p), get_setting(con, "margin")
-    if not m["order"] or not m["budget"]:
+    order, budget = p["value"] + p["extra_value"], p["budget"] + p["extra_budget"]
+    if not order or not budget:
         return None
-    gap = m["decided"] - m["at_end"]
-    pts = gap * 100 / m["order"]
+    s = get_setting(con, "margin")
+    gap = books.project_money(con, p["id"], assets=p["kind"] == "Internal")[0] + site.cost_of_days(con, p["id"])[1] - _to_recover(con, p["id"]) + buy.still_to_bill(con, p["id"]) - budget     # as in profit(), without the parts that are not needed
+    pts = gap * 100 / order
     return (round(pts, 1), gap) if gap > 0 and (pts >= float(s["points"]) or gap >= int(float(s["value"]) * 100)) else None
 
 

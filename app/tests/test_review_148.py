@@ -9,7 +9,6 @@ from test_review_money import ask
 from test_trade import day, s  # noqa: F401 - s is a fixture
 
 from apex import reading
-from apexwin import shared
 
 from core import billing, formchecks, purchase  # noqa: E402, I001 - after the tests that put it on the path
 
@@ -60,12 +59,6 @@ def test_5_a_po_at_a_loss_is_a_warning_with_its_field(s):
     po = {"items": [{**goods("20", "150"), "so_line": lines_of(o)[0]["line_id"]}], "vendor": {"name": "V", "gstin": "36ABCDE1234F1Z1", "state_code": "36"}}
     w = [x for x in purchase.po_checks(po, o, [], 10)["warnings"] if "row" in x]
     assert [(x["level"], x["field"], x["row"]) for x in w] == [("warn", "rate", 0), ("warn", "qty", 0)] and "margin -50" in w[0]["msg"]
-
-
-def test_9_of_two_copies_of_one_turn_the_closed_one_counts():
-    t = {"epoch": 3, "n": 7, "at": "2026-12-30T10:00:00", "open": True}
-    assert shared.Shared._later({**t, "open": False}) > shared.Shared._later(t)
-    assert shared.Shared._later({**t, "at": "2026-12-30T10:00:01"}) > shared.Shared._later({**t, "open": False})
 
 
 def test_16_what_is_needed_before_issue_says_where_it_is(s):

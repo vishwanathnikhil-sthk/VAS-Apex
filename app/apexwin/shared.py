@@ -30,7 +30,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from apex import TEST, __version__, backup, db, files, lockbox, sync
+from apex import TEST, __version__, backup, db, files, lockbox, mend, sync
 from apex.db import Problem
 
 LOG = logging.getLogger("apex.shared")
@@ -313,7 +313,7 @@ class Shared:
                 if "users" in got["tables"]:
                     app.config["TRADE"].write_people()
                 if got["contested"]:
-                    app.config["BRIDGE"].mend(got["contested"], self.engine.no)
+                    mend.mend(app.config["BRIDGE"], got["contested"], self.engine.no)
             self.after = after
             app.config.update(SHARED=self, TURN=self.status)
 

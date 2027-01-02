@@ -1,6 +1,7 @@
 """The sidebar: twelve modules in the order of a job, and the pages in each (X1). The one place where a page is put on the menu; the window reads the same list (script below).
 
 A page: (name, address, right, addresses it covers, other words that find it). An address that begins with page: is a page of the modules that came from Compass."""
+import functools
 import json
 import re
 
@@ -59,8 +60,8 @@ MODULES = [
         ("Controls And Audit", "page:settings:controls", "settings.edit", (), ""), ("Backups And Error Log", "/system", "system.view", ("system",), "restore")])]),
 ]
 _BILLS = ["/ready", "page:bills:proforma", "page:bills:invoice", "page:bills:ra_bill", "page:bills:receipt", "/collections", "page:#rep:receivables"]
-_OWNER = ["/workspace", "/approvals", "page:leads", "/opportunities", "page:register", "page:orders", "/designs", "/boqs", "/pricing", "/projects", "/lines", "/expenses", "/requests", "/rfqs", "page:pos", "/stores", "/subcontractors", "/subcontracting/bills", *_BILLS, "page:vbills", "page:vpays", "/accounts", "/accounts/projects", "/accounts/sheet", "/cash",
-          "/kpis", "/exceptions", "/review", "page:dashboard", "page:masters:customer", "page:masters:vendor", "page:letters", "page:settings:company", "/process-owners"]
+_OWNER = ["/workspace", "/approvals", "page:leads", "/opportunities", "page:register", "page:orders", "/boqs", "/pricing", "/projects", "/lines", "/expenses", "/requests", "page:pos", "/stores", "/subcontracting/bills",
+          "/ready", "page:bills:invoice", "page:bills:receipt", "/collections", "page:vbills", "/accounts", "/accounts/projects", "/kpis", "/review", "page:masters:customer", "page:masters:vendor", "page:letters"]
 DAILY = {  # the pages each role uses day to day. The Overview of a module shows with them; Show All Pages adds the rest, and the search finds every page
     "Owner": _OWNER,
     "Admin": [*_OWNER, "/users", "/pcs", "/system", "page:settings:modules"],
@@ -73,6 +74,7 @@ DAILY = {  # the pages each role uses day to day. The Overview of a module shows
 }
 
 
+@functools.lru_cache(maxsize=2048)
 def where(path, key=None):
     """(module key, group name, page name) that an address belongs to. The longer match wins, so a ledger is under Trial Balance."""
     path, best = (key or path).split("?")[0].strip("/"), (None, None, None, -1)
