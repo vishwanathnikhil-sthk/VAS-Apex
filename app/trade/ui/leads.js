@@ -145,7 +145,7 @@ async function leadDialog(d, tab = 'details') {
   LD.d = { contacts: [], checks: [], ...d }; LD.tab = tab;
   const edit = can('quote', 'E'), btns = [{ label: 'Close', value: null }];
   if (edit && d.id && !(d.quote_ids || []).length) btns.push({ label: 'Delete', cls: 'ghost danger', value: () => ({ act: 'del', d: ldRead() }) });
-  if (edit && d.id && !LD.data.closed.includes(d.stage)) btns.push({ label: 'Create Quotation', value: () => ({ act: 'quote', d: ldRead() }) });
+  if (edit && d.id && !LD.data.closed.includes(d.stage)) btns.push({ label: 'Create Opportunity', value: () => ({ act: 'opp', d: ldRead() }) }, { label: 'Create Quotation', value: () => ({ act: 'quote', d: ldRead() }) });
   if (d.id) btns.push({ label: 'Assign Task', value: () => ({ act: 'task' }) });
   if (edit) btns.push({ label: 'Save', cls: 'primary', value: () => ({ act: 'save', d: ldRead() }) });
   const answer = dialog(d.doc_no ? `Lead ${d.doc_no}` : 'New lead', '', btns, { wide: true }); ldPaint();
@@ -156,6 +156,7 @@ async function leadDialog(d, tab = 'details') {
   if (res.act === 'del') { if (!await confirmDlg('Delete lead', `Delete lead <b>${esc(LD.d.company)}</b>?`, 'Delete', 'danger')) return leadDialog(res.d, LD.tab); const r = await api('delete_lead', d.id); if (!r.ok) return toast(r.error, true); return loadLeads(); }
   const r = await api('save_lead', res.d, res.d.version ?? null);
   if (!r.ok) { toast(r.error, true, 7000); return leadDialog(res.d, LD.tab); }
+  if (res.act === 'opp') return goPage('apex:/opportunities/new?lead=' + encodeURIComponent(r.data.id));
   if (res.act === 'quote') {
     const q = await api('lead_to_quote', r.data.id, ''); if (!q.ok) { toast(q.error, true, 7000); return loadLeads(); }      // the lead itself was saved
     toast(`Quotation ${q.data.quote_no} started from the lead`); return openAny('quote', q.data.quote_id);

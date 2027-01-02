@@ -661,7 +661,7 @@ const HELP = [
   { k: 'statuses', t: 'Statuses and approvals', area: null, body: `
     <p>Every document has one status, and the status menu offers only the next steps. Point at any status chip to see what it means, or open the full list from a register's status filter.</p>
     <h4>Approval rules</h4><ul><li>Quotations below the minimum margin ({{margin}}), or any line sold below cost</li><li>Sales orders from {{so}}</li><li>Vendor POs from {{po}}, or leaving less than {{po_margin}} margin</li><li>Every credit note</li><li>Vendor bills that do not match their PO and delivery</li><li>Payments to vendors from {{vpay}}</li></ul>
-    <p>Approvers see what waits for them on Home, in My Workspace and in Insights › Approvals. No user can approve their own document. Changing the amounts after approval requires fresh approval. Admin sets the limits in Settings › Rules &amp; Limits.</p>` },
+    <p>Approvers see what waits for them on Home, and in Tasks › Approvals. No user can approve their own document. Changing the amounts after approval requires fresh approval. Admin sets the limits in Settings › Rules &amp; Limits.</p>` },
   { k: 'issue', t: 'Issuing a bill', area: 'invoice', body: `
     <p>Tax invoices, RA bills and credit notes start as drafts with no number. <b>Issue</b> checks the bill, gives it the next number, posts it to the accounts under its service line, and locks it. Later corrections require a credit note.</p>
     <p>Customer receipts, vendor bills booked and payments to vendors are also posted to the accounts automatically. <b>Accounts</b> shows every entry with a link back to its document. <b>Bills Pending Issue</b> (Billing &amp; Collections › Collections) lists the drafts pending issue.</p>` },

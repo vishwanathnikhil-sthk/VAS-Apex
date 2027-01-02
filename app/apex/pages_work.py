@@ -655,7 +655,11 @@ def add(app):  # noqa: C901 - one flat list of routes
         if kind in ("site_day", "snag"):
             r = con().execute(f"SELECT project_id FROM {files.KINDS[kind]} WHERE id = ?", (rid,)).fetchone()  # noqa: S608 - a fixed name
             return url_for("project_site", rid=r[0]) if r else "/"
-        return {"work": f"/workspace/{rid}", "task": f"/tasks/{rid}", "project": f"/projects/{rid}", "customer_order": f"/projects/{rid}/order", "change": f"/extra/{rid}", "po": f"/orders/{rid}", "vbill": f"/vendor-bills/{rid}", "expense": f"/expenses/{rid}", "money": f"/money/{rid}"}.get(kind, "/")
+        up = {"deliverable": ("design_id", "/designs/{}"), "offer": ("rfq_id", "/rfqs/{}"), "handover": ("project_id", "/projects/{}/papers"), "test": ("project_id", "/projects/{}/tests")}.get(kind)
+        if up:
+            r = con().execute(f"SELECT {up[0]} FROM {files.KINDS[kind]} WHERE id = ?", (rid,)).fetchone()  # noqa: S608 - fixed names
+            return up[1].format(r[0]) if r else "/"
+        return {"opp": f"/opportunities/{rid}", "design": f"/designs/{rid}", "boq": f"/boqs/{rid}", "recovery": "/subcontracting/recoveries", "work": f"/workspace/{rid}", "task": f"/tasks/{rid}", "project": f"/projects/{rid}", "customer_order": f"/projects/{rid}/order", "change": f"/extra/{rid}", "po": f"/orders/{rid}", "vbill": f"/vendor-bills/{rid}", "expense": f"/expenses/{rid}", "money": f"/money/{rid}"}.get(kind, "/")
 
     def own_expense(rid):
         x = sales.one(con(), "expenses", rid, "expense")

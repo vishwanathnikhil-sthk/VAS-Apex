@@ -92,13 +92,18 @@ def address(p):
     return "/app/#go=" + p[1].replace("#", "%23") if p[1].startswith("page:") else p[1]
 
 
+def _shows(user, p):
+    """Who works with Vendor POs has that page, so Receive Material is for the others, at the site."""
+    return can(user, p[2]) and not (p[1] == "/orders" and can(user, "buy.view"))
+
+
 def tree(user, path, key=None):
     """Only what this person may open, with the place they are in marked."""
     at, out = where(path, key), []
     for k, name, subs in MODULES:
         shown = []
         for sub, pages in subs:
-            pages = [{"name": p[0], "url": address(p), "on": at == (k, sub, p[0])} for p in pages if can(user, p[2])]
+            pages = [{"name": p[0], "url": address(p), "on": at == (k, sub, p[0])} for p in pages if _shows(user, p)]
             if pages:
                 shown.append({"name": sub or name, "pages": pages, "on": at[:2] == (k, sub)})
         if shown and not (len(shown) == 1 and len(shown[0]["pages"]) == 1):      # an Overview alone is no module for this person
@@ -122,7 +127,7 @@ def may(user, url):
 def own(user):
     """Addresses of Apex's own pages that this person may open, for the window's sidebar. An Overview counts only when something else of its module is theirs."""
     mine = {x["key"] for x in tree(user, "/")}
-    return [p[1] for k, _n, subs in MODULES if k in mine for _s, pages in subs for p in pages if not p[1].startswith("page:") and can(user, p[2])]
+    return [p[1] for k, _n, subs in MODULES if k in mine for _s, pages in subs for p in pages if not p[1].startswith("page:") and _shows(user, p)]
 
 
 def _tab(a):

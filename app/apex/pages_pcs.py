@@ -55,7 +55,7 @@ def add(app):
     def both():
         """What two PCs did at the same time, for a person to put right."""
         c = con()
-        where = {"projects": "/projects/", "invoices": "/invoices/", "vbills": "/vendor-bills/", "expenses": "/expenses/"}
+        where = {"projects": "/projects/", "invoices": "/invoices/", "vbills": "/vendor-bills/", "expenses": "/expenses/", "stores": "/stores?store="}
         rows = [(what, words, where[t] + str(rid) if t in where else "") for what, words, t, rid in sync.issues(c)]
         aside = []
         for r in c.execute("SELECT * FROM set_aside WHERE done_at = '' ORDER BY at DESC LIMIT 100"):

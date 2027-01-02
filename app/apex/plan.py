@@ -656,6 +656,8 @@ def end_project(con, user, pid, f):
             if stop:
                 raise Problem("Not yet. " + ". ".join(stop) + ".")
             why = text(f.get("reason"), "Certificate or note", 300, need=to == "Handed Over")
+            if to == "Handed Over" and p["kind"] == "Order" and not con.execute("SELECT 1 FROM papers WHERE project_id = ? AND kind = 'Handover'", (pid,)).fetchone():
+                why = f"Without a handover record. {why}"
         else:
             stop = before_close(con, p) if to == "Cancelled" else []
             if stop:

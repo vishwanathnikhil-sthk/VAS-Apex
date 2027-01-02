@@ -408,6 +408,7 @@ def issues(con):
     """What two PCs did twice, as it stands now: [(what, words, table, record)]. It is looked up afresh, so it goes by itself when a person has put it right."""
     from core.storage import LAYOUT
     from .books import CUSTOMERS, PAYABLES, inr
+    from .rules.calc import to_dec
     out = []
     for f in NUMBERED_PAPERS:
         for r in con.execute("SELECT no, COUNT(*) n, MAX(path) path FROM (SELECT COALESCE(json_extract(data, '$.doc_no'), json_extract(data, '$.quote_no')) no, path FROM docs WHERE folder = ? AND COALESCE(json_extract(data, '$.status'), '') NOT IN ('Cancelled', 'Revised')) "
@@ -421,6 +422,12 @@ def issues(con):
         accounts = (CUSTOMERS,) if kind == "invoice" else PAYABLES
         for r in con.execute(f"SELECT d.id, d.number, SUM(l.amount) v FROM entry_lines l JOIN {t} d ON d.id = l.doc_id WHERE l.doc_kind = ? AND l.account IN ({','.join(map(str, accounts))}) GROUP BY d.id HAVING SUM(l.amount) * ? < 0", (kind, sign)).fetchall():      # noqa: S608 - fixed words
             out.append(("Settled twice", f"{r['number']} is settled for {inr(abs(r['v']))} more than its amount. The same payment may have been entered on two PCs. Cancel the later one.", t, r["id"]))
+    used = {}
+    for r in con.execute("SELECT lot_id, qty FROM lot_uses").fetchall():
+        used[r["lot_id"]] = used.get(r["lot_id"], 0) + to_dec(r["qty"])
+    for r in con.execute("SELECT id, store_id, descr, unit, qty FROM lots").fetchall() if used else []:
+        if (more := used.get(r["id"], 0) - to_dec(r["qty"])) > 0:
+            out.append(("Stock issued twice", f"{more:f} {r['unit']} more of {r['descr'][:80]} was issued than the store had. Count the stock, and correct it under Stores.", "stores", r["store_id"]))
     return out
 
 

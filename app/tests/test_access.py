@@ -74,7 +74,7 @@ def test_every_page_as_every_role(w):
                 continue
             if url.endswith(("/ra", "/po", "/sales-order")) and want == 200:      # an older project has no sales order to bill, nothing is ticked, and it does not await an order
                 want = 400
-            if url.endswith(("/measure", "/ra-bill")) and want == 200:             # an order from before 0.4 has no work order to open
+            if url.endswith(("/measure", "/ra-bill", "/<kind>")) and want == 200:             # an order from before 0.4 has no work order to open
                 want = 400
             if re.search(r"/expenses/\d", url) and role == "Site Engineer":       # an expense of another employee
                 want = 404

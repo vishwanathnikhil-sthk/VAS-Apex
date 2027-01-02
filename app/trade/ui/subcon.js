@@ -20,6 +20,7 @@ function paintWorkOrder() {
   $('#p_work_type').disabled = $('#p_retention_pct').readOnly = (q.status || 'Draft') !== 'Draft';
   $('#p_retention_pct').value = q.retention_pct ?? '';
   $('#poRetention').classList.toggle('hidden', !w);
+  $('#poPurpose').classList.toggle('hidden', w || !!q.so_id);      // the order says what it is for
   $('#edKind').textContent = w ? 'WORK ORDER' : 'PURCHASE ORDER';
   $('#edCardTitle').textContent = w ? 'Work order' : 'Purchase order';
   $('#partyLabel').textContent = w ? 'Subcontractor' : 'Vendor';

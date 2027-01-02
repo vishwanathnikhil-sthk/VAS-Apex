@@ -372,7 +372,7 @@ def audit(store, user, action, area="", ref="", detail=""):
         d = audit_dir(store)
         os.makedirs(d, exist_ok=True)
         uid = str((user or {}).get("id") or "unknown")
-        p = os.path.join(d, f"{_audit_name(uid)}-{datetime.now():%Y-%m}.jsonl")
+        p = os.path.join(d, f"{_audit_name(uid)}~{hashlib.sha256(pc_id().encode()).hexdigest()[:6]}-{datetime.now():%Y-%m}.jsonl")      # one file for each PC, so that two PCs never write one
         line = {"t": datetime.now().isoformat(timespec="seconds"), "user": uid, "name": (user or {}).get("name", ""),
                 "action": action, "area": area, "ref": str(ref or "")[:120], "detail": str(detail or "")[:300],
                 "pc": pc_id()}
@@ -391,7 +391,7 @@ def read_audit(store, since="", until="", uid="", limit=2000):
     for fn in os.listdir(d):
         if not fn.endswith(".jsonl"):
             continue
-        if uid and fn[:-14] != _audit_name(uid):              # user-2026-07.jsonl is not of user-2
+        if uid and fn[:-14].split("~")[0] != _audit_name(uid):              # user-2026-07.jsonl is not of user-2
             continue
         ym = fn[-13:-6]                                   # YYYY-MM
         if since and ym < since[:7]:

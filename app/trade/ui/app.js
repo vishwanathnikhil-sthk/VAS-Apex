@@ -527,7 +527,7 @@ const F = {  // field id -> [getter path]
   // vendor PO fields
   p_status: 'status', p_acceptance_date: 'acceptance_date', p_vendor_ref_no: 'vendor_ref_no', p_vendor_ref_date: 'vendor_ref_date',
   p_delivery_date: 'delivery_date', p_deliver_to: 'deliver_to', p_deliver_state: 'deliver_state', p_delivery_terms: 'delivery_terms',
-  p_payment_terms: 'payment_terms', p_penalty: 'penalty',
+  p_payment_terms: 'payment_terms', p_penalty: 'penalty', p_purpose: 'purpose',
   // billing (proforma, tax invoice, credit note)
   b_valid_until: 'valid_until', b_adv_mode: 'adv_mode', b_adv_value: 'adv_value', b_pay_days: 'pay_days', b_due_date: 'due_date',
   b_reverse_charge: 'reverse_charge', b_cust_po_no: 'cust_po_no', b_cust_po_date: 'cust_po_date', b_dc_refs: 'dc_refs', b_eway_bill: 'eway_bill',

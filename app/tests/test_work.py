@@ -190,7 +190,7 @@ def test_pages_forms_and_the_home_list(w):
     r = w.post(owner, "/workspace/new", {"title": "Bring the \"level\" <b>", "due": ahead(1), "owner_id": [str(w.u("site")["id"])], "priority": "High", "ref": "/projects/3", "ref_name": "Lab"})
     assert r.status_code in (200, 302)
     t = c.get("/workspace").text
-    assert "Bring the &#34;level&#34; &lt;b&gt;" in t and "Assigned by" in t and "My Workspace" in t
+    assert "Bring the &#34;level&#34; &lt;b&gt;" in t and "Assigned by" in t and "My Tasks" in t
     assert any(x["act"] == "Accept" and not x["desks"] for x in desk.needs(w.con, w.u("site")))
     for u in ("/workspace?view=assigned", "/workspace?view=informed", "/workspace?view=completed", "/workspace?view=kpis", "/workspace/recurring", "/workspace/recurring/new", "/workspace/templates", "/workspace/new?ref=javascript:1&ref_name=x"):
         r = c.get(u)

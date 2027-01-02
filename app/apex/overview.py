@@ -57,6 +57,8 @@ def tasks(con, user, f, docs):
             need.append((LATE, f"{r['title']}: {'not accepted' if r['status'] == 'Assigned' else 'not verified'} for {n} days", r["name"], f"/workspace/{r['id']}"))
     for r in con.execute("SELECT w.id, w.title, w.due, u.name FROM work w JOIN users u ON u.id = w.owner_id WHERE w.status IN ('Assigned', 'In Progress', 'On Hold') AND w.due < ? AND (? IS NULL OR w.owner_id = ?) ORDER BY w.due LIMIT 3", (t, who, who)):
         need.append((LATE, r["title"], f"{r['name']}, due {show_date(r['due'])}", f"/workspace/{r['id']}"))
+    for r in con.execute(f"SELECT t.id, t.title, t.finish, u.name, j.title job FROM tasks t JOIN projects j ON j.id = t.project_id LEFT JOIN users u ON u.id = t.owner_id WHERE {p} AND t.finish < ? ORDER BY t.finish LIMIT 3", (who, who, t)):  # noqa: S608
+        need.append((LATE, r["title"], f"{r['name'] or 'No owner'}, {r['job']}, due {show_date(r['finish'])}", f"/tasks/{r['id']}"))
     return steps, need, [("Assign Task", "/workspace/new", "home"), ("New Follow-Up", "/workspace/new?kind=Follow-Up", "home")]
 
 
@@ -71,6 +73,8 @@ def sales(con, user, f, docs):
     won = _n(con, f"SELECT COUNT(*), SUM(value) FROM opps WHERE stage = 'Won' AND substr(closed_at, 1, 10) BETWEEN ? AND ?{q}", f.a, f.b, *a)  # noqa: S608
     steps = [("Leads", len(new), val(new), "page:leads"), ("Qualified", len(good), val(good), "page:leads"), ("Opportunities", *opp(("Open", "In Design", "Pricing")), "/opportunities"), ("Quoted", *opp(("Quoted",)), "/opportunities?s=Quoted"), ("Negotiation", *opp(("Negotiation",)), "/opportunities?s=Negotiation"), ("Won", *won, "/opportunities?s=Won")]
     need, t = [], db.today()
+    for d in sorted((d for d in ls if d.get("next_date") and d["next_date"] < t), key=lambda d: d["next_date"])[:3]:
+        need.append((LATE, f"{d.get('next_action') or 'Follow up'}: {d.get('company')}", f"Lead {d.get('doc_no')}, was due {show_date(d['next_date'])}", f"/app/#lead:{d['id']}"))
     for o in con.execute(f"SELECT * FROM opps WHERE stage IN ('Open', 'In Design', 'Pricing', 'Quoted', 'Negotiation') AND next_on <> '' AND next_on < ?{q} ORDER BY next_on LIMIT 3", (t, *a)):  # noqa: S608
         need.append((LATE, f"{o['next_what'] or 'Follow up'}: {o['title']}", f"{o['customer']}, was due {show_date(o['next_on'])}", f"/opportunities/{o['id']}"))
     lim = process.clock(con, "lead")

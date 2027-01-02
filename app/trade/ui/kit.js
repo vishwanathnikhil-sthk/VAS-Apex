@@ -60,7 +60,7 @@ function iconize(root) {
    name"); page titles, card headings, report names, navigation and data (statuses, names) keep their own case.
    Only the label's own text is changed - never what someone typed or a value from the main PC. */
 const KEEPCASE = new Set(['Apex', 'Excel', 'Word', 'Windows', 'OneDrive', 'Google', 'VijethaArc', 'Synergies', 'India', 'Indian',
-  'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'Admin', 'Approver', 'Viewer', 'Roboto', 'Make', 'Model'].map(w => w.toLowerCase()));
+  'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'Admin', 'Approver', 'Viewer', 'Roboto', 'Tally', 'Make', 'Model'].map(w => w.toLowerCase()));
 const PROPER_FORM = { make: 'make', model: 'model' };
 function sentence(t, first) {
   return t.replace(/[A-Za-z][A-Za-z'’]*/g, (w, i) => {
