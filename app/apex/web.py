@@ -16,7 +16,7 @@ from flask import Flask, Response, abort, flash, g, jsonify, redirect, render_te
 from werkzeug.exceptions import HTTPException
 from werkzeug.routing import IntegerConverter
 
-from . import __version__, access, backup, bill, bridge, buy, db, desk, expense, files, link, menu, plan, printing, sales, sync, work
+from . import __version__, access, backup, bridge, db, desk, files, link, menu, plan, printing, sales, sync
 from .access import can
 from .db import Conflict, Missing, Problem
 from .rules import pricing
@@ -28,7 +28,6 @@ LOG = logging.getLogger("apex.web")
 PER_PAGE = 50
 CSP = "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'"
 OWN_BAR = "ApexWindow"           # the Apex program says so when the page must draw its own title bar buttons
-MEANINGS = sales.MEANINGS + plan.MEANINGS + buy.MEANINGS + bill.MEANINGS + expense.MEANINGS + work.MEANINGS
 
 
 def create_app(data_dir, testing=False):
@@ -45,17 +44,8 @@ def create_app(data_dir, testing=False):
     _filters(app)
     _guards(app)
     _pages(app)
-    from . import pages_money, pages_over, pages_pcs, pages_presale, pages_ready, pages_site, pages_stock, pages_subcon, pages_tax, pages_team, pages_trade, pages_work
-    pages_work.add(app)
-    pages_team.add(app)
-    pages_money.add(app)
-    pages_pcs.add(app), pages_tax.add(app), pages_subcon.add(app)
-    pages_trade.add(app)
-    pages_presale.add(app)
-    pages_stock.add(app)
-    pages_site.add(app)
-    pages_ready.add(app)
-    pages_over.add(app)
+    from . import pages
+    pages.add(app)
     return app
 
 
@@ -91,7 +81,7 @@ def _filters(app):
     f["zip"] = lambda a, b: zip(a, b, strict=False)
     f["official"] = official
     f["slug"] = lambda s: s.lower().replace(" ", "-")
-    app.jinja_env.globals.update(can=can, version=__version__, LINES=LINES, STATES=STATES, meanings={(k, s): m for k, s, m in MEANINGS}, today=db.today)
+    app.jinja_env.globals.update(can=can, version=__version__, LINES=LINES, STATES=STATES, today=db.today)
 
 
 def con():
@@ -416,11 +406,6 @@ def _pages(app):  # noqa: C901 - one flat list of routes
                 if can(g.user, right):
                     out += [{"kind": kind, "a": r["a"], "b": r["b"], "s": r["s"], "url": url_for(ep, rid=r["id"])} for r in con().execute(sql, {"k": k})]
         return render_template("search.html", q=q, rows=out)
-
-    @app.get("/help")
-    @need("home")
-    def help():
-        return render_template("help.html", duties=db.get_setting(con(), "duties"), rows=MEANINGS, roles=access.ROLE_NOTES, limits=g.limits)
 
     # ---------------- customers
     @app.get("/customers")

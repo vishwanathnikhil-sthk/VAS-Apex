@@ -1,6 +1,6 @@
-# Data layout, version 14
+# Data layout, version 16
 
-Everything is in one SQLite file, `apex.db`, an open format that many free tools can read. On Windows it is in `%LOCALAPPDATA%\VijethaArc\Apex`. Photos and papers are in the `files` folder beside it. Quotations, orders, purchases, bills and payments are JSON files in the `business` folder, one file each, with their PDFs and attachments beside them. The rows with an `ext` value here are copies made from those files. `secret.key` signs the sign-in cookies.
+Everything is in one SQLite file, `apex.db`, an open format that many free tools can read. On Windows it is in `%LOCALAPPDATA%\VijethaArc\Apex`. Photos and papers are in the `files` folder beside it. Quotations, orders, purchases, bills and payments are JSON in the table `docs`, one row for each document. The rows with an `ext` value here are copies made from those files. `secret.key` signs the sign-in cookies.
 
 Dates are `YYYY-MM-DD`. Times are local, `YYYY-MM-DDTHH:MM:SS`. Money in totals is whole paise. Rates are text, so no digit is lost.
 
@@ -104,6 +104,7 @@ People who can sign in.
 | `locked_until` | text |  |
 | `last_seen` | text |  |
 | `created_at` | text |  |
+| `post` | text |  |
 
 ## `sessions`
 Who is signed in now.
@@ -536,6 +537,7 @@ Orders to vendors and subcontractors.
 | `rev` | integer | Goes up by one at each save, so two people cannot overwrite each other |
 | `created_at` | text |  |
 | `ext` | text | The document this row is copied from. Empty for a row made in Apex itself or before 0.4.0 |
+| `purpose` | text |  |
 
 ## `po_lines`
 Items of an order.
@@ -555,6 +557,7 @@ Items of an order.
 | `rate` | text | Rupees for one unit, as text |
 | `gst_pct` | text |  |
 | `ext` | text | The document this row is copied from. Empty for a row made in Apex itself or before 0.4.0 |
+| `order_line_id` | integer |  |
 
 ## `grns`
 Receipts at site.
@@ -938,6 +941,714 @@ Sets of tasks that are assigned together.
 | `rev` | integer | Goes up by one at each save, so two people cannot overwrite each other |
 | `created_at` | text |  |
 
+## `docs`
+Documents: quotations, orders, purchases, receipts, bills and payments, as JSON.
+
+| Column | Kind | Note |
+|---|---|---|
+| `path` | text |  |
+| `folder` | text | Kind of document |
+| `data` | text |  |
+| `mt` | integer |  |
+
+## `set_aside`
+The version of a record that did not count when two PCs changed it at the same time.
+
+| Column | Kind | Note |
+|---|---|---|
+| `key` | text |  |
+| `at` | text | When |
+| `path` | text |  |
+| `name` | text |  |
+| `who` | text |  |
+| `pc` | text |  |
+| `kept` | text |  |
+| `data` | text |  |
+| `done_at` | text | When it was closed |
+| `done_by` | text |  |
+
+## `opps`
+Opportunities.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `number` | text |  |
+| `lead` | text |  |
+| `customer` | text | Customer details as they were that day, JSON |
+| `contact` | text |  |
+| `phone` | text |  |
+| `email` | text |  |
+| `gstin` | text |  |
+| `state_code` | text | GST state code |
+| `title` | text |  |
+| `site` | text |  |
+| `city` | text |  |
+| `requirement` | text |  |
+| `line` | text | `in` Interiors, `it` IT & ELV, `re` Renewable Energy, `co` Consulting |
+| `sector` | text |  |
+| `source` | text |  |
+| `known` | integer |  |
+| `value` | integer | Paise, before GST |
+| `chance` | integer |  |
+| `month` | text |  |
+| `owner_id` | integer | Links to users |
+| `consultant` | text |  |
+| `competitor` | text |  |
+| `next_on` | text |  |
+| `next_what` | text |  |
+| `stage` | text |  |
+| `stage_at` | text |  |
+| `reason` | text |  |
+| `quote` | text |  |
+| `ordered` | text |  |
+| `closed_at` | text |  |
+| `rev` | integer | Goes up by one at each save, so two people cannot overwrite each other |
+| `created_at` | text |  |
+
+## `opp_stages`
+When an opportunity reached each stage.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `opp_id` | integer | Links to opps |
+| `stage` | text |  |
+| `at` | text | When |
+| `user_id` | integer | Links to users |
+
+## `calls`
+Follow-ups with customers and vendors, and what they promised.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `kind` | text | Type of row or record |
+| `ref` | text | The linked record, as kind:id, or the address of a project |
+| `on_day` | text |  |
+| `how` | text |  |
+| `note` | text |  |
+| `promised` | text |  |
+| `next_on` | text |  |
+| `user_id` | integer | Links to users |
+| `at` | text | When |
+
+## `packages`
+Parts of a job, such as False Ceiling or CCTV.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `name` | text |  |
+| `line` | text | `in` Interiors, `it` IT & ELV, `re` Renewable Energy, `co` Consulting |
+| `active` | integer | 1 in use, 0 switched off |
+| `rev` | integer | Goes up by one at each save, so two people cannot overwrite each other |
+
+## `designs`
+Design work for an opportunity.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `number` | text |  |
+| `opp_id` | integer | Links to opps |
+| `title` | text |  |
+| `note` | text |  |
+| `owner_id` | integer | Links to users |
+| `due` | text |  |
+| `status` | text |  |
+| `paid` | integer |  |
+| `by_id` | integer | Links to users |
+| `rev` | integer | Goes up by one at each save, so two people cannot overwrite each other |
+| `created_at` | text |  |
+
+## `deliverables`
+Drawings and papers of a design.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `design_id` | integer | Links to designs |
+| `name` | text |  |
+| `kind` | text | Type of row or record |
+| `package` | text |  |
+| `owner_id` | integer | Links to users |
+| `due` | text |  |
+| `version` | integer |  |
+| `status` | text |  |
+| `approved_by` | integer | Links to users |
+| `rev` | integer | Goes up by one at each save, so two people cannot overwrite each other |
+| `created_at` | text |  |
+
+## `remarks`
+Review comments on a deliverable or a BOQ.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `kind` | text | Type of row or record |
+| `ref_id` | integer | The record it is about |
+| `line_id` | integer |  |
+| `source` | text |  |
+| `who` | text |  |
+| `text` | text |  |
+| `reply` | text |  |
+| `status` | text |  |
+| `for_id` | integer | Links to users |
+| `user_id` | integer | Links to users |
+| `at` | text | When |
+| `closed_at` | text |  |
+| `closed_by` | integer | Links to users |
+
+## `boqs`
+Final BOQs. Each version is its own row.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `number` | text |  |
+| `version` | integer |  |
+| `opp_id` | integer | Links to opps |
+| `title` | text |  |
+| `status` | text |  |
+| `reason` | text |  |
+| `by_id` | integer | Links to users |
+| `frozen_by` | integer | Links to users |
+| `frozen_at` | text |  |
+| `quote` | text |  |
+| `rev` | integer | Goes up by one at each save, so two people cannot overwrite each other |
+| `created_at` | text |  |
+
+## `boq_lines`
+Lines of a BOQ, with the budget, margin and selling rate of each.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `boq_id` | integer | Links to boqs |
+| `pos` | integer | Order on the page |
+| `uid` | text |  |
+| `package` | text |  |
+| `line` | text | `in` Interiors, `it` IT & ELV, `re` Renewable Energy, `co` Consulting |
+| `section` | text |  |
+| `descr` | text |  |
+| `make` | text |  |
+| `model` | text |  |
+| `alternatives` | text |  |
+| `hsn` | text |  |
+| `unit` | text |  |
+| `qty` | text |  |
+| `gst_pct` | text |  |
+| `budget` | text | Paise |
+| `budget_note` | text |  |
+| `added` | text |  |
+| `margin` | text |  |
+| `rate` | text | Rupees for one unit, as text |
+
+## `rfqs`
+RFQs to vendors.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `number` | text |  |
+| `purpose` | text |  |
+| `boq_id` | integer | Links to boqs |
+| `project_id` | integer | Links to projects |
+| `request_id` | integer |  |
+| `title` | text |  |
+| `reply_by` | text |  |
+| `note` | text |  |
+| `status` | text |  |
+| `by_id` | integer | Links to users |
+| `rev` | integer | Goes up by one at each save, so two people cannot overwrite each other |
+| `created_at` | text |  |
+
+## `rfq_lines`
+Lines of an RFQ.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `rfq_id` | integer | Links to rfqs |
+| `pos` | integer | Order on the page |
+| `boq_line_id` | integer | Links to boq_lines |
+| `order_line_id` | integer |  |
+| `request_line_id` | integer |  |
+| `line` | text | `in` Interiors, `it` IT & ELV, `re` Renewable Energy, `co` Consulting |
+| `descr` | text |  |
+| `make` | text |  |
+| `hsn` | text |  |
+| `unit` | text |  |
+| `qty` | text |  |
+| `gst_pct` | text |  |
+
+## `rfq_vendors`
+Vendors that an RFQ goes to.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `rfq_id` | integer | Links to rfqs |
+| `vendor` | text |  |
+| `master` | text |  |
+| `email` | text |  |
+| `status` | text |  |
+| `sent_at` | text |  |
+
+## `offers`
+Prices of a vendor. Each round is its own row and is never changed.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `rfq_vendor_id` | integer | Links to rfq_vendors |
+| `round` | integer |  |
+| `dated` | text |  |
+| `valid_until` | text |  |
+| `ref` | text | The linked record, as kind:id, or the address of a project |
+| `delivery` | text |  |
+| `warranty` | text |  |
+| `terms` | text |  |
+| `freight` | integer |  |
+| `packing` | integer |  |
+| `insurance` | integer |  |
+| `customs` | integer |  |
+| `spoke_to` | text |  |
+| `note` | text |  |
+| `user_id` | integer | Links to users |
+| `at` | text | When |
+
+## `offer_rates`
+The rate of each line in one round.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `offer_id` | integer | Links to offers |
+| `rfq_line_id` | integer | Links to rfq_lines |
+| `rate` | text | Rupees for one unit, as text |
+
+## `locks`
+Locked prices: one vendor and one round for a quantity of a line.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `rfq_line_id` | integer | Links to rfq_lines |
+| `boq_uid` | text |  |
+| `boq_id` | integer |  |
+| `offer_id` | integer | Links to offers |
+| `vendor` | text |  |
+| `master` | text |  |
+| `qty` | text |  |
+| `rate` | text | Rupees for one unit, as text |
+| `landed` | text |  |
+| `first_rate` | text |  |
+| `valid_until` | text |  |
+| `reason` | text |  |
+| `user_id` | integer | Links to users |
+| `at` | text | When |
+| `undone_at` | text |  |
+| `undone_why` | text |  |
+| `po` | text |  |
+
+## `margin_calls`
+Margin decisions, each on the figures of that day.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `boq_id` | integer | Links to boqs |
+| `cost` | integer | Rupees for one unit, as text |
+| `sell` | integer |  |
+| `margin` | text |  |
+| `mark` | text |  |
+| `note` | text |  |
+| `status` | text |  |
+| `asked_by` | integer | Links to users |
+| `asked_at` | text |  |
+| `user_id` | integer | Links to users |
+| `at` | text | When |
+
+## `requests`
+Purchase and material requests.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `number` | text |  |
+| `kind` | text | Type of row or record |
+| `purpose` | text |  |
+| `project_id` | integer | Links to projects |
+| `needed` | text |  |
+| `note` | text |  |
+| `status` | text |  |
+| `outside` | integer |  |
+| `reason` | text |  |
+| `by_id` | integer | Links to users |
+| `decided_by` | integer | Links to users |
+| `decided_at` | text |  |
+| `accepted_at` | text |  |
+| `rev` | integer | Goes up by one at each save, so two people cannot overwrite each other |
+| `created_at` | text |  |
+
+## `request_lines`
+Lines of a request.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `request_id` | integer | Links to requests |
+| `pos` | integer | Order on the page |
+| `order_line_id` | integer |  |
+| `line` | text | `in` Interiors, `it` IT & ELV, `re` Renewable Energy, `co` Consulting |
+| `descr` | text |  |
+| `make` | text |  |
+| `hsn` | text |  |
+| `unit` | text |  |
+| `qty` | text |  |
+| `cost` | text | Rupees for one unit, as text |
+| `gst_pct` | text |  |
+
+## `stores`
+The central store and the store of each site.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `name` | text |  |
+| `kind` | text | Type of row or record |
+| `project_id` | integer | Links to projects |
+| `state_code` | text | GST state code |
+| `active` | integer | 1 in use, 0 switched off |
+
+## `lots`
+What came into a store, with its cost.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `store_id` | integer | Links to stores |
+| `item` | text |  |
+| `descr` | text |  |
+| `unit` | text |  |
+| `line` | text | `in` Interiors, `it` IT & ELV, `re` Renewable Energy, `co` Consulting |
+| `order_line_id` | integer |  |
+| `qty` | text |  |
+| `cost` | text | Rupees for one unit, as text |
+| `day` | text |  |
+| `ref_kind` | text |  |
+| `ref` | text | The linked record, as kind:id, or the address of a project |
+| `ref_line` | text |  |
+| `from_lot` | integer | Links to lots |
+| `user_id` | integer | Links to users |
+| `at` | text | When |
+
+## `lot_uses`
+What left a lot: transfer, use, wastage or a stock count.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `lot_id` | integer | Links to lots |
+| `kind` | text | Type of row or record |
+| `qty` | text |  |
+| `day` | text |  |
+| `project_id` | integer |  |
+| `po` | text |  |
+| `note` | text |  |
+| `ref_kind` | text |  |
+| `ref` | text | The linked record, as kind:id, or the address of a project |
+| `request_line_id` | integer |  |
+| `user_id` | integer | Links to users |
+| `at` | text | When |
+
+## `tests`
+Tested and commissioned quantities of an order line.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `project_id` | integer | Links to projects |
+| `order_line_id` | integer | Links to order_lines |
+| `step` | text |  |
+| `day` | text |  |
+| `qty` | text |  |
+| `report` | text |  |
+| `note` | text |  |
+| `user_id` | integer | Links to users |
+| `at` | text | When |
+
+## `line_steps`
+The steps that an order line needs, its location and package.
+
+| Column | Kind | Note |
+|---|---|---|
+| `order_line_id` | integer | Links to order_lines |
+| `steps` | text | JSON: task, days after the start, person, priority |
+| `place` | text |  |
+| `package` | text |  |
+
+## `workers`
+Our people who work at sites.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `name` | text |  |
+| `trade` | text |  |
+| `user_id` | integer | Links to users |
+| `active` | integer | 1 in use, 0 switched off |
+| `rev` | integer | Goes up by one at each save, so two people cannot overwrite each other |
+
+## `day_rates`
+The day rate of a person, from a date.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `worker_id` | integer | Links to workers |
+| `from_day` | text |  |
+| `rate` | integer | Rupees for one unit, as text |
+
+## `attendance`
+Who was at which site on a day.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `project_id` | integer | Links to projects |
+| `day` | text |  |
+| `worker_id` | integer | Links to workers |
+| `vendor` | text |  |
+| `people` | integer |  |
+| `part` | text |  |
+| `note` | text |  |
+| `user_id` | integer | Links to users |
+| `at` | text | When |
+
+## `site_sheets`
+Excel site sheets that were made, and when each was imported.
+
+| Column | Kind | Note |
+|---|---|---|
+| `key` | text |  |
+| `project_id` | integer | Links to projects |
+| `day` | text |  |
+| `made_by` | integer | Links to users |
+| `made_at` | text |  |
+| `in_by` | integer | Links to users |
+| `in_at` | text |  |
+
+## `papers`
+Kick-off, handover and review records of a project.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `project_id` | integer | Links to projects |
+| `kind` | text | Type of row or record |
+| `data` | text |  |
+| `user_id` | integer | Links to users |
+| `at` | text | When |
+| `rev` | integer | Goes up by one at each save, so two people cannot overwrite each other |
+
+## `recoveries`
+What is to be recovered from a subcontractor.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `vendor` | text |  |
+| `project_id` | integer | Links to projects |
+| `po` | text |  |
+| `kind` | text | Type of row or record |
+| `day` | text |  |
+| `amount` | integer | Paise. In the accounts, debits are above zero and credits below |
+| `note` | text |  |
+| `ref` | text | The linked record, as kind:id, or the address of a project |
+| `status` | text |  |
+| `bill` | text |  |
+| `user_id` | integer | Links to users |
+| `at` | text | When |
+| `done_by` | integer | Links to users |
+| `done_at` | text | When it was closed |
+| `rev` | integer | Goes up by one at each save, so two people cannot overwrite each other |
+
+## `bill_steps`
+When a subcontractor’s bill was received, measured and certified.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `bill` | text |  |
+| `step` | text |  |
+| `user_id` | integer | Links to users |
+| `at` | text | When |
+| `note` | text |  |
+
+## `cash_held`
+Site cash given, spent and returned.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `number` | text |  |
+| `user_id` | integer | Links to users |
+| `project_id` | integer | Links to projects |
+| `kind` | text | Type of row or record |
+| `dated` | text |  |
+| `amount` | integer | Paise. In the accounts, debits are above zero and credits below |
+| `account` | integer |  |
+| `note` | text |  |
+| `money_id` | integer |  |
+| `status` | text |  |
+| `by_id` | integer | Links to users |
+| `at` | text | When |
+| `rev` | integer | Goes up by one at each save, so two people cannot overwrite each other |
+
+## `pay_stages`
+Payment stages of an order.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `project_id` | integer | Links to projects |
+| `pos` | integer | Order on the page |
+| `name` | text |  |
+| `due_on` | text |  |
+| `pct` | text |  |
+| `lines` | text | JSON |
+| `days` | integer |  |
+| `dated` | text |  |
+| `rev` | integer | Goes up by one at each save, so two people cannot overwrite each other |
+
+## `tally_files`
+Files made for Tally, and the entries in each.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `name` | text |  |
+| `since` | text |  |
+| `upto` | text |  |
+| `status` | text |  |
+| `entries` | text |  |
+| `sums` | text |  |
+| `made_by` | integer | Links to users |
+| `made_at` | text |  |
+| `sent_at` | text |  |
+| `confirmed_at` | text |  |
+| `note` | text |  |
+| `rev` | integer | Goes up by one at each save, so two people cannot overwrite each other |
+
+## `vendor_checks`
+Checks of new vendors and of changed bank details.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `master` | text |  |
+| `vendor` | text |  |
+| `what` | text |  |
+| `bank` | text |  |
+| `status` | text |  |
+| `by_id` | integer | Links to users |
+| `at` | text | When |
+| `decided_by` | integer | Links to users |
+| `decided_at` | text |  |
+| `reason` | text |  |
+| `rev` | integer | Goes up by one at each save, so two people cannot overwrite each other |
+
+## `passed`
+Checks that were passed with a reason, and steps that were skipped.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `process` | integer |  |
+| `what` | text |  |
+| `url` | text |  |
+| `reason` | text |  |
+| `user_id` | integer | Links to users |
+| `at` | text | When |
+
+## `actions`
+Improvement actions of the monthly review.
+
+| Column | Kind | Note |
+|---|---|---|
+| `id` | integer |  |
+| `month` | text |  |
+| `process` | integer |  |
+| `what` | text |  |
+| `cause` | text |  |
+| `action` | text |  |
+| `owner_id` | integer | Links to users |
+| `due` | text |  |
+| `result` | text |  |
+| `status` | text |  |
+| `by_id` | integer | Links to users |
+| `at` | text | When |
+| `done_at` | text | When it was closed |
+| `rev` | integer | Goes up by one at each save, so two people cannot overwrite each other |
+
+## `here_state`
+What this PC knows of itself in the exchange: its number and its clock.
+
+| Column | Kind | Note |
+|---|---|---|
+| `key` | text |  |
+| `value` | text | Paise, before GST |
+
+## `here_changes`
+What changed on this PC since its last packet.
+
+| Column | Kind | Note |
+|---|---|---|
+| `seq` | integer |  |
+| `tbl` | text |  |
+| `op` | text |  |
+| `old` | text |  |
+| `new` | text |  |
+
+## `here_out`
+Packets of this PC that are still to be written to OneDrive.
+
+| Column | Kind | Note |
+|---|---|---|
+| `n` | integer |  |
+| `data` | blob |  |
+
+## `here_files`
+Files of other PCs that were read.
+
+| Column | Kind | Note |
+|---|---|---|
+| `path` | text |  |
+| `sha` | text | Fingerprint and file name |
+| `size` | integer |  |
+| `mt` | integer |  |
+
+## `sync_rows`
+Which PC changed which columns of a row last, and when.
+
+| Column | Kind | Note |
+|---|---|---|
+| `tbl` | text |  |
+| `pk` | text |  |
+| `stamps` | text |  |
+
+## `sync_gone`
+Rows that were removed, so that an older change does not bring them back.
+
+| Column | Kind | Note |
+|---|---|---|
+| `tbl` | text |  |
+| `pk` | text |  |
+| `stamp` | text |  |
+
 ## Rules the database keeps
 
 Links between tables are enforced (`PRAGMA foreign_keys = ON`): a row cannot point at a record that does not exist. Each table has its first column as primary key, unless shown below.
@@ -973,7 +1684,7 @@ Links between tables are enforced (`PRAGMA foreign_keys = ON`): a row cannot poi
 | `vendors` | `id` | `ext` (where set) | `gstin` (where set), `name` |
 | `needs` | `id` | - | `project_id+order_by` |
 | `pos` | `id` | `ext` (where set), `number` | `project_id`, `status+due`, `vendor_id` |
-| `po_lines` | `id` | `ext` (where set) | `need_id`, `po_id+pos` |
+| `po_lines` | `id` | `ext` (where set) | `need_id`, `order_line_id`, `po_id+pos` |
 | `grns` | `id` | `ext` (where set), `number` | `po_id` |
 | `grn_lines` | `id` | - | `po_line_id` |
 | `stock_moves` | `id` | - | `project_id+po_line_id` |
@@ -985,7 +1696,7 @@ Links between tables are enforced (`PRAGMA foreign_keys = ON`): a row cannot poi
 | `moneys` | `id` | `ext` (where set), `number` | `party_kind+party_id`, `status+dated` |
 | `money_for` | `id` | - | `doc_kind+doc_id`, `money_id` |
 | `accounts` | `code` | `name` | - |
-| `entries` | `id` | `number`, `reverses` (where set) | `dated`, `kind+ref_id` |
+| `entries` | `id` | `number` | `dated`, `kind+ref_id`, `reverses` (where set) |
 | `entry_lines` | `id` | - | `account+line`, `doc_kind+doc_id+account`, `entry_id`, `party_kind+party_id+account`, `project_id+account` |
 | `mirror` | `folder`, `ext` | - | `problem` (where set) |
 | `pcs` | `id` | `key` | - |
@@ -994,3 +1705,47 @@ Links between tables are enforced (`PRAGMA foreign_keys = ON`): a row cannot poi
 | `work` | `id` | `series_id+first_due` | `by_id+status+due`, `owner_id+status+due` |
 | `work_watch` | `work_id`, `user_id` | - | - |
 | `work_templates` | `id` | - | - |
+| `docs` | `path` | - | `folder+mt` |
+| `set_aside` | `key` | - | - |
+| `opps` | `id` | `number` | `stage+next_on` |
+| `opp_stages` | `id` | - | `opp_id` |
+| `calls` | `id` | - | `kind+ref` |
+| `packages` | `id` | `name` | - |
+| `designs` | `id` | `number` | `opp_id` |
+| `deliverables` | `id` | - | `design_id` |
+| `remarks` | `id` | - | `kind+ref_id+status` |
+| `boqs` | `id` | `number+version` | `opp_id` |
+| `boq_lines` | `id` | - | `boq_id+pos` |
+| `rfqs` | `id` | `number` | `status+reply_by` |
+| `rfq_lines` | `id` | - | `rfq_id+pos` |
+| `rfq_vendors` | `id` | - | `rfq_id` |
+| `offers` | `id` | - | `rfq_vendor_id+round` |
+| `offer_rates` | `id` | - | `offer_id` |
+| `locks` | `id` | - | `boq_id+boq_uid`, `rfq_line_id` |
+| `margin_calls` | `id` | - | `boq_id` |
+| `requests` | `id` | `number` | `status+needed` |
+| `request_lines` | `id` | - | `request_id+pos` |
+| `stores` | `id` | `name` | - |
+| `lots` | `id` | - | `ref_kind+ref`, `store_id+item+day` |
+| `lot_uses` | `id` | - | `lot_id`, `ref_kind+ref` |
+| `tests` | `id` | - | `order_line_id+step` |
+| `line_steps` | `order_line_id` | - | - |
+| `workers` | `id` | - | - |
+| `day_rates` | `id` | - | `worker_id+from_day` |
+| `attendance` | `id` | - | `project_id+day`, `worker_id+day` |
+| `site_sheets` | `key` | - | - |
+| `papers` | `id` | - | `project_id+kind` |
+| `recoveries` | `id` | - | `vendor+status` |
+| `bill_steps` | `id` | - | `bill` |
+| `cash_held` | `id` | `number` | `user_id` |
+| `pay_stages` | `id` | - | `project_id+pos` |
+| `tally_files` | `id` | - | - |
+| `vendor_checks` | `id` | - | `master+status` |
+| `passed` | `id` | - | `at` |
+| `actions` | `id` | - | `status+due` |
+| `here_state` | `key` | - | - |
+| `here_changes` | `seq` | - | - |
+| `here_out` | `n` | - | - |
+| `here_files` | `path` | - | - |
+| `sync_rows` | `tbl`, `pk` | - | - |
+| `sync_gone` | `tbl`, `pk` | - | - |

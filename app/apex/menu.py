@@ -18,7 +18,7 @@ MODULES = [
         _over("tasks"), ("My Tasks", "/workspace", "home", ("workspace",), "my work | my workspace | to do | snags | reminders"), ("Follow-Ups", "/follow-ups", "home", ("follow-ups",), "calls | reminders"), ("Approvals", "/approvals", "home", ("approvals",), "pending decisions"),
         ("Assigned By Me", "/workspace?view=assigned", "home", ("workspace/assigned",), "delegate"), ("Team", "/team", "team.view", ("team",), "team tasks | productivity | board | calendar"), ("Recurring", "/workspace/recurring", "home", ("workspace/recurring",), "repeat"), ("Templates", "/workspace/templates", "home", ("workspace/templates",), "")])]),
     ("sales", "Sales", [("", [
-        _over("sales"), ("Leads", "page:leads", "opps.view", (), ""), ("Opportunities", "/opportunities", "opps.view", ("opportunities",), "pipeline | deals"), ("Quotations", "page:register", "quotes.view", (), ""), ("Sales Orders", "page:orders", "quotes.view", (), ""), ("Tenders", "page:tenders", "quotes.view", (), ""),
+        _over("sales"), ("Leads", "page:leads", "opps.view", (), ""), ("Opportunities", "/opportunities", "opps.view", ("opportunities", "enquiries"), "pipeline | deals"), ("Quotations", "page:register", "quotes.view", ("quotes",), ""), ("Sales Orders", "page:orders", "quotes.view", (), ""), ("Tenders", "page:tenders", "quotes.view", (), ""),
         ("Customer Follow-Ups", "page:followups", "quotes.view", (), ""), ("Customer History", "page:cust360", "customers.view", (), "")])]),
     ("pricing", "Design And Pricing", [("", [
         _over("pricing"), ("Designs", "/designs", "design.view", ("designs", "deliverables"), "layouts | SLD | drawings"), ("Final BOQs", "/boqs", "design.view", ("boqs",), "bill of quantities"), ("Pricing", "/pricing", "margin.view", ("pricing",), "price lock | margin call")])]),
@@ -39,8 +39,8 @@ MODULES = [
         ("Receipts", "page:bills:receipt", "bills.view", (), ""), ("Collection Follow-Ups", "/collections", "bills.view", ("collections",), "overdue | promised payments"), ("Receivables", "page:#rep:receivables", "bills.view", (), ""), ("Bills Pending Issue", "page:#rep:tally", "bills.view", (), "")])]),
     ("accounts", "Accounts", [
         ("", [_over("accounts")]),
-        ("Payables", [("Vendor Bills", "page:vbills", "buy.view", ("vendor-bills",), ""), ("Debit Notes", "page:dns", "buy.view", (), ""), ("Payments", "page:vpays", "buy.view", (), ""), ("Payables Ageing", "page:#rep:payables", "buy.view", (), ""), ("Ageing Analysis", "/accounts/ages", "books.view", ("accounts/ages",), "who owes what | ageing | MSME dates"), ("Site Cash Advances", "/site-cash", "expense.view", ("site-cash",), "imprest"),
-                      ("Payments Register", "/payments", "books.view", ("payments", "money"), "other payments | rent | salary | tax"), ("Receipts Register", "/receipts", "books.view", ("receipts",), "money received | capital | loan | interest")]),
+        ("Payables", [("Vendor Bills", "page:vbills", "buy.view", ("vendor-bills",), ""), ("Debit Notes", "page:dns", "buy.view", (), ""), ("Payments", "page:vpays", "buy.view", (), ""), ("Payables Ageing", "page:#rep:payables", "buy.view", (), ""), ("Ageing Analysis", "/accounts/ages", "books.view", ("accounts/ages",), "ageing | receivable | payable | MSME dates"), ("Site Cash Advances", "/site-cash", "expense.view", ("site-cash",), "imprest"),
+                      ("Payments Register", "/payments", "books.view", ("payments", "money"), "other payments | rent | salary | tax"), ("Receipts Register", "/receipts", "books.view", ("receipts",), "capital | loan | interest")]),
         ("Books", [("Profit And Loss", "/accounts", "books.view", ("accounts",), "results | P&L"), ("Profit By Project", "/accounts/projects", "books.view", ("accounts/projects",), "project P&L | segment"), ("Balance Sheet", "/accounts/sheet", "books.view", ("accounts/sheet",), ""), ("Trial Balance", "/accounts/trial", "books.view", ("accounts/trial", "accounts/ledger"), "ledger"),
                    ("Day Book", "/accounts/entries", "books.view", ("accounts/entries", "accounts/journal"), "entries | journal | voucher"), ("Bank Reconciliation", "/accounts/bank", "books.view", ("accounts/bank",), "BRS | bank book"), ("GST And TDS", "/accounts/gst", "books.view", ("accounts/gst",), "GSTR-3B"),
                    ("Cash Flow Forecast", "/cash", "books.view", ("cash",), "cash flow"), ("Copy To Tally", "/tally", "books.view", ("tally",), "export | CA"), ("Month-End Closing", "/accounts/close", "books.view", ("accounts/close",), "month close | lock")])]),
@@ -75,7 +75,7 @@ DAILY = {  # the pages each role uses day to day. The Overview of a module shows
 
 def where(path, key=None):
     """(module key, group name, page name) that an address belongs to. The longer match wins, so a ledger is under Trial Balance."""
-    path, best = (key or path).split("?")[0].strip("/"), ("", "", "", -1)
+    path, best = (key or path).split("?")[0].strip("/"), (None, None, None, -1)
     for k, _name, subs in MODULES:
         for sub, pages in subs:
             for p in pages:

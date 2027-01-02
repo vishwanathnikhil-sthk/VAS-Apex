@@ -55,9 +55,9 @@ def _challans(con, pid):
 def status(con, pid):
     """One row for each order line: {line fields, steps, on_po, Delivered, Installed, Tested, Commissioned, billed, next, pct}"""
     kept = {r["order_line_id"]: r for r in con.execute("SELECT s.* FROM line_steps s JOIN order_lines o ON o.id = s.order_line_id WHERE o.project_id = ?", (pid,))}
-    on_po = _by(con, "SELECT l.order_line_id, l.qty FROM po_lines l JOIN pos p ON p.id = l.po_id WHERE p.project_id = ? AND p.kind = 'Purchase' AND p.status NOT IN ('Draft', 'Cancelled')", pid)
-    came = _by(con, "SELECT l.order_line_id, g.qty FROM grn_lines g JOIN po_lines l ON l.id = g.po_line_id JOIN pos p ON p.id = l.po_id WHERE p.project_id = ? AND p.kind = 'Purchase'", pid)
-    for k, q in _by(con, "SELECT l.order_line_id, '-' || m.qty FROM stock_moves m JOIN po_lines l ON l.id = m.po_line_id WHERE m.project_id = ? AND m.kind IN ('Returned', 'Moved')", pid).items():
+    on_po = _by(con, "SELECT COALESCE(l.order_line_id, (SELECT n.order_line_id FROM needs n WHERE n.id = l.need_id)), l.qty FROM po_lines l JOIN pos p ON p.id = l.po_id WHERE p.project_id = ? AND p.kind = 'Purchase' AND p.status NOT IN ('Draft', 'Cancelled')", pid)
+    came = _by(con, "SELECT COALESCE(l.order_line_id, (SELECT n.order_line_id FROM needs n WHERE n.id = l.need_id)), g.qty FROM grn_lines g JOIN po_lines l ON l.id = g.po_line_id JOIN pos p ON p.id = l.po_id WHERE p.project_id = ? AND p.kind = 'Purchase'", pid)
+    for k, q in _by(con, "SELECT COALESCE(l.order_line_id, (SELECT n.order_line_id FROM needs n WHERE n.id = l.need_id)), '-' || m.qty FROM stock_moves m JOIN po_lines l ON l.id = m.po_line_id WHERE m.project_id = ? AND m.kind IN ('Returned', 'Moved')", pid).items():
         came[k] = came.get(k, D0) + q
     for k, q in stores.to_site(con, pid).items():
         came[k] = came.get(k, D0) + q

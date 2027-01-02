@@ -17,7 +17,7 @@ MEANINGS = [("Recovery", s, w) for s, w in (("To Recover", "Comes off the next b
 # ------------------------------------------------------------------ recoveries
 def save(con, user, f, rid=None):
     with tx(con):
-        v = {"kind": choice(f.get("kind"), KINDS, "Type"), "day": day(f.get("day"), "Date"), "amount": books.money_in(f.get("amount"), "Amount"), "note": text(f.get("note"), "What it is for", 300, need=True), "status": choice(f.get("status") or "To Recover", ("To Recover", "Our Cost"), "Charged to")}
+        v = {"kind": choice(f.get("kind"), KINDS, "Type"), "day": day(f.get("day"), "Date"), "amount": books.money_in(f.get("amount"), "Amount"), "note": text(f.get("note"), "Purpose", 300, need=True), "status": choice(f.get("status") or "To Recover", ("To Recover", "Our Cost"), "Charged to")}
         if v["day"] > today():
             raise Problem("Date cannot be in the future.")
         if rid:

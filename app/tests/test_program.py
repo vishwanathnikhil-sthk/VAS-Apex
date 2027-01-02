@@ -279,15 +279,15 @@ def test_menu_shows_each_role_only_what_opens(w):
     for who in ("owner", "admin", "sales", "pm", "site", "acc"):
         c, urls = w.client(who), [p["url"] for x in menu.tree(w.u(who), "/") for s in x["subs"] for p in s["pages"]]
         assert urls and len(urls) == len(set(urls))
-        for u in urls:
+        for u in (x for x in urls if not x.startswith("/app/")):      # those are pages of the window
             r = c.get(u)
             assert r.status_code == 200, (who, u)
             assert r.text.count('aria-current="page"') >= 1 and 'class="crumb"' in r.text, u
         shown = re.findall(r'<div class="pages".*?</div>', c.get("/").text, re.S)
         assert sorted(re.findall(r'href="([^"]+)"', "".join(shown))) == sorted(urls)
         seen[who] = {x["name"] for x in menu.tree(w.u(who), "/")}
-    assert seen["owner"] == {"Sales", "Projects", "Purchase", "Billing", "Accounts", "Office"} == seen["admin"]
-    assert seen["site"] == {"Projects", "Purchase"} and "Office" not in seen["acc"] and "Accounts" not in seen["sales"]
+    assert seen["owner"] == {n for _k, n, _s in menu.MODULES} == seen["admin"]
+    assert seen["site"] == {"Tasks", "Projects", "Purchase And Material", "Subcontracting", "Accounts", "Office"} and "Settings" not in seen["acc"] and "Insights" in seen["sales"]
 
 
 def test_every_waiting_thing_is_counted_in_one_module(w):
@@ -304,8 +304,8 @@ def test_menu_covers_every_page():
     """Each right that opens a list is on the menu once, and every record page belongs to a module."""
     pages = [p for _k, _n, subs in menu.MODULES for _s, ps in subs for p in ps]
     assert all(p[2] in access.RIGHTS for p in pages) and all(1 <= len(subs) for _k, _n, subs in menu.MODULES)
-    for path, want in (("/accounts/ledger/2402", ("accounts", "Financial Statements", "Trial Balance")), ("/accounts", ("accounts", "Financial Statements", "Profit And Loss")), ("/accounts/entries/3", ("accounts", "Books Of Accounts", "Day Book")), ("/projects/1/plan", ("projects", "Delivery", "All Projects")),
-                       ("/tasks/4", ("projects", "Delivery", "All Projects")), ("/workspace/7", ("projects", "Team", "My Workspace")), ("/vendor-bills/1", ("purchase", "Vendors And Bills", "Vendor Bills")), ("/", (None, None, None)), ("/help", (None, None, None))):
+    for path, want in (("/accounts/ledger/2402", ("accounts", "Books", "Trial Balance")), ("/accounts", ("accounts", "Books", "Profit And Loss")), ("/accounts/entries/3", ("accounts", "Books", "Day Book")), ("/projects/1/plan", ("projects", "", "All Projects")),
+                       ("/tasks/4", ("projects", "", "All Projects")), ("/workspace/7", ("tasks", "", "My Tasks")), ("/vendor-bills/1", ("accounts", "Payables", "Vendor Bills")), ("/requests/3", ("purchase", "Purchase", "Purchase Requests")), ("/", (None, None, None)), ("/help", (None, None, None))):
         assert menu.where(path) == want, path
     assert menu.where("/money/3", "receipts")[2] == "Receipts Register" and menu.where("/money/3")[2] == "Payments Register"
 

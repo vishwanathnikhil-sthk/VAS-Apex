@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from flask import abort, flash, g, make_response, redirect, render_template, request, url_for
 
 from . import db, desk, menu, overview, process, sales
-from .access import can
+from .access import ROLE_NOTES, can
 from .db import Problem
 from .pages_team import own_work
 from .pages_work import everyone, live_projects, with_work
@@ -209,3 +209,9 @@ def add(app):  # noqa: C901 - one flat list of routes
     def review_close(rid):
         return act(lambda: process.save_action(con(), g.user, request.form, rid), "Saved.", url_for("review"))
 
+    # ---------------- help
+    @app.get("/help")
+    @need("home")
+    def help():
+        from .pages import MEANINGS
+        return render_template("help.html", duties=db.get_setting(con(), "duties"), rows=MEANINGS, roles=ROLE_NOTES, limits=g.limits)

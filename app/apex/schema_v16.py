@@ -124,7 +124,7 @@ CREATE INDEX actions_status ON actions(status, due);
 ALTER TABLE users ADD COLUMN post TEXT NOT NULL DEFAULT '';
 ALTER TABLE po_lines ADD COLUMN order_line_id INTEGER;
 CREATE INDEX po_lines_order ON po_lines(order_line_id);
-UPDATE po_lines SET order_line_id = (SELECT order_line_id FROM needs WHERE needs.id = po_lines.need_id) WHERE need_id IS NOT NULL;
+UPDATE po_lines SET order_line_id = (SELECT order_line_id FROM needs WHERE needs.id = po_lines.need_id) WHERE need_id IS NOT NULL AND ext <> '';
 ALTER TABLE pos ADD COLUMN purpose TEXT NOT NULL DEFAULT '';
 INSERT INTO stores (id, name, kind) VALUES (1, 'Central Store', 'Central');
 INSERT INTO packages (id, name, line) VALUES (1, 'False Ceiling', 'in'), (2, 'Partitions', 'in'), (3, 'Flooring', 'in'), (4, 'Furniture', 'in'), (5, 'Electrical', 'in'), (6, 'CCTV', 'it'), (7, 'Access Control', 'it'), (8, 'Fire Alarm', 'it'), (9, 'Networking', 'it'),

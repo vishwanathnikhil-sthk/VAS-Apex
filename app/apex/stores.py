@@ -18,7 +18,7 @@ from .sales import as_id, choice, day, one, same_rev, show_date, text
 STOCK, ADJUST = 2201, 4009                                        # Materials in Store; Stock Adjustment
 COST = {"in": 4003, "it": 4001, "re": 4005, "co": 4104, HQ: 5122}
 KINDS, PURPOSES = ("Purchase", "Material"), ("Project", "Stock", "Office")
-MEANINGS = [("Request", s, w) for s, w in (("Waiting For Approval", "Outside the order or budget of a project, or for stock or the office"), ("Approved", "To be bought, or issued from the store"), ("Ordered", "Everything on it is on a vendor PO or issued"), ("Closed", "Nothing more is needed"), ("Refused", "Not approved"))]
+MEANINGS = [("Request", s, w) for s, w in (("Waiting For Approval", "Outside the order or budget of a project, or for stock or the office"), ("Approved", "To be purchased, or issued from the store"), ("Ordered", "Everything on it is on a vendor PO or issued"), ("Closed", "Nothing more is needed"), ("Refused", "Not approved"))]
 D0 = Decimal(0)
 
 

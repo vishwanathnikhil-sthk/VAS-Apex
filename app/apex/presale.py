@@ -251,7 +251,7 @@ def move_deliverable(con, user, xid, f):
             if own:
                 pass_by(con, user, 2, f"Approved own design: {r['name']}", f"/designs/{r['design_id']}", "The Owner approved own work")
         if to == "Changes Requested" and not _open(con, "deliverable", xid) and not text(f.get("reason"), "Reason", 300):
-            raise Problem("Say what is to be changed, or add a comment first.")
+            raise Problem("Enter what is to be changed, or add a comment first.")
         con.execute("UPDATE deliverables SET status = ?, approved_by = ?, version = version + ?, rev = rev + 1 WHERE id = ?", (to, user["id"] if to == "Approved" else r["approved_by"], int(to == "Changes Requested" and r["status"] != "For Review"), xid))
         log(con, user, "design", r["design_id"], f"{r['name']}: {to}", text(f.get("reason"), "Reason", 300))
         _design_status(con, r["design_id"])

@@ -13,7 +13,7 @@ LATE, SOON = "late", "due"
 KPIS = {"tasks": ("tasks", "first"), "sales": ("win", "lead_order", "follow"), "pricing": ("req_margin", "backed", "saved"), "projects": ("handover", "margin", "snags"), "purchase": ("req_po", "vendor_time", "mat_rejected"), "subcon": ("certified", "sub_unbilled"), "billing": ("ready", "right", "dso"),
         "accounts": ("bill_paid", "expense", "close"), "master": ("checked",)}
 SUBS = {"tasks": "All work that has a person and a date, whatever it is about", "sales": "From the first call to the customer’s order", "pricing": "From a design request to the margin decision", "projects": "From the kick-off to the customer’s signature", "purchase": "From a request to material at the site",
-        "subcon": "Work given to subcontractors, from the work order to the last payment", "billing": "From work that can be billed to money received", "accounts": "What is payable, and the books of the month", "insights": "How the twelve processes are doing", "master": "Customers, vendors, products and accounts that every document uses", "office": "Letters of the company", "settings": "What is set up, and what is still to be done"}
+        "subcon": "Work given to subcontractors, from the work order to the last payment", "billing": "From work that can be billed to the receipt", "accounts": "What is payable, and the books of the month", "insights": "How the twelve processes are doing", "master": "Customers, vendors, products and accounts that every document uses", "office": "Letters of the company", "settings": "What is set up, and what is still to be done"}
 
 
 class F:

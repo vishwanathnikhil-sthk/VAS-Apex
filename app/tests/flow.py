@@ -95,10 +95,10 @@ class Flow:
             self.post(who, f"/rfq-vendors/{v}/move", to="Sent")
         return r
 
-    def offer(self, rfq, vendor, rates, who="sales", ok=True, valid=ahead(30), **f):
+    def offer(self, rfq, vendor, rates, who="sales", ok=True, valid=None, **f):
         v = self.sql("SELECT id FROM rfq_vendors WHERE rfq_id = ? AND vendor = ?", rfq, vendor)[0][0]
         ids = [r[0] for r in self.sql("SELECT id FROM rfq_lines WHERE rfq_id = ? ORDER BY pos", rfq)]
-        self.post(who, f"/rfq-vendors/{v}/offer", ok, dated=ahead(0), valid_until=valid, terms="30 days", delivery="2 weeks", **{f"r{i}": str(x) for i, x in zip(ids, rates, strict=False)}, **f)
+        self.post(who, f"/rfq-vendors/{v}/offer", ok, dated=ahead(0), valid_until=valid or ahead(30), terms="30 days", delivery="2 weeks", **{f"r{i}": str(x) for i, x in zip(ids, rates, strict=False)}, **f)
         return v
 
     def lock(self, rfq, picks, who="sales", ok=True, **f):

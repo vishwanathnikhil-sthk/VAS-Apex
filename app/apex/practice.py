@@ -9,7 +9,7 @@ from pathlib import Path
 
 from werkzeug.datastructures import MultiDict
 
-from . import access, expense, bill, books, db, files, plan, tax, work
+from . import access, expense, bill, books, db, files, plan, recover, tax, work
 from . import buy as material
 from .web import create_app
 
@@ -63,11 +63,19 @@ class Steps:
     def project(self, order):
         return self.con.execute("SELECT * FROM projects WHERE ext = ?", (order["id"],)).fetchone()
 
+    def known(self, vendor):
+        """The vendor is in the list and was checked by a second person, as a first PO asks for."""
+        rows = self.trade.store().load_docs("masters/vendors", None)[0]
+        m = next((x for x in rows if x["name"].lower() == vendor["name"].lower()), None) or self.do("manager", "save_master", "vendor", {k: vendor.get(k) or "" for k in ("name", "gstin", "state_code", "address", "contact", "phone", "email")})
+        for r in self.con.execute("SELECT * FROM vendor_checks WHERE master = ? AND status = 'Asked'", (m["id"],)).fetchall():
+            recover.decide_check(self.con, self.who("owner") if r["by_id"] != self.who("owner")["id"] else self.who("accounts"), r["id"], {"rev": r["rev"], "to": "Approved", "reason": "Practice"})
+
     def vendor_po(self, vendor, order, items, dated, due, send=True, **more):
         d = self.do("manager", "new_vendor_doc", "vendor_po", "VA")
         d.update(vendor=dict(vendor), so_id=order["id"], so_no=order["doc_no"], date=dated, delivery_date=due, items=items, **more)
         d = self.agree("vendor_po", self.do("manager", "save_vendor_doc", "vendor_po", d))
         if send:
+            self.known(vendor)
             self.do("manager", "set_vendor_status", "vendor_po", d["id"], "Issued", {})
         return d
 
