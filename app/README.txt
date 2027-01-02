@@ -53,7 +53,7 @@ If you used Apex 1.4 before, do this once, in this order:
  7. If each person has a OneDrive account of their own: share the folder with edit rights. They open it on the web and press
     Add shortcut to My files.
 
-On every other PC, when OneDrive has brought the folder:
+On every other PC, one PC after the other, when OneDrive has brought the folder:
 
  8. Extract version 2.0.0, double-click Apex Setup, press Records In OneDrive, select the folder, enter the office key, and press
     Open The Records There. The key is asked once on each PC.

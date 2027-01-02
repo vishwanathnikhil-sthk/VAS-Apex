@@ -50,8 +50,8 @@ class Office:
     def add(self):
         i = len(self.pcs)
         self.pcs[0].s.round(files=True)
+        self.carry(True)                                          # PCs join one after the other, as README.txt says
         shutil.copytree(self.drive(0), self.drive(i), dirs_exist_ok=True)
-        self.carry(True)
         return self.up(i, shared.join(self.drive(i), self.top / f"pc{i}", self.key))
 
     def carry(self, full=False):

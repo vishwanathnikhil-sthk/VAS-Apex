@@ -228,7 +228,7 @@ def _free_number(used):
     return random.choice([n for n in range(512) if n not in used])      # noqa: S311 - a number, not a secret
 
 
-def join(folder, data, key):
+def join(folder, data, key, name="New PC"):
     """This PC works in the records of a folder that another PC filled. Its own records, if it has any, are kept as a backup."""
     folder = fit(folder, data)
     c, key, was = card(folder), lockbox.clean(key), own(data)
@@ -246,8 +246,9 @@ def join(folder, data, key):
     for f in [*(folder / "PCs").glob("*.apx"), *(folder / "Removed").glob("*.apx")]:
         with contextlib.suppress(OSError, ValueError, KeyError):
             used.add(json.loads(box.open(f.read_bytes()))["no"])
-    me = secrets.token_hex(8)
-    _remember(data, {"office": c["id"], "pc": me, "no": _free_number(used), "key": key, "ready": False})
+    me, no = secrets.token_hex(8), _free_number(used)
+    _remember(data, {"office": c["id"], "pc": me, "no": no, "key": key, "ready": False})
+    _put(folder / "PCs" / f"{me}.apx", box.lock(json.dumps({"pc": me, "no": no, "name": name, "version": __version__, "at": db.now(), "seen": {}}).encode()))      # at once, so that the next PC to join does not take this number
     return {"use": "shared", "folder": str(folder), "pc": me}
 
 
