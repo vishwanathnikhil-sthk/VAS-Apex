@@ -686,15 +686,16 @@ def cancel_credit(con, user, cid, f):
 
 def unbilled(con, pid=None):
     """{order: what it will still cost, in paise excluding GST} for the issued orders of one project or of all: what no bill covers, or only what was received when the order is closed."""
-    of = "o.status IN ('Approved', 'Sent', 'Part Received', 'Received', 'Closed') AND (? IS NULL OR o.project_id = ?)"
+    of = "o.status IN ('Approved', 'Sent', 'Part Received', 'Received', 'Closed')" + ("" if pid is None else " AND o.project_id = ?")      # its own words, so that the index of the project is used
+    arg = () if pid is None else (pid,)
     got, posted, out = {}, {}, {}
-    for r in con.execute(f"SELECT g.po_line_id, g.qty FROM grn_lines g JOIN po_lines l ON l.id = g.po_line_id JOIN pos o ON o.id = l.po_id WHERE o.status = 'Closed' AND {of}", (pid, pid)):  # noqa: S608 - a fixed condition
+    for r in con.execute(f"SELECT g.po_line_id, g.qty FROM grn_lines g JOIN po_lines l ON l.id = g.po_line_id JOIN pos o ON o.id = l.po_id WHERE o.status = 'Closed' AND {of}", arg):  # noqa: S608 - a fixed condition
         got[r[0]] = got.get(r[0], D0) + to_dec(r[1])
-    for r in con.execute(f"SELECT m.po_line_id, m.qty FROM stock_moves m JOIN po_lines l ON l.id = m.po_line_id JOIN pos o ON o.id = l.po_id WHERE m.kind = 'Returned' AND o.status = 'Closed' AND {of}", (pid, pid)):  # noqa: S608
+    for r in con.execute(f"SELECT m.po_line_id, m.qty FROM stock_moves m JOIN po_lines l ON l.id = m.po_line_id JOIN pos o ON o.id = l.po_id WHERE m.kind = 'Returned' AND o.status = 'Closed' AND {of}", arg):  # noqa: S608
         got[r[0]] = got.get(r[0], D0) - to_dec(r[1])
-    for r in con.execute(f"SELECT b.po_line_id, b.qty FROM vbill_lines b JOIN vbills v ON v.id = b.vbill_id JOIN po_lines l ON l.id = b.po_line_id JOIN pos o ON o.id = l.po_id WHERE v.status = 'Posted' AND {of}", (pid, pid)):  # noqa: S608
+    for r in con.execute(f"SELECT b.po_line_id, b.qty FROM vbill_lines b JOIN vbills v ON v.id = b.vbill_id JOIN po_lines l ON l.id = b.po_line_id JOIN pos o ON o.id = l.po_id WHERE v.status = 'Posted' AND {of}", arg):  # noqa: S608
         posted[r[0]] = posted.get(r[0], D0) + to_dec(r[1])
-    for x in con.execute(f"SELECT l.id, l.po_id, l.qty, l.rate, o.status FROM po_lines l JOIN pos o ON o.id = l.po_id WHERE {of}", (pid, pid)):  # noqa: S608
+    for x in con.execute(f"SELECT l.id, l.po_id, l.qty, l.rate, o.status FROM po_lines l JOIN pos o ON o.id = l.po_id WHERE {of}", arg):  # noqa: S608
         full = got.get(x["id"], D0) if x["status"] == "Closed" else to_dec(x["qty"])
         out[x["po_id"]] = out.get(x["po_id"], 0) + max(0, paise((full - posted.get(x["id"], D0)) * to_dec(x["rate"])))
     return out

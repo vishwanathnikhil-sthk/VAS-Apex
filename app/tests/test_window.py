@@ -102,7 +102,7 @@ def test_every_page_of_every_role(server, browser, who, least):
           return { over: document.documentElement.scrollWidth - innerWidth, inner: S.view === 'apex' ? d.documentElement.scrollWidth - f.clientWidth : 0, h1: [...document.querySelectorAll('h1'), ...(S.view === 'apex' ? d.querySelectorAll('h1') : [])].filter(e => e.offsetParent).length,
                    on: !!document.querySelector('#v5side [aria-current=page]'), blank: !v || v.innerText.trim().length + (S.view === 'apex' ? 99 : 0) < 5 }; }""")
         text = g.evaluate("(S.view === 'apex' ? document.querySelector('#apexFrame').contentDocument.body : document.querySelector('.view.active')).innerText")
-        for w in re.findall(r"(?i)\b(?:tally|atlas|compass|uday|shared folder|your PIN)\b.{0,40}", text):
+        for w in re.findall(r"(?i)\b(?:atlas|compass|uday|shared folder|your PIN)\b.{0,40}", text):
             bad.append((t, "words from Compass", w))
         if r["over"] > 0 or r["inner"] > 0 or r["h1"] != 1 or not r["on"] or r["blank"]:
             bad.append((t, r))

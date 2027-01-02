@@ -364,7 +364,7 @@ class Engine:
         got["docs"].append(path)
         if path.startswith(COUNTERS) and here:
             a, b = json.loads(here["data"]), json.loads(row["data"])
-            self._put(con, path, json.dumps(max((int(a.get("last") or 0), now, a), (int(b.get("last") or 0), stamp, b), key=lambda x: x[:2])[2], ensure_ascii=False))
+            self._put(con, path, json.dumps(max(a, b, key=lambda x: (int(x.get("last") or 0), json.dumps(x, sort_keys=True))), ensure_ascii=False))      # the higher number, and of two equal ones the same one on every PC, in whatever order they arrive
             self._keep(con, t, pk, {"*": max(stamp, now)})
             return
         if here and now != of and here["data"] != row["data"] and not path.startswith(SETTINGS):
