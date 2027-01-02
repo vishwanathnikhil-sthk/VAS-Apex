@@ -63,11 +63,11 @@ def status(con, pid):
         came[k] = came.get(k, D0) + q
     sent = _challans(con, pid)                                     # only where neither a PO nor a store explains the delivery, so that nothing is counted twice
     tests = {s: _by(con, "SELECT order_line_id, qty FROM tests WHERE project_id = ? AND step = ?", pid, s) for s in STEPS[2:]}
-    out = []
+    out = []                                                       # what is installed was delivered, also when nobody recorded the receipt
     for r in plan.order_lines(con, pid):
         if not r["qty_d"]:
             continue
-        x = {**r, "steps": steps_of(r, kept), "on_po": on_po.get(r["id"], D0), "Delivered": max(came.get(r["id"], D0), sent.get(r["id"], D0)), "Installed": r["done"], "place": kept[r["id"]]["place"] if r["id"] in kept else "", "package": (kept[r["id"]]["package"] if r["id"] in kept else "") or r["part"],
+        x = {**r, "steps": steps_of(r, kept), "on_po": on_po.get(r["id"], D0), "Delivered": max(came.get(r["id"], D0), sent.get(r["id"], D0), r["done"]), "Installed": r["done"], "place": kept[r["id"]]["place"] if r["id"] in kept else "", "package": (kept[r["id"]]["package"] if r["id"] in kept else "") or r["part"],
              **{s: tests[s].get(r["id"], D0) for s in STEPS[2:]}}
         x["next"] = next((s for s in x["steps"] if x[s] < r["qty_d"]), "Bill" if r["billed"] < r["qty_d"] else "")
         x["pct_steps"] = int(sum(min(x[s] / r["qty_d"], 1) for s in x["steps"]) * 100 / len(x["steps"])) if x["steps"] else 100

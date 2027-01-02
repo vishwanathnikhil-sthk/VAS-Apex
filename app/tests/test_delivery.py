@@ -349,3 +349,11 @@ def test_a_desk_is_short_and_an_overview_keeps_its_shape(f, s):
             o = overview.build(s.con, u, x["key"], overview.F())
             assert len(o["steps"]) <= 6 and len(o["need"]) <= 3 and len(o["kpis"]) <= 3, (who, x["key"])
             f.get(who, f"/overview/{x['key']}?period=year&set=1")
+
+
+def test_what_is_installed_was_delivered(f, s):
+    _o, _b, _so, pid = won(f, s)
+    lid = f.sql("SELECT id FROM order_lines WHERE project_id = ? ORDER BY pos", pid)[0][0]
+    f.post("site", f"/projects/{pid}/progress", day=ahead(0), order_line_id=[str(lid)], qty=["3"], place=["Ground floor"])
+    r = next(x for x in site.status(s.con, pid) if x["id"] == lid)
+    assert r["Installed"] == 3 and r["Delivered"] == 3
