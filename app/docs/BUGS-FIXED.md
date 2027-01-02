@@ -1,3 +1,20 @@
+# Corrected while 2.0.0 was tested
+
+| No. | Where | What was wrong | Now |
+|---|---|---|---|
+| 1 | OneDrive | Two PCs that joined before they saw each other could take the same PC number, and then give the same journal number | A PC tells its number as soon as it joins. If two still have the same one, one of them changes it |
+| 2 | OneDrive | A number counter could differ between PCs in its time, though not in its number | It ends the same on every PC |
+| 3 | OneDrive | One vendor bill entered on two PCs was not listed when the numbers of the two entries differed | It is listed, so that it is paid once |
+| 4 | OneDrive | Stock issued on two PCs could pass the quantity in the store without a word | It is listed |
+| 5 | Home | The list took many seconds with more than 100 open projects | About half a second |
+| 6 | Line Status | A line could be installed but not delivered, when nobody recorded the receipt. A payment due on delivery was then not ready to bill | What is installed counts as delivered |
+| 7 | Attendance | A wrong date in the address stopped the page | The page opens on today |
+| 8 | Packages | A name that another package has stopped the page | Words say that the name is in use |
+| 9 | Financials | Ready to bill had another amount than the page Ready To Bill, because it did not know the payment stages | It is called Measured, not billed |
+| 10 | Overviews | Overdue tasks of projects and overdue leads were counted but not listed | They are listed |
+
+Tests: `tests/test_shared.py`, `tests/test_delivery.py`, `tests/test_presale.py`, `tests/test_speed.py`.
+
 # Corrected in 1.4.7
 
 These come from an outside review of 1.4.6. `docs/REVIEW-1.4.6.md` answers each of its points. The tests are in `tests/test_review_146.py`, and for number 7 at the end of `tests/test_shared.py`.
