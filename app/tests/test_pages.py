@@ -5,6 +5,7 @@ import re
 import pytest
 from conftest import ahead
 from flow import Flow
+from test_delivery import stock_po, won, work_order
 from test_trade import s  # noqa: F401 - a fixture
 
 from apex import access, menu
@@ -35,8 +36,14 @@ def crawl(f, who, start, most=260):
     return seen
 
 
-def test_every_page_of_every_role(f):
-    f.quoted()
+def test_every_page_of_every_role(f, s):
+    _o, _b, so, pid = won(f, s)
+    stock_po(f, s)
+    w = work_order(f, s, so, pid)
+    s.got(w, 50, ahead(-3), "")
+    s.vendor_bill(w, "RI/1", ahead(-2), 5000, 900)
+    f.opp(title="Another job")
+    f.post("site", "/requests/new", kind="Material", purpose="Stock", needed=ahead(5), line=["it"], descr=["Connectors"], make=[""], qty=["50"], unit=["nos."])
     for role, who in WHO.items():
         u = f.sql("SELECT role FROM users WHERE username = ?", who)[0][0]
         assert u == role

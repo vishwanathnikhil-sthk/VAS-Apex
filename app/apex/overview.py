@@ -185,7 +185,7 @@ def sub(con, user, f, docs):
 
 def billing(con, user, f, docs):
     rd = [x for x in ready.board(con) if not f.project or x["p"]["id"] == f.project] if can(user, "ready.view") else []
-    pi = [d for d in docs("invoices") if d.get("kind") == "proforma" and d.get("status") == "Issued" and not d.get("invoice_id")]
+    pi = [d for d in docs("proforma") if d.get("status") == "Issued" and not d.get("invoice_id")]
     q, a = f.sql("", "", "project_id")
     made = _n(con, f"SELECT SUM(kind <> 'Credit Note'), SUM(CASE kind WHEN 'Credit Note' THEN -grand ELSE grand END) FROM invoices WHERE status = 'Issued' AND dated BETWEEN ? AND ?{q}", f.a, f.b, *a)  # noqa: S608
     opened = [b for b in ready.open_bills(con) if not f.project or b["project_id"] == f.project]

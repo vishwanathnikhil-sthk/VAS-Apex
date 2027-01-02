@@ -73,7 +73,9 @@ def save(con, user, f):
 
 # ------------------------------------------------------------------ reading
 def docs(con, folder):
-    return [json.loads(r[0]) for r in con.execute("SELECT data FROM docs WHERE folder = ?", (folder,))]
+    """The documents of one folder of the sales, purchase and billing modules."""
+    from core.storage import LAYOUT
+    return [json.loads(r[0]) for r in con.execute("SELECT data FROM docs WHERE folder = ?", (LAYOUT[folder],))]
 
 
 def _days(a, b):

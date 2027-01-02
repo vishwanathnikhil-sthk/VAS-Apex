@@ -428,6 +428,8 @@ class Bridge:
                 log(con, user, "project", pid, "Material ordered", f"{d['doc_no']}, {(d.get('vendor') or {}).get('name') or ''}")
         have, f = {x["ext"]: x for x in con.execute("SELECT * FROM po_lines WHERE po_id = ?", (oid,))}, factor(d)
         for n, x in enumerate(self._lines_from(con, d, d.get("items"))):
+            if purpose == "Office" and not x.get("sline"):         # the Company's own, and no service line's
+                x = {**x, "_line": HQ}
             q = D(x.get("qty"))
             hsn = str(x.get("hsn") or "").strip()
             need = con.execute("SELECT id FROM needs WHERE id = ? AND project_id = ?", (x.get("need") or 0, pid or 0)).fetchone() or (con.execute("SELECT id FROM needs WHERE project_id = ? AND order_line_id = ? AND dropped = 0", (pid, x["_oid"])).fetchone() if x["_oid"] and pid else None)

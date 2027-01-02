@@ -33,7 +33,7 @@ class Flow:
 
     def get(self, who, url, code=200):
         r = self.client(who).get(url)
-        assert r.status_code == code, (url, r.status_code, r.text[:3000])
+        assert r.status_code == code, (url, r.status_code, self.sql("SELECT detail FROM errors ORDER BY id DESC LIMIT 1") if r.status_code == 500 else r.text[-1500:])
         return html.unescape(r.text)
 
     def post(self, who, url, ok=True, **f):

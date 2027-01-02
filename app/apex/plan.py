@@ -371,9 +371,23 @@ def set_baseline(con, user, pid, reason):
 
 
 # ------------------------------------------------------------------ what was ordered, done and billed
+def done_by_line(con, pid, upto="9999"):
+    """{order line: quantity done} up to a day: what our people measured, or what the work order of a subcontractor was measured for, whichever is more.
+    It is not the sum, because both often measure the same work, and two work orders can be two parts of one line."""
+    own, subs = {}, {}
+    for r in con.execute("SELECT order_line_id k, qty FROM measures WHERE project_id = ? AND day <= ?", (pid, upto)):
+        own[r["k"]] = own.get(r["k"], D0) + to_dec(r["qty"])
+    for r in con.execute("SELECT l.order_line_id k, l.po_id, g.qty FROM grn_lines g JOIN grns h ON h.id = g.grn_id JOIN po_lines l ON l.id = g.po_line_id JOIN pos o ON o.id = l.po_id JOIN order_lines x ON x.id = l.order_line_id AND x.unit = l.unit "
+                         "WHERE o.project_id = ? AND o.kind = 'Work' AND h.day <= ?", (pid, upto)):
+        subs[(r["k"], r["po_id"])] = subs.get((r["k"], r["po_id"]), D0) + to_dec(r["qty"])
+    for (k, _po), q in subs.items():
+        own[k] = max(own.get(k, D0), q)
+    return own
+
+
 def order_lines(con, pid):
     """Each ordered line with what is measured and billed so far."""
-    done = {r[0]: r[1] for r in _sum(con, "SELECT order_line_id, qty FROM measures WHERE project_id = ?", pid)}
+    done = done_by_line(con, pid)
     billed = {r[0]: r[1] for r in _sum(con, "SELECT l.order_line_id, CASE v.kind WHEN 'Credit Note' THEN '-' || l.qty ELSE l.qty END FROM invoice_lines l JOIN invoices v ON v.id = l.invoice_id "
                                             "WHERE v.project_id = ? AND v.status = 'Issued' AND l.order_line_id IS NOT NULL", pid)}
     out = []
@@ -409,13 +423,14 @@ def measure(con, user, pid, f):
         if d < p["po_date"]:
             raise Problem(f"Day cannot be before the order date, {show_date(p['po_date'])}.")
         lines = {o["id"]: o for o in order_lines(con, pid)}
+        own = dict(_sum(con, "SELECT order_line_id, qty FROM measures WHERE project_id = ?", pid))      # what a work order was measured for is corrected on that measurement
         for oid, q, pl in zip(ids, qtys, places, strict=True):
             if not str(q).strip():
                 continue
             o = lines.get(as_id(oid, "Item"))
             if not o:
                 raise Problem("That item is not part of this order.")
-            v = to_dec(number(q, f"Item {o['no']}", low=-o["done"], high=to_dec("10000000")))
+            v = to_dec(number(q, f"Item {o['no']}", low=-own.get(o["id"], D0), high=to_dec("10000000")))
             if not v:
                 continue
             if v < 0 and o["done"] + v < o["billed"]:

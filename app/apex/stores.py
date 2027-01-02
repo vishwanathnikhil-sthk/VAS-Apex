@@ -145,14 +145,14 @@ def move_request(con, user, rid, f):
     return to
 
 
-ON_PO = {}                                                        # filled by pages_stock: {"of": function(request lines) -> {request line: quantity on vendor POs}}
+ON_PO = {}                                                        # filled by pages_stock: {"of": function(con, request lines) -> {request line: quantity on vendor POs}}
 
 
 def covered(con, rid):
     """{request line: quantity on vendor POs or issued from a store}"""
     ids = [x["id"] for x in request_lines(con, rid)]
     out = dict.fromkeys(ids, D0)
-    for k, q in (ON_PO["of"](set(ids)) if "of" in ON_PO else {}).items():
+    for k, q in (ON_PO["of"](con, set(ids)) if "of" in ON_PO else {}).items():
         out[k] += q
     for u in con.execute("SELECT u.request_line_id k, u.qty FROM lot_uses u JOIN request_lines l ON l.id = u.request_line_id WHERE l.request_id = ?", (rid,)):
         out[u["k"]] += to_dec(u["qty"])

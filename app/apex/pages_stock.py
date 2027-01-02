@@ -25,10 +25,10 @@ def late(d, done=False):
     return {"pill": show_date(d), "cls": "late"} if d and d < db.today() and not done else show_date(d)
 
 
-def on_pos(ids):
+def on_pos(con, ids):
     """{request line: quantity on vendor POs that count}, from the POs themselves."""
     out = {}
-    for d in docs(con(), "purchase"):
+    for d in docs(con, "purchase"):
         if d.get("kind") == "vendor_po" and d.get("status") != "Cancelled":
             for x in d.get("items") or []:
                 if x.get("request_line") in ids:
@@ -126,7 +126,7 @@ def add(app):  # noqa: C901 - one flat list of routes
             raise Problem("This request is not approved yet, or all of it is ordered.")
         p = one(c, "projects", r["project_id"], "project") if r["project_id"] else None
         got, ext = stores.covered(c, rid), {o["id"]: o["ext"] for o in c.execute("SELECT id, ext FROM order_lines WHERE project_id = ?", (r["project_id"] or 0,))}
-        items = [{"type": "item", "desc": x["descr"], "make": x["make"], "hsn": x["hsn"], "qty": f"{to_dec(x['qty']) - got[x['id']]:f}", "unit": x["unit"], "rate": x["cost"] if to_dec(x["cost"]) and can(g.user, "cost.view") else "", "gst_pct": x["gst_pct"], "sline": x["line"], "so_line": ext.get(x["order_line_id"]) or "", "request_line": x["id"]}
+        items = [{"type": "item", "desc": x["descr"], "make": x["make"], "hsn": x["hsn"], "qty": f"{to_dec(x['qty']) - got[x['id']]:f}", "unit": x["unit"], "rate": x["cost"] if to_dec(x["cost"]) and can(g.user, "cost.view") else "", "gst_pct": x["gst_pct"], "sline": x["line"] if x["line"] in LINES else "", "so_line": ext.get(x["order_line_id"]) or "", "request_line": x["id"]}
                  for x in stores.request_lines(c, rid) if to_dec(x["qty"]) > got[x["id"]]]
         return app.config["GO"](f"po:{p['ext'] if p and plan.has_order(p) else ''}", {"items": items, "due": r["needed"], "purpose": r["purpose"], "project": p["ref"] if p and p["kind"] != "Order" else ""})
 

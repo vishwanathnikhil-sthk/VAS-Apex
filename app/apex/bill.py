@@ -12,7 +12,7 @@ from . import advance, books
 from .access import can
 from .books import CREDITS, CUST_ADVANCE, CUSTOMERS, GST_TDS_IN, HQ, OUT, PAYABLES, RETENTION, ROUND, SUB_ADVANCE, SUB_RETENTION, TDS_IN, VEND_ADVANCE, gst, ln, owed, share, to_rupee
 from .db import Problem, get_setting, log, next_number, now, today, tx
-from .plan import D, line_weights, live, order_lines, worth
+from .plan import done_by_line, D, line_weights, live, order_lines, worth
 from .rules.calc import D0, D100, STATES, financial_year, to_dec
 from .rules.pricing import inr, paise, whole
 from .sales import as_id, choice, day, hsn, number, one, same_rev, show_date, text
@@ -34,9 +34,7 @@ MEANINGS = [
 # ------------------------------------------------------------------ what can be billed
 def done_and_billed(con, pid, upto):
     """{service line: (value of measured work, value billed)} on a date, in paise excluding GST."""
-    out, done = {}, {}
-    for r in con.execute("SELECT order_line_id, qty FROM measures WHERE project_id = ? AND day <= ?", (pid, upto)):
-        done[r[0]] = done.get(r[0], D0) + to_dec(r[1])
+    out, done = {}, done_by_line(con, pid, upto)
     for o in con.execute("SELECT * FROM order_lines WHERE project_id = ?", (pid,)):
         if o["id"] in done:
             a = out.setdefault(o["line"], [0, 0])
