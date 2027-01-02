@@ -84,6 +84,8 @@ def test_every_page_as_every_role(w):
                 want = 302
             if re.search(r"/recurring/\d", url) and role in ("Sales", "Site Engineer"):       # a recurring task of others
                 want = 404
+            if url == "/rfqs/new" and role == "Sales":            # Sales asks for prices only from a frozen BOQ
+                want = 403
             if "/files/" in url or url.endswith(("/bill", "/tasks/new")) and w.con.execute("SELECT status FROM projects WHERE id = 1").fetchone()[0] != "Live":
                 want = r.status_code if r.status_code in (200, 403) else want
             assert r.status_code == want, (role, url, r.status_code)
