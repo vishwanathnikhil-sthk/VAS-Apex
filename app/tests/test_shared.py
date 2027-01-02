@@ -122,7 +122,7 @@ class Office:
 
     def vendor_bill(self, p):
         v = self.do(p, "new_vendor_bill", None)
-        v.update(vendor={"name": f"Vendor {self.r.randint(1, 3)}", "state_code": "36", "address": "x"}, inv_no=f"B{self.r.randint(1, 40)}", inv_date=TODAY, date=TODAY, taxable="1000", gst="180", sline="it", cost_account="4001")
+        v.update(vendor={"name": f"Vendor {self.r.randint(1, 3)}", "state_code": "36", "address": "x"}, inv_no=f"B{p.i}-{self.r.random()}", inv_date=TODAY, date=TODAY, taxable="1000", gst="180", sline="it", cost_account="4001")
         v = self.do(p, "save_vendor_bill", v)
         self.do(p, "approve_doc", "vendor_bill", v["id"], "ok", who="owner2")
         self.do(p, "set_vbill_status", v["id"], "Booked", "")
@@ -233,6 +233,36 @@ def test_a_new_record_has_an_id_no_other_pc_can_give(office):
     ids = [office.sql(p, "SELECT MAX(id) FROM work")[0][0] for p in (a, b)]
     assert ids[0] != ids[1] and [sync.maker(x) for x in ids] == [p.s.engine.no for p in (a, b)] and max(ids) < 10 ** 15
     assert sync.maker(7) is None
+
+
+def test_two_pcs_that_took_the_same_number_part_by_themselves(office):
+    """They joined at the same time, before OneDrive had told one of the other."""
+    a, b = office.pcs
+    b.s.engine.renumber(a.s.engine.no)
+    shared._remember(b.s.data, {**shared.own(b.s.data), "no": a.s.engine.no})
+    b.s._say_here()
+    office.meet(2)
+    nos = [p.s.engine.no for p in (a, b)]
+    assert nos[0] != nos[1] and nos == [shared.own(p.s.data)["no"] for p in (a, b)]
+    for p in (a, b):
+        office.journal(p)
+    office.meet()
+    office.same()
+
+
+def test_one_vendor_bill_entered_on_two_pcs_is_listed(office):
+    """Both are kept and a person cancels one, so that the vendor is not paid twice."""
+    a, b = office.pcs
+    for p in (a, b):
+        v = office.do(p, "new_vendor_bill", None)
+        v.update(vendor={"name": "Vendor 1", "state_code": "36", "address": "x"}, inv_no="B7", inv_date=TODAY, date=TODAY, taxable="1000", gst="180", sline="it", cost_account="4001")
+        v = office.do(p, "save_vendor_bill", v)
+        office.do(p, "approve_doc", "vendor_bill", v["id"], "ok", who="owner2")
+        office.do(p, "set_vbill_status", v["id"], "Booked", "")
+    office.meet()
+    office.same()
+    with contextlib.closing(db.connect(a.path)) as c:
+        assert any("B7" in words for _what, words, _t, _id in sync.issues(c)), sync.issues(c)
 
 
 def test_two_people_change_different_fields_of_a_customer(office):

@@ -224,6 +224,10 @@ def start(folder, data, name):
     return {"use": "shared", "folder": str(folder), "pc": me}
 
 
+def _free_number(used):
+    return random.choice([n for n in range(512) if n not in used])      # noqa: S311 - a number, not a secret
+
+
 def join(folder, data, key):
     """This PC works in the records of a folder that another PC filled. Its own records, if it has any, are kept as a backup."""
     folder = fit(folder, data)
@@ -243,7 +247,7 @@ def join(folder, data, key):
         with contextlib.suppress(OSError, ValueError, KeyError):
             used.add(json.loads(box.open(f.read_bytes()))["no"])
     me = secrets.token_hex(8)
-    _remember(data, {"office": c["id"], "pc": me, "no": random.choice([n for n in range(512) if n not in used]), "key": key, "ready": False})      # noqa: S311 - a number, not a secret
+    _remember(data, {"office": c["id"], "pc": me, "no": _free_number(used), "key": key, "ready": False})
     return {"use": "shared", "folder": str(folder), "pc": me}
 
 
@@ -328,6 +332,16 @@ class Shared:
         _put(self.folder / "PCs" / f"{self.me}.apx", self._lock({"pc": self.me, "no": self.engine.no, "name": self.name, "version": __version__, "at": datetime.now().isoformat(timespec="seconds"), "seen": self.engine.seen()}))
         self._beat = time.monotonic()
 
+    def _own_number(self):
+        """Two PCs that joined before they saw each other can have taken the same number. Then one of them, the same one everywhere, takes another before it goes on."""
+        others = self._others()
+        if any(x.get("no") == self.engine.no and k < self.me for k, x in others.items()):
+            no = _free_number({x.get("no") for x in others.values()} | {self.engine.no})
+            LOG.info("number %s is also used by another PC, so this PC takes %s", self.engine.no, no)
+            _remember(self.data, {**own(self.data), "no": no})
+            self.engine.renumber(no)
+            self._say_here()
+
     def round(self, files=False):
         """Hands over what changed here, and takes in what the others changed. Returns how many packets came."""
         with self.guard:
@@ -335,6 +349,7 @@ class Shared:
                 raise Problem("This PC was removed from the office. What is entered here is not sent to the others.")
             if files or time.monotonic() - self._files > LOOK_FILES:
                 self._give_files()
+            self._own_number()
             self.engine.pack()
             for n, data in self.engine.waiting():
                 _put(self.folder / "Changes" / self.me / f"{n:08d}.apx", self.box.lock(data))

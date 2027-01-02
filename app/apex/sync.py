@@ -8,6 +8,7 @@
   * What two PCs did twice, such as one number given twice, is found by issues() for a person. Nothing is thrown away by itself.
 
 Nothing here knows about OneDrive: apexwin/shared.py carries the packets."""
+import contextlib
 import json
 import logging
 import sqlite3
@@ -84,6 +85,12 @@ class Engine:
         finally:
             con.close()
         db.IDS[self.path] = Ids(self.no, self.numbered, last if last >= 1 << 32 else 0)
+
+    def renumber(self, no):
+        """This PC goes on with another number. What it made before stays as it is."""
+        with contextlib.closing(db.connect(self.path)) as con, db.tx(con):
+            self._state(con, "me", {"pc": self.me, "no": no})
+        self.no, db.IDS[self.path] = no, Ids(no, self.numbered, (db.IDS[self.path].sec + 1) << 19)
 
     def close(self):
         db.IDS.pop(self.path, None)
@@ -418,6 +425,9 @@ def issues(con):
         ext = " AND ext = ''" if t == "projects" else ""
         for r in con.execute(f"SELECT id, {name} v FROM {t} WHERE {name} LIKE '%*%'{ext}" if t != "accounts" else "SELECT code id, name v FROM accounts WHERE name LIKE '%*%'").fetchall():      # noqa: S608 - fixed names
             out.append(("Name or number given twice", f"{r['v'].split('*')[0]} was given on two PCs. The later one is marked {r['v']}.", t, r["id"]))
+    for r in con.execute("SELECT json_extract(data, '$.vendor.name') v, json_extract(data, '$.inv_no') no, COUNT(*) n, MAX(path) path FROM docs WHERE folder = ? AND COALESCE(json_extract(data, '$.status'), '') <> 'Cancelled' "
+                         "GROUP BY LOWER(v), LOWER(no), json_extract(data, '$.inv_date') HAVING COUNT(*) > 1 AND no <> ''", (LAYOUT["vendor_bills"],)).fetchall():
+        out.append(("Vendor bill entered twice", f"Bill {r['no']} of {r['v']} was entered {r['n']} times, on different PCs. Cancel all but one, so that it is paid once.", "docs", r["path"]))
     for kind, t, sign in OVER:
         accounts = (CUSTOMERS,) if kind == "invoice" else PAYABLES
         for r in con.execute(f"SELECT d.id, d.number, SUM(l.amount) v FROM entry_lines l JOIN {t} d ON d.id = l.doc_id WHERE l.doc_kind = ? AND l.account IN ({','.join(map(str, accounts))}) GROUP BY d.id HAVING SUM(l.amount) * ? < 0", (kind, sign)).fetchall():      # noqa: S608 - fixed words

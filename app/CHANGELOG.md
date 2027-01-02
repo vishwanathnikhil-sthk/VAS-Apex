@@ -13,6 +13,7 @@
 **Accounts.** Site cash advances, and Copy To Tally with the same voucher numbers.
 **Insights.** Twelve processes with an owner, time limits and 26 KPIs, exceptions, and a monthly review.
 **OneDrive.** Everyone works at once, from anywhere. Every PC has its own copy, and the files in OneDrive are locked with an office key.
+**Two PCs at once.** One vendor bill that was entered on two PCs, one number that was given twice, and stock that was issued twice are listed under Settings, PCs, Changed On Two PCs, for a person to correct.
 **Records.** The layout is changed. A backup is made first. Install this version on every PC, and read README.txt: the records go into a new OneDrive folder.
 
 ## 1.4.10, 31-Dec-2026: corrections from an outside review
