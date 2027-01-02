@@ -235,7 +235,7 @@ def add(app):  # noqa: C901 - one flat list of routes
         return paid - sum(site.cost_of_days(c, r[0], a, db.today())[1] for r in c.execute("SELECT DISTINCT project_id FROM attendance").fetchall())
 
     @app.get("/projects/<int:rid>/profit")
-    @need("cost.view")
+    @need("ready.view")
     def project_profit(rid):
         c, p = con(), one(con(), "projects", rid, "project")
         m, rates = ready.profit(c, p), can(g.user, "rates.view")

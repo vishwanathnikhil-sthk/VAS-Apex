@@ -273,7 +273,7 @@ def test_payment_stages_collection_and_profit(f, s):
     assert "Cheque on Friday" in f.get("accounts", "/collections")
     ready.chase(s.con)
     assert f.sql("SELECT COUNT(*) FROM work WHERE title LIKE 'Collect VA/%' AND status <> 'Completed'") == [(0,)], "nothing until the promised day"
-    for who in ("owner", "manager"):
+    for who in ("owner", "manager", "accounts"):
         assert "At completion" in f.get(who, f"/projects/{pid}/profit")
     f.get("site", f"/projects/{pid}/profit", 403)
     page = f.get("accounts", "/accounts/projects")
